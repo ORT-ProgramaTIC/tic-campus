@@ -447,6 +447,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 
 ### F17 · No special page types
 
+> **Amended by F54** · Proyecto is its own global section, hung from the project
+
 - [x] **Status:** decided
 - **Decision:** TIC básico/avanzado, Proyecto and Hardware are ordinary offerings (OPTIONAL
   ones where they are today) with ordinary homes. The old `[year]/Proyecto/[level]` and

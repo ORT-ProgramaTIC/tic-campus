@@ -105,6 +105,7 @@ Every item, in order.
 | F51 · URL segments come from the registry's slugs, amends F32 | decided  | waits on tic-registry F2                                    | below                                                           |
 | F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38 | decided | waits on tic-registry F5 (campus writes through its API) | below |
 | F53 · A student accepts an activity here, and accepting sets it up step by step | decided | waits on F52, tic-registry F5 and giTIC F13 | below |
+| F54 · Proyecto is its own global section, hung from the project, amends F17 | decided | after the 2026 presentations end; 2027 launch | below |
 
 ---
 
@@ -228,6 +229,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   Campus calls its accept endpoint, then shows the group's progress as the checks. A failed
   set-up is retried by a teacher (here) or an admin (BurocraTIC), never by the student; the
   retry restarts from the failed step. Campus holds no credentials to giTIC or tic-host.
+- **Amended in tic-registry F11 (2026-11-28):** the list is the activity's, not each run's,
+  so every offering running an activity sets up the same steps. Teachers choose them once per
+  activity in Gestión (`../../navigation-shell.md`).
 
 ## Group F — Gradebook (staff)
 
@@ -301,6 +305,28 @@ directly. See F15 for why there is no per-offering copy of the units yet.
      one, and no redirect for a renamed offering.
 - **To settle while building:** whether `directory.offering` publishes the course part on its
   own, so campus reads it rather than re-deriving it from the registry's rule; and whether links already shared in 2026 (Proyecto's tabs are in use) need a redirect from the old segments.
+
+### F54 · Proyecto is its own global section, hung from the project, amends F17
+
+- [ ] **Status:** decided (2026-11-28), unbuilt. Built for the 2027 launch; the 2026 URLs stay
+      untouched until the presentations end (about 2026-12-05).
+- **Decision, in short:** Proyecto is not an ordinary offering home. It is a top-level item
+  of the header (`../../navigation-shell.md`), hung from **the project (the team)**, not from
+  a rotation offering: `/proyecto/…` instead of `/:year/:subject/:offering/…`. Students get
+  their team, Presentaciones, Nota and forms; staff manage it in Gestión. Regular subjects
+  keep F17's rule: no special page types among them.
+- **Why:** Proyecto runs the whole year, its teams mix students from different courses, and
+  its flow (forms, presentations, its own marks) is unlike any subject's (user, 2026-11-28:
+  "it deserves global hierarchy"). tic-registry already models it this way: a project is its
+  team, scoped to a term, reaching its offerings through `ProjectOffering`
+  (`tic-registry/tic_directory/models/project.py`). Hanging it from one rotation offering
+  splits a team that spans two.
+- **What it amends:** F17's "Proyecto … are ordinary offerings with ordinary homes" no longer
+  holds for Proyecto. It also retires `isProyecto` in `web/src/router.tsx`, which finds
+  Proyecto by subject name.
+- **To settle while building:** the exact URL shape and sections (forms); how campus reads a
+  caller's project (a `directory.project` view, or tic-registry's API); what F45's
+  presentations and F46's grade table are keyed by once the unit is the project.
 
 ## Group K — The interface
 
