@@ -1,4 +1,10 @@
-import { Link, redirect, useParams, type RouteObject } from "react-router";
+import {
+  Link,
+  redirect,
+  useParams,
+  useSearchParams,
+  type RouteObject,
+} from "react-router";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
@@ -9,8 +15,8 @@ import { isProyecto } from "./materias.tsx";
 /**
  * Gestión: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
- * offerings, except Notas and Página, which name one in the path:
- * `/gestion/:year/:subject/notas/:offering`.
+ * offerings, except Notas and Página, which pick one in the query:
+ * `/gestion/:year/:subject/notas?curso=nr5z` (none or unknown: the first).
  */
 
 const SUBJECT_TABS = [
@@ -73,8 +79,10 @@ function useSubjectOfferings(): MyOffering[] {
 
 /** A per-offering tab: its offering picker, then the screen. */
 function PerOffering({ label }: { label: string }) {
-  const { offering } = useParams();
   const offerings = useSubjectOfferings();
+  const curso = useSearchParams()[0].get("curso");
+  const selected =
+    offerings.find((one) => offeringSegment(one) === curso) ?? offerings[0];
   return (
     <Empty title={label}>
       {offerings.length > 1 && (
@@ -82,11 +90,8 @@ function PerOffering({ label }: { label: string }) {
           {offerings.map((one) => (
             <Link
               key={one.offeringId}
-              to={`../${offeringSegment(one)}`}
-              relative="path"
-              aria-current={
-                offeringSegment(one) === offering ? "page" : undefined
-              }
+              to={`?curso=${offeringSegment(one)}`}
+              aria-current={one === selected ? "page" : undefined}
               className="rounded-xl px-3 py-1 text-sm aria-[current=page]:bg-lilac-50 aria-[current=page]:text-lilac-700"
             >
               {rotationName(one)}
@@ -172,30 +177,14 @@ export const gestionRoutes: RouteObject[] = [
                 `/gestion/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
               ),
           },
-          ...SUBJECT_TABS.flatMap((tab): RouteObject[] =>
-            tab.perOffering
-              ? [
-                  {
-                    // No offering named: this subject's first.
-                    path: tab.slug,
-                    loader: async ({ params }) => {
-                      const first = (await taught()).find(
-                        (one) =>
-                          subjectPath(one) ===
-                          `/${params.year}/${params.subject}`,
-                      )!;
-                      return redirect(
-                        `/gestion${subjectPath(first)}/${tab.slug}/${offeringSegment(first)}`,
-                      );
-                    },
-                  },
-                  {
-                    path: `${tab.slug}/:offering`,
-                    element: <PerOffering label={tab.label} />,
-                  },
-                ]
-              : [{ path: tab.slug, element: <Empty title={tab.label} /> }],
-          ),
+          ...SUBJECT_TABS.map((tab) => ({
+            path: tab.slug,
+            element: tab.perOffering ? (
+              <PerOffering label={tab.label} />
+            ) : (
+              <Empty title={tab.label} />
+            ),
+          })),
         ],
       },
     ],
