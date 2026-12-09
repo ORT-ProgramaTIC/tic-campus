@@ -121,18 +121,10 @@ function Week({ data }: { data: IntensificationPayload }) {
     <Section>
       {data.canEdit && (
         <div className="mb-6 flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setOpen("new")}
-            className="flex items-center gap-2 rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
-          >
-            <Plus className="size-4" aria-hidden />
-            Agregar horario
-          </button>
           <div
             role="group"
             aria-label="Qué horarios ver"
-            className="ml-auto flex rounded-xl border border-line p-1 text-sm font-medium"
+            className="flex overflow-hidden rounded-xl border border-line text-sm font-medium"
           >
             {(
               [
@@ -145,7 +137,7 @@ function Week({ data }: { data: IntensificationPayload }) {
                 type="button"
                 aria-pressed={onlyMine === value}
                 onClick={() => setOnlyMine(value)}
-                className={`rounded-lg px-3 py-1.5 ${
+                className={`px-3 py-2 ${
                   onlyMine === value
                     ? "bg-lilac-500 text-white"
                     : "text-ink-muted hover:text-ink"
@@ -155,6 +147,14 @@ function Week({ data }: { data: IntensificationPayload }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setOpen("new")}
+            className="flex items-center gap-2 rounded-xl sm:ml-auto bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
+          >
+            <Plus className="size-4" aria-hidden />
+            Agregar horario
+          </button>
         </div>
       )}
       <WeekGrid
