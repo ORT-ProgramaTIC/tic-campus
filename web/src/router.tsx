@@ -17,6 +17,7 @@ import {
 import type { OfferingSummary, ResolvedOffering } from "./api/types.ts";
 import { Presentaciones } from "./presentaciones.tsx";
 import { Cronograma } from "./cronograma.tsx";
+import { Intensificacion } from "./intensificacion.tsx";
 import { Nota } from "./nota.tsx";
 import { Notas } from "./notas.tsx";
 import { NoProyecto } from "./screens.tsx";
@@ -78,20 +79,32 @@ export const router = createBrowserRouter([
       }
     },
     children: [
-      // The only live header item this year.
-      { index: true, loader: () => redirect("/proyecto") },
+      // December and February: Intensificación is where everybody lands.
+      { index: true, loader: () => redirect("/intensificacion") },
+      { path: "intensificacion", element: <Intensificacion /> },
       {
         path: "proyecto",
         element: <NoProyecto />,
-        // The caller's own Proyecto first, else any this year's (the switcher
-        // has the rest): straight to its presentations. None: `NoProyecto`.
+        // Presentations are over (December 2026): the caller's own Proyecto
+        // goes to its grades — Notas for its teachers, Nota for its students.
+        // An admin with none of their own gets the first one's Notas. Anybody
+        // else: `NoProyecto`. The presentation routes below stay, unlinked.
         loader: async () => {
-          const [mine, all] = await Promise.all([
+          const [me, mine, all] = await Promise.all([
+            queryClient.ensureQueryData(meQuery),
             queryClient.ensureQueryData(myOfferingsQuery),
             queryClient.ensureQueryData(offeringsQuery),
           ]);
-          const first = mine.find(isProyecto) ?? all.find(isProyecto);
-          return first ? redirect(`${first.path}/presentaciones`) : null;
+          const own = mine.find(isProyecto);
+          if (own) {
+            return redirect(
+              `${own.path}/${own.roles.includes("teacher") ? "notas" : "nota"}`,
+            );
+          }
+          const first = all.find(isProyecto);
+          return first && me.me.roles.includes("admin")
+            ? redirect(`${first.path}/notas`)
+            : null;
         },
       },
       {

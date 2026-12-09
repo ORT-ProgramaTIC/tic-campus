@@ -127,6 +127,13 @@
       "when": 1793893904609,
       "tag": "0017_the_project_grades",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796827332713,
+      "tag": "0018_the_intensification",
+      "breakpoints": true
     }
   ]
 }

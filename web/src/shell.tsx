@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   Link,
   NavLink,
@@ -11,16 +12,16 @@ import type { ResolvedOffering } from "./api/types.ts";
 import { isProyecto } from "./router.tsx";
 
 /**
- * The thin header (`project-tic-campus-navigation-shell`): only Proyecto is
- * live this year, so it is the one item and always the current one. Under it,
- * the local nav: Presentaciones, Cronograma and Notas for staff, Presentaciones
- * and Nota for a student. Each course tab draws its own rotation select
+ * The thin header (`project-tic-campus-navigation-shell`): Intensificación and
+ * Proyecto this December/February. Under Proyecto, the local nav: Notas for
+ * staff, Nota for a student. Each course tab draws its own rotation select
  * (`Rotations`); Nota has none (F50).
  */
 export function Shell() {
   // Undefined outside an offering's routes (`/proyecto` with none).
   const offering = useRouteLoaderData("offering") as
     ResolvedOffering | undefined;
+  const inProyecto = useLocation().pathname.startsWith("/proyecto");
 
   return (
     <div className="min-h-dvh">
@@ -38,14 +39,16 @@ export function Shell() {
               <span className="text-tic-pink">TIC</span> Campus
             </span>
           </Link>
-          <nav className="ml-1 sm:ml-4">
-            <Link
-              to="/proyecto"
-              aria-current="page"
-              className="rounded-xl bg-lilac-50 px-3 py-2 text-sm font-medium text-lilac-700"
+          <nav className="ml-1 flex gap-1 sm:ml-4">
+            <HeaderItem
+              to="/intensificacion"
+              current={!offering && !inProyecto}
             >
+              Intensificación
+            </HeaderItem>
+            <HeaderItem to="/proyecto" current={!!offering || inProyecto}>
               Proyecto
-            </Link>
+            </HeaderItem>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Profile />
@@ -57,6 +60,32 @@ export function Shell() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+/** A header item; `current` is decided by the shell, since Proyecto's pages
+ *  live under the offering's URL rather than under `/proyecto`. */
+function HeaderItem({
+  to,
+  current,
+  children,
+}: {
+  to: string;
+  current: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={current ? "page" : undefined}
+      className={`rounded-xl px-3 py-2 text-sm font-medium ${
+        current
+          ? "bg-lilac-50 text-lilac-700"
+          : "text-ink-muted hover:bg-lilac-50 hover:text-ink"
+      }`}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -136,20 +165,14 @@ function LocalNav({ offering }: { offering: ResolvedOffering }) {
         ? "border-lilac-500 text-ink"
         : "border-transparent text-ink-muted hover:text-ink"
     }`;
+  // Presentaciones and Cronograma are out of the nav since the presentations
+  // ended (December 2026); their routes still answer a bookmarked URL.
   return (
     <nav className="mx-auto flex max-w-6xl gap-6 px-4 sm:px-6">
-      <NavLink to={to("/presentaciones")} end className={tab}>
-        Presentaciones
-      </NavLink>
       {staff ? (
-        <>
-          <NavLink to={to("/presentaciones/cronograma")} className={tab}>
-            Cronograma
-          </NavLink>
-          <NavLink to={to("/notas")} className={tab}>
-            Notas
-          </NavLink>
-        </>
+        <NavLink to={to("/notas")} className={tab}>
+          Notas
+        </NavLink>
       ) : (
         <NavLink to={`${own!.path}/nota`} className={tab}>
           Nota
