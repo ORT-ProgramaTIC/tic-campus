@@ -74,31 +74,51 @@ export function Intensificacion() {
 }
 
 function Week({ data }: { data: IntensificationPayload }) {
+  const meId = useMe().data!.me.id;
+  // "Mine" is what a teacher teaches, or what a student is enrolled in. A
+  // tutor has neither, and gets everything with no toggle.
+  const mineLabel = data.canEdit
+    ? "Mis horarios"
+    : data.mine.length > 0
+      ? "Mis materias"
+      : null;
+  const isMine = (entry: IntensificationEntry) =>
+    data.canEdit
+      ? entry.teachers.some((teacher) => teacher.id === meId)
+      : data.mine.includes(entry.offering.offeringId);
+
   const [chosen, setWeek] = useState<string>();
   const [open, setOpen] = useState<Cell | "new">();
-  const [onlyMine, setOnlyMine] = useState(false);
-  const meId = useMe().data!.me.id;
+  // Teachers start on everything, students on their own subjects.
+  const [onlyMine, setOnlyMine] = useState(!data.canEdit && mineLabel !== null);
+  const [subject, setSubject] = useState("");
+
+  // The toggle and the subject filter only narrow the grid: the popup still
+  // shows the whole cell, so a teacher sees who else is there and cannot add a
+  // duplicate.
+  const visible = (entry: IntensificationEntry) =>
+    (!onlyMine || isMine(entry)) &&
+    (subject === "" || entry.offering.subjectName === subject);
+  const subjects = [
+    ...new Set(data.entries.map((entry) => entry.offering.subjectName)),
+  ].sort(byName);
   const thisWeek = mondayOf(today());
-  const weeks = weeksOf(data.entries);
+  const weeks = weeksOf(data.entries.filter(visible));
 
-  if (!data.canEdit && weeks.length === 0) {
-    return (
-      <Notice>
-        Todavía no hay horarios de intensificación para tus materias.
-      </Notice>
-    );
-  }
-
-  // A student moves between the weeks that have something; a teacher anywhere
-  // from this week on, since they are the ones filling empty weeks.
-  const week = chosen ?? weeks[0] ?? thisWeek;
-  const index = weeks.indexOf(week);
+  // Without editing, the arrows go between the weeks that have something to
+  // show; a teacher goes anywhere from this week on, to fill empty weeks.
+  const week = data.canEdit
+    ? (chosen ?? weeks[0] ?? thisWeek)
+    : chosen !== undefined && weeks.includes(chosen)
+      ? chosen
+      : weeks[0];
+  const index = week === undefined ? -1 : weeks.indexOf(week);
   const prev = data.canEdit
-    ? week > thisWeek
-      ? addDays(week, -7)
+    ? week! > thisWeek
+      ? addDays(week!, -7)
       : undefined
     : weeks[index - 1];
-  const next = data.canEdit ? addDays(week, 7) : weeks[index + 1];
+  const next = data.canEdit ? addDays(week!, 7) : weeks[index + 1];
 
   const byCell = new Map<string, IntensificationEntry[]>();
   for (const entry of data.entries) {
@@ -109,18 +129,11 @@ function Week({ data }: { data: IntensificationPayload }) {
     (byCell.get(`${cell.date}/${cell.block}`) ?? []).sort((a, b) =>
       a.offering.subjectName.localeCompare(b.offering.subjectName, "es"),
     );
-  // "Mis horarios" filters the grid only: the popup still shows the
-  // whole cell, so a teacher sees who else is there and cannot add a duplicate.
-  const shown = (cell: Cell) =>
-    inCell(cell).filter(
-      (entry) =>
-        !onlyMine || entry.teachers.some((teacher) => teacher.id === meId),
-    );
 
   return (
     <Section>
-      {data.canEdit && (
-        <div className="mb-6 flex flex-wrap items-center gap-4">
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        {mineLabel && (
           <div
             role="group"
             aria-label="Qué horarios ver"
@@ -129,7 +142,7 @@ function Week({ data }: { data: IntensificationPayload }) {
             {(
               [
                 [false, "Todos"],
-                [true, "Mis horarios"],
+                [true, mineLabel],
               ] as const
             ).map(([value, text]) => (
               <button
@@ -147,38 +160,65 @@ function Week({ data }: { data: IntensificationPayload }) {
               </button>
             ))}
           </div>
+        )}
+        {subjects.length > 1 && (
+          <select
+            aria-label="Materia"
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+            className="rounded-xl border border-line bg-card px-3 py-2 text-sm font-medium"
+          >
+            <option value="">Todas las materias</option>
+            {subjects.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {data.canEdit && (
           <button
             type="button"
             onClick={() => setOpen("new")}
-            className="flex items-center gap-2 rounded-xl sm:ml-auto bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
+            className="flex items-center gap-2 rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600 sm:ml-auto"
           >
             <Plus className="size-4" aria-hidden />
             Agregar horario
           </button>
-        </div>
+        )}
+      </div>
+      {week === undefined ? (
+        <p className="text-ink-muted">
+          {subject
+            ? `No hay horarios de ${subject}${onlyMine ? " en tus materias" : ""}.`
+            : onlyMine
+              ? "Todavía no hay horarios de intensificación para tus materias."
+              : "Todavía no hay horarios de intensificación."}
+        </p>
+      ) : (
+        <WeekGrid
+          title="Horarios"
+          week={week}
+          onWeek={setWeek}
+          prev={prev}
+          next={next}
+          cell={(date, block, labelled) => {
+            const entries = inCell({ date, block }).filter(visible);
+            // A teacher's empty cell is a "+" to add there, as in the
+            // Cronograma; a past one is left empty.
+            if (entries.length === 0 && (!data.canEdit || date < today())) {
+              return null;
+            }
+            return (
+              <CellCard
+                entries={entries}
+                label={labelled ? blockLabel(block) : undefined}
+                onOpen={() => setOpen({ date, block })}
+              />
+            );
+          }}
+        />
       )}
-      <WeekGrid
-        title="Horarios"
-        week={week}
-        onWeek={setWeek}
-        prev={prev}
-        next={next}
-        cell={(date, block, labelled) => {
-          const entries = shown({ date, block });
-          // A teacher's empty cell is a "+" to add there, as in the Cronograma;
-          // a past one is left empty.
-          if (entries.length === 0 && (!data.canEdit || date < today())) {
-            return null;
-          }
-          return (
-            <CellCard
-              entries={entries}
-              label={labelled ? blockLabel(block) : undefined}
-              onOpen={() => setOpen({ date, block })}
-            />
-          );
-        }}
-      />
       {open && (
         <CellDialog
           data={data}

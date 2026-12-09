@@ -18,8 +18,10 @@ import {
 
 /**
  * Intensificación (December/February 2026). Signed-in only; **the guard is on
- * the mount** (`index.ts`). Teachers read every entry and edit any of them; a
- * student reads the entries of the offerings they are enrolled in.
+ * the mount** (`index.ts`). Everybody signed in reads every entry — a student
+ * also looks at other subjects', a tutor at all of them — and `mine` says
+ * which offerings the caller is enrolled in, for the "Mis materias" view.
+ * Teachers edit any entry.
  */
 export function createIntensificationRoutes(db: Db): Router {
   const router = Router();
@@ -48,21 +50,20 @@ export function createIntensificationRoutes(db: Db): Router {
   router.get("/", (req, res, next) => {
     void (async () => {
       try {
-        const editor = await canEdit(req);
         const offerings = await currentOfferings(db);
+        const [editor, entries, mine] = await Promise.all([
+          canEdit(req),
+          listEntries(db, offerings),
+          enrolledOfferingIds(db, req.session!.record.userId),
+        ]);
         if (editor) {
-          const [entries, teachers] = await Promise.all([
-            listEntries(db, offerings),
-            currentTeachers(db),
-          ]);
-          res.status(200).json({ canEdit: true, entries, offerings, teachers });
+          const teachers = await currentTeachers(db);
+          res
+            .status(200)
+            .json({ canEdit: true, entries, mine, offerings, teachers });
           return;
         }
-        const mine = await enrolledOfferingIds(db, req.session!.record.userId);
-        res.status(200).json({
-          canEdit: false,
-          entries: await listEntries(db, offerings, mine),
-        });
+        res.status(200).json({ canEdit: false, entries, mine });
       } catch (cause) {
         next(cause);
       }
