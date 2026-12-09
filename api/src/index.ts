@@ -21,6 +21,7 @@ import { createLibraryRoutes } from "./routes/library.js";
 import { createNotificationRoutes } from "./routes/notifications.js";
 import { createOfferingRoutes } from "./routes/offerings.js";
 import { createPresentationRoutes } from "./routes/presentations.js";
+import { createIntensificationRoutes } from "./routes/intensification.js";
 import { createProjectGradeRoutes } from "./routes/project-grades.js";
 import { createUploadRoutes } from "./routes/uploads.js";
 
@@ -215,6 +216,8 @@ app.use(
   createPresentationRoutes(db),
   createProjectGradeRoutes(db, config.yearLock),
 );
+// Intensificación (December/February 2026): signed-in, the guard on the mount.
+app.use("/api/intensificacion", guard, createIntensificationRoutes(db));
 // The bell (F30). Always the caller's own, so the session is the whole gate.
 app.use("/api/notifications", guard, createNotificationRoutes(db));
 // The bytes of an upload (F9). Public, and with no session middleware at all:

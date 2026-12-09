@@ -355,7 +355,7 @@ export async function writeSetup(
  * object silently never matches — the symptom is a 500 with the query in it
  * where a `409` was meant to be, which is how this was found.
  */
-function isUniqueViolation(cause: unknown): boolean {
+export function isUniqueViolation(cause: unknown): boolean {
   for (let at = cause; at instanceof Error; at = at.cause) {
     if ((at as { code?: string }).code === "23505") return true;
   }

@@ -234,3 +234,44 @@ export interface MyProjectGrade {
 export type ProjectGradeEntry =
   | { studentId: number; value: null }
   | { studentId: number; value: ProjectGradeValue; visible: boolean };
+
+/* ── Intensificación (December/February 2026) ───────────────────────────── */
+
+/** One offering's teachers in one cell: date and period 1–6. */
+export interface IntensificationEntry {
+  id: string;
+  date: string;
+  block: number;
+  offering: OfferingSummary;
+  teachers: { id: number; name: string }[];
+  ambito: string | null;
+  note: string | null;
+}
+
+/** Everybody teaching this year, and what they teach — the form pre-loads
+ *  an offering's own. */
+export interface TeacherOption {
+  id: number;
+  name: string;
+  offeringIds: number[];
+}
+
+/** `GET /api/intensificacion`: a teacher gets every entry and the form's
+ *  lists; a student only their offerings' entries. */
+export type IntensificationPayload =
+  | {
+      canEdit: true;
+      entries: IntensificationEntry[];
+      offerings: OfferingSummary[];
+      teachers: TeacherOption[];
+    }
+  | { canEdit: false; entries: IntensificationEntry[] };
+
+export interface IntensificationBody {
+  date: string;
+  block: number;
+  offeringId: number;
+  teacherIds: number[];
+  ambito: string | null;
+  note: string | null;
+}

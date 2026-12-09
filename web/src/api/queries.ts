@@ -8,6 +8,8 @@ import {
 } from "@tanstack/react-query";
 import { api, rememberCsrf } from "./client.ts";
 import type {
+  IntensificationBody,
+  IntensificationPayload,
   Me,
   MyOffering,
   MyProjectGrade,
@@ -109,7 +111,14 @@ export const myProjectGradeQuery = (offeringId: number) =>
       ),
   });
 
+/** Intensificación: every entry for a teacher, a student's own otherwise. */
+export const intensificationQuery = queryOptions({
+  queryKey: ["intensificacion"],
+  queryFn: () => api<IntensificationPayload>("GET", "/api/intensificacion"),
+});
+
 export const useMe = () => useQuery(meQuery);
+export const useIntensification = () => useQuery(intensificationQuery);
 export const useMyOfferings = () => useQuery(myOfferingsQuery);
 export const useOfferings = () => useQuery(offeringsQuery);
 export const usePresentations = (offeringId: number) =>
@@ -235,6 +244,34 @@ export function useSaveProjectGrades(offeringId: number) {
       if (context?.before) client.setQueryData(key, context.before);
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/**
+ * Intensificación's three writes, one hook: create, edit (teachers, ámbito,
+ * note) or delete an entry, then refetch the list. No optimistic update — the
+ * popup waits for the answer, since a 409 has to stay on the form.
+ */
+export function useSaveIntensification() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      change:
+        | { kind: "create"; body: IntensificationBody }
+        | {
+            kind: "update";
+            id: string;
+            body: Pick<IntensificationBody, "teacherIds" | "ambito" | "note">;
+          }
+        | { kind: "delete"; id: string },
+    ) =>
+      change.kind === "create"
+        ? api("POST", "/api/intensificacion", change.body)
+        : change.kind === "update"
+          ? api("PATCH", `/api/intensificacion/${change.id}`, change.body)
+          : api("DELETE", `/api/intensificacion/${change.id}`),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: intensificationQuery.queryKey }),
   });
 }
 
