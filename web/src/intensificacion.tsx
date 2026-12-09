@@ -8,7 +8,11 @@ import {
   X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useIntensification, useSaveIntensification } from "./api/queries.ts";
+import {
+  useIntensification,
+  useMe,
+  useSaveIntensification,
+} from "./api/queries.ts";
 import type {
   IntensificationEntry,
   IntensificationPayload,
@@ -37,6 +41,9 @@ const courses = (offering: OfferingSummary) =>
 /** Lowercase with no accents, so "quim" finds Química. */
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Teachers are always listed by name. */
+const byName = (a: string, b: string) => a.localeCompare(b, "es");
 
 /** Today in Buenos Aires, as the api's `YYYY-MM-DD`. */
 const today = () =>
@@ -69,6 +76,8 @@ export function Intensificacion() {
 function Week({ data }: { data: IntensificationPayload }) {
   const [chosen, setWeek] = useState<string>();
   const [open, setOpen] = useState<Cell | "new">();
+  const [onlyMine, setOnlyMine] = useState(false);
+  const meId = useMe().data!.me.id;
   const thisWeek = mondayOf(today());
   const weeks = weeksOf(data.entries);
 
@@ -100,18 +109,53 @@ function Week({ data }: { data: IntensificationPayload }) {
     (byCell.get(`${cell.date}/${cell.block}`) ?? []).sort((a, b) =>
       a.offering.subjectName.localeCompare(b.offering.subjectName, "es"),
     );
+  // "Mis horarios" filters the grid only: the popup still shows the
+  // whole cell, so a teacher sees who else is there and cannot add a duplicate.
+  const shown = (cell: Cell) =>
+    inCell(cell).filter(
+      (entry) =>
+        !onlyMine || entry.teachers.some((teacher) => teacher.id === meId),
+    );
 
   return (
     <Section>
       {data.canEdit && (
-        <button
-          type="button"
-          onClick={() => setOpen("new")}
-          className="mb-6 flex items-center gap-2 rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
-        >
-          <Plus className="size-4" aria-hidden />
-          Agregar horario
-        </button>
+        <div className="mb-6 flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setOpen("new")}
+            className="flex items-center gap-2 rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
+          >
+            <Plus className="size-4" aria-hidden />
+            Agregar horario
+          </button>
+          <div
+            role="group"
+            aria-label="Qué horarios ver"
+            className="ml-auto flex rounded-xl border border-line p-1 text-sm font-medium"
+          >
+            {(
+              [
+                [false, "Todos"],
+                [true, "Mis horarios"],
+              ] as const
+            ).map(([value, text]) => (
+              <button
+                key={text}
+                type="button"
+                aria-pressed={onlyMine === value}
+                onClick={() => setOnlyMine(value)}
+                className={`rounded-lg px-3 py-1.5 ${
+                  onlyMine === value
+                    ? "bg-lilac-500 text-white"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       <WeekGrid
         title="Horarios"
@@ -120,7 +164,7 @@ function Week({ data }: { data: IntensificationPayload }) {
         prev={prev}
         next={next}
         cell={(date, block, labelled) => {
-          const entries = inCell({ date, block });
+          const entries = shown({ date, block });
           // A teacher's empty cell is a "+" to add there, as in the Cronograma;
           // a past one is left empty.
           if (entries.length === 0 && (!data.canEdit || date < today())) {
@@ -283,7 +327,10 @@ function CellDialog({
                   )}
                 </div>
                 <Detail icon={Users}>
-                  {entry.teachers.map((teacher) => teacher.name).join(" · ")}
+                  {entry.teachers
+                    .map((teacher) => teacher.name)
+                    .sort(byName)
+                    .join(" · ")}
                 </Detail>
                 {entry.ambito && <Detail icon={MapPin}>{entry.ambito}</Detail>}
                 {entry.note && (
@@ -352,6 +399,10 @@ function EntryForm({
     );
   });
   const name = new Map(data.teachers.map((one) => [one.id, one.name]));
+  const nameOf = (id: number) =>
+    name.get(id) ??
+    entry?.teachers.find((one) => one.id === id)?.name ??
+    "Docente";
 
   function pick(id: number) {
     setOfferingId(id);
@@ -530,25 +581,26 @@ function EntryForm({
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">
-            {teacherIds.map((id) => (
-              <li
-                key={id}
-                className="flex items-center gap-1 rounded-full bg-lilac-100 py-1 pr-1 pl-3 text-sm text-lilac-700"
-              >
-                {name.get(id) ??
-                  entry?.teachers.find((one) => one.id === id)?.name}
-                <button
-                  type="button"
-                  aria-label={`Quitar a ${name.get(id) ?? "docente"}`}
-                  onClick={() =>
-                    setTeacherIds(teacherIds.filter((one) => one !== id))
-                  }
-                  className="grid size-6 place-items-center rounded-full hover:bg-lilac-200"
+            {teacherIds
+              .toSorted((a, b) => byName(nameOf(a), nameOf(b)))
+              .map((id) => (
+                <li
+                  key={id}
+                  className="flex items-center gap-1 rounded-full bg-lilac-100 py-1 pr-1 pl-3 text-sm text-lilac-700"
                 >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </li>
-            ))}
+                  {nameOf(id)}
+                  <button
+                    type="button"
+                    aria-label={`Quitar a ${nameOf(id)}`}
+                    onClick={() =>
+                      setTeacherIds(teacherIds.filter((one) => one !== id))
+                    }
+                    className="grid size-6 place-items-center rounded-full hover:bg-lilac-200"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
           </ul>
         )}
         <AddTeacher
