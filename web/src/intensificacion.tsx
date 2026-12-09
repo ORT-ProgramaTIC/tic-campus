@@ -38,6 +38,10 @@ const CELL_LINES = 2;
 const courses = (offering: OfferingSummary) =>
   offering.offeringName ?? offering.courseNames.join(" · ");
 
+/** `Programación — NR4A`: an offering told apart from its siblings. */
+const label = (offering: OfferingSummary) =>
+  `${offering.subjectName} — ${courses(offering)}`;
+
 /** Lowercase with no accents, so "quim" finds Química. */
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -91,17 +95,22 @@ function Week({ data }: { data: IntensificationPayload }) {
   const [open, setOpen] = useState<Cell | "new">();
   // Teachers start on everything, students on their own subjects.
   const [onlyMine, setOnlyMine] = useState(!data.canEdit && mineLabel !== null);
-  const [subject, setSubject] = useState("");
+  // The offering filter: one option per offering, so Programación NR4A and
+  // NR4B are told apart. `undefined` is all of them.
+  const [offeringId, setOfferingId] = useState<number>();
 
   // The toggle and the subject filter only narrow the grid: the popup still
   // shows the whole cell, so a teacher sees who else is there and cannot add a
   // duplicate.
   const visible = (entry: IntensificationEntry) =>
     (!onlyMine || isMine(entry)) &&
-    (subject === "" || entry.offering.subjectName === subject);
-  const subjects = [
-    ...new Set(data.entries.map((entry) => entry.offering.subjectName)),
-  ].sort(byName);
+    (offeringId === undefined || entry.offering.offeringId === offeringId);
+  const offerings = [
+    ...new Map(
+      data.entries.map((entry) => [entry.offering.offeringId, entry.offering]),
+    ).values(),
+  ].sort((a, b) => byName(label(a), label(b)));
+  const chosenOffering = offerings.find((one) => one.offeringId === offeringId);
   const thisWeek = mondayOf(today());
   const weeks = weeksOf(data.entries.filter(visible));
 
@@ -161,17 +170,23 @@ function Week({ data }: { data: IntensificationPayload }) {
             ))}
           </div>
         )}
-        {subjects.length > 1 && (
+        {offerings.length > 1 && (
           <select
             aria-label="Materia"
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-            className="rounded-xl border border-line bg-card px-3 py-2 text-sm font-medium"
+            value={offeringId ?? ""}
+            onChange={(event) =>
+              setOfferingId(
+                event.target.value === ""
+                  ? undefined
+                  : Number(event.target.value),
+              )
+            }
+            className="max-w-full rounded-xl border border-line bg-card px-3 py-2 text-sm font-medium"
           >
             <option value="">Todas las materias</option>
-            {subjects.map((name) => (
-              <option key={name} value={name}>
-                {name}
+            {offerings.map((one) => (
+              <option key={one.offeringId} value={one.offeringId}>
+                {label(one)}
               </option>
             ))}
           </select>
@@ -189,8 +204,8 @@ function Week({ data }: { data: IntensificationPayload }) {
       </div>
       {week === undefined ? (
         <p className="text-ink-muted">
-          {subject
-            ? `No hay horarios de ${subject}${onlyMine ? " en tus materias" : ""}.`
+          {chosenOffering
+            ? `No hay horarios de ${label(chosenOffering)}${onlyMine ? " en tus materias" : ""}.`
             : onlyMine
               ? "Todavía no hay horarios de intensificación para tus materias."
               : "Todavía no hay horarios de intensificación."}
