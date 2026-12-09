@@ -62,6 +62,15 @@ import {
 } from "../dist/offerings/revisions.js";
 import { markRead, myNotifications } from "../dist/offerings/notifications.js";
 import {
+  canEditIntensification,
+  createEntry,
+  currentOfferings,
+  deleteEntry,
+  enrolledOfferingIds,
+  listEntries,
+  updateEntry,
+} from "../dist/offerings/intensification.js";
+import {
   importGradebook,
   readExport,
 } from "../dist/offerings/gradebook-csv.js";
@@ -3305,6 +3314,111 @@ test(
         ]);
 
         assert.equal(await deactivate(db, ids.optional), true);
+      },
+    );
+
+    await t.test(
+      "intensificación: teachers edit any offering, students read their own",
+      async () => {
+        assert.equal(
+          await canEditIntensification(db, actor(ids.teacher, ["teacher"])),
+          true,
+        );
+        assert.equal(
+          await canEditIntensification(db, actor(ids.admin, ["admin"])),
+          true,
+        );
+        assert.equal(
+          await canEditIntensification(
+            db,
+            actor(ids.otherTeacher, ["teacher"]),
+          ),
+          false,
+          "teaching only a past year's offering is not teaching now",
+        );
+        assert.equal(
+          await canEditIntensification(db, actor(ids.student, ["student"])),
+          false,
+        );
+
+        // A Monday ahead of any clock this suite runs on.
+        const entry = {
+          date: "2099-02-16",
+          block: 2,
+          offeringId: ids.current,
+          teacherIds: [ids.teacher],
+          ambito: "Lab 3",
+          note: null,
+        };
+        const id = await createEntry(db, entry, ids.teacher);
+        await assert.rejects(createEntry(db, entry, ids.admin), {
+          status: 409,
+        });
+        // The optional offering, a teacher who does not teach it: any teacher
+        // can be put on any offering.
+        const other = await createEntry(
+          db,
+          { ...entry, offeringId: ids.optional, ambito: null },
+          ids.admin,
+        );
+        await assert.rejects(
+          createEntry(db, { ...entry, offeringId: ids.pastYear }, ids.admin),
+          { status: 400 },
+          "last year's offering",
+        );
+        await assert.rejects(
+          updateEntry(db, id, { teacherIds: [ids.otherTeacher] }),
+          { status: 400 },
+          "somebody not teaching this year",
+        );
+        // Already over: never listed.
+        await root.query(
+          `insert into campus.intensification_slot
+             (date, block, offering_id, teacher_ids, created_by)
+           values ('2020-01-06', 1, $1, $2, $3)`,
+          [ids.current, [ids.teacher], ids.teacher],
+        );
+
+        const offerings = await currentOfferings(db);
+        const all = await listEntries(db, offerings);
+        assert.deepEqual(
+          all.map((e) => [e.offering.offeringId, e.ambito]).sort(),
+          [
+            [ids.current, "Lab 3"],
+            [ids.optional, null],
+          ].sort(),
+        );
+        assert.deepEqual(all[0].teachers, [
+          { id: ids.teacher, name: "Docente, Ana" },
+        ]);
+
+        const mine = await enrolledOfferingIds(db, ids.student);
+        assert.deepEqual(mine.sort(), [ids.current, ids.optional].sort());
+        assert.deepEqual(
+          await listEntries(
+            db,
+            offerings,
+            await enrolledOfferingIds(db, ids.orphanStudent),
+          ),
+          [],
+          "enrolled in nothing current, shown nothing",
+        );
+        assert.deepEqual(
+          (await listEntries(db, offerings, [ids.current])).map((e) => e.id),
+          [id],
+        );
+
+        await updateEntry(db, id, { note: "Traer la carpeta", ambito: null });
+        const [edited] = await listEntries(db, offerings, [ids.current]);
+        assert.deepEqual(
+          [edited.note, edited.ambito],
+          ["Traer la carpeta", null],
+        );
+
+        await deleteEntry(db, id);
+        await deleteEntry(db, other);
+        await assert.rejects(deleteEntry(db, id), { status: 404 });
+        await root.query(`delete from campus.intensification_slot`);
       },
     );
 

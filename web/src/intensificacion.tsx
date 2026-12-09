@@ -1,0 +1,639 @@
+import {
+  MapPin,
+  Pencil,
+  Plus,
+  StickyNote,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useIntensification, useSaveIntensification } from "./api/queries.ts";
+import type {
+  IntensificationEntry,
+  IntensificationPayload,
+  OfferingSummary,
+  TeacherOption,
+} from "./api/types.ts";
+import { blockLabel, formatDay } from "./labels.ts";
+import { Modal, Section } from "./ui.tsx";
+import { WeekGrid } from "./weekgrid.tsx";
+import { addDays, mondayOf, weeksOf } from "./weeks.ts";
+
+/**
+ * Intensificación (December and February 2026): which teachers of which
+ * offering are in, on which date and period. A student sees their own
+ * offerings; a teacher sees all of them and edits any. Everything opens in the
+ * cell's popup, since a busy cell does not fit what it holds.
+ */
+
+/** How many offerings a grid cell lists before "+N más". */
+const CELL_LINES = 2;
+
+/** The offering as a short label: its name, else its courses. */
+const courses = (offering: OfferingSummary) =>
+  offering.offeringName ?? offering.courseNames.join(" · ");
+
+/** Lowercase with no accents, so "quim" finds Química. */
+const fold = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Today in Buenos Aires, as the api's `YYYY-MM-DD`. */
+const today = () =>
+  new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+
+type Cell = { date: string; block: number };
+
+export function Intensificacion() {
+  const query = useIntensification();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <p className="text-sm text-ink-muted">Diciembre y febrero</p>
+        <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">
+          Intensificación
+        </h1>
+      </div>
+      {query.isPending ? (
+        <div className="h-96 animate-pulse rounded-3xl bg-card" />
+      ) : query.isError ? (
+        <Notice>{query.error.message}</Notice>
+      ) : (
+        <Week data={query.data} />
+      )}
+    </div>
+  );
+}
+
+function Week({ data }: { data: IntensificationPayload }) {
+  const [chosen, setWeek] = useState<string>();
+  const [open, setOpen] = useState<Cell | "new">();
+  const thisWeek = mondayOf(today());
+  const weeks = weeksOf(data.entries);
+
+  if (!data.canEdit && weeks.length === 0) {
+    return (
+      <Notice>
+        Todavía no hay horarios de intensificación para tus materias.
+      </Notice>
+    );
+  }
+
+  // A student moves between the weeks that have something; a teacher anywhere
+  // from this week on, since they are the ones filling empty weeks.
+  const week = chosen ?? weeks[0] ?? thisWeek;
+  const index = weeks.indexOf(week);
+  const prev = data.canEdit
+    ? week > thisWeek
+      ? addDays(week, -7)
+      : undefined
+    : weeks[index - 1];
+  const next = data.canEdit ? addDays(week, 7) : weeks[index + 1];
+
+  const byCell = new Map<string, IntensificationEntry[]>();
+  for (const entry of data.entries) {
+    const key = `${entry.date}/${entry.block}`;
+    byCell.set(key, [...(byCell.get(key) ?? []), entry]);
+  }
+  const inCell = (cell: Cell) =>
+    (byCell.get(`${cell.date}/${cell.block}`) ?? []).sort((a, b) =>
+      a.offering.subjectName.localeCompare(b.offering.subjectName, "es"),
+    );
+
+  return (
+    <Section>
+      {data.canEdit && (
+        <button
+          type="button"
+          onClick={() => setOpen("new")}
+          className="mb-6 flex items-center gap-2 rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600"
+        >
+          <Plus className="size-4" aria-hidden />
+          Agregar horario
+        </button>
+      )}
+      <WeekGrid
+        title="Horarios"
+        week={week}
+        onWeek={setWeek}
+        prev={prev}
+        next={next}
+        cell={(date, block, labelled) => {
+          const entries = inCell({ date, block });
+          // A teacher's empty cell is a "+" to add there, as in the Cronograma;
+          // a past one is left empty.
+          if (entries.length === 0 && (!data.canEdit || date < today())) {
+            return null;
+          }
+          return (
+            <CellCard
+              entries={entries}
+              label={labelled ? blockLabel(block) : undefined}
+              onOpen={() => setOpen({ date, block })}
+            />
+          );
+        }}
+      />
+      {open && (
+        <CellDialog
+          data={data}
+          cell={open === "new" ? undefined : open}
+          entries={open === "new" ? [] : inCell(open)}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** A cell on the grid: up to `CELL_LINES` subjects, then "+N más". */
+function CellCard({
+  entries,
+  label,
+  onOpen,
+}: {
+  entries: IntensificationEntry[];
+  label?: string;
+  onOpen: () => void;
+}) {
+  if (entries.length === 0) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Agregar horario${label ? `, ${label}` : ""}`}
+        className="flex h-12 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-lilac-300 text-sm text-lilac-700 hover:bg-lilac-50"
+      >
+        <Plus className="size-4" aria-hidden />
+        {label}
+      </button>
+    );
+  }
+  const rest = entries.length - CELL_LINES;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full flex-col gap-0.5 rounded-xl bg-lilac-50 p-2 text-left hover:ring-1 hover:ring-lilac-300"
+    >
+      {label && (
+        <span className="px-1.5 pb-1 text-xs font-medium text-lilac-700">
+          {label}
+        </span>
+      )}
+      {entries.slice(0, CELL_LINES).map((entry) => (
+        <span
+          key={entry.id}
+          className="flex min-w-0 flex-col rounded-lg bg-card px-1.5 py-1 text-sm"
+        >
+          <span className="truncate font-medium">
+            {entry.offering.subjectName}
+          </span>
+          <span className="truncate text-xs text-ink-muted">
+            {courses(entry.offering)}
+          </span>
+        </span>
+      ))}
+      {rest > 0 && (
+        <span className="px-1.5 text-xs font-medium text-lilac-700">
+          +{rest} más
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The cell's popup: everything in it, and for a teacher the edit, delete and
+ * add actions. Without a cell (the "Agregar horario" button) it opens straight
+ * on the form, which then asks for the date and period too.
+ */
+function CellDialog({
+  data,
+  cell,
+  entries,
+  onClose,
+}: {
+  data: IntensificationPayload;
+  cell: Cell | undefined;
+  entries: IntensificationEntry[];
+  onClose: () => void;
+}) {
+  const [editing, setEditing] = useState<IntensificationEntry | "new" | null>(
+    cell === undefined || entries.length === 0 ? "new" : null,
+  );
+  const save = useSaveIntensification();
+
+  return (
+    <Modal
+      eyebrow={cell ? blockLabel(cell.block) : "Intensificación"}
+      title={cell ? formatDay(cell.date) : "Agregar horario"}
+      onClose={onClose}
+    >
+      {data.canEdit && editing !== null ? (
+        <EntryForm
+          data={data}
+          cell={cell}
+          entry={editing === "new" ? undefined : editing}
+          taken={entries.map((entry) => entry.offering.offeringId)}
+          onDone={() =>
+            cell && entries.length > 0 ? setEditing(null) : onClose()
+          }
+          onCancel={() => (entries.length > 0 ? setEditing(null) : onClose())}
+        />
+      ) : (
+        <>
+          <ul className="mt-4 flex flex-col gap-3">
+            {entries.map((entry) => (
+              <li key={entry.id} className="rounded-2xl bg-lilac-50 p-4">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      {entry.offering.subjectName}
+                    </p>
+                    <p className="text-sm text-ink-muted">
+                      {courses(entry.offering)}
+                    </p>
+                  </div>
+                  {data.canEdit && (
+                    <>
+                      <IconButton
+                        label="Editar"
+                        onClick={() => setEditing(entry)}
+                      >
+                        <Pencil className="size-4" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label="Borrar"
+                        disabled={save.isPending}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `¿Borrar ${entry.offering.subjectName} de este bloque?`,
+                            )
+                          ) {
+                            save.mutate({ kind: "delete", id: entry.id });
+                          }
+                        }}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconButton>
+                    </>
+                  )}
+                </div>
+                <Detail icon={Users}>
+                  {entry.teachers.map((teacher) => teacher.name).join(" · ")}
+                </Detail>
+                {entry.ambito && <Detail icon={MapPin}>{entry.ambito}</Detail>}
+                {entry.note && (
+                  <Detail icon={StickyNote}>
+                    <span className="whitespace-pre-line">{entry.note}</span>
+                  </Detail>
+                )}
+              </li>
+            ))}
+          </ul>
+          {save.isError && <ErrorLine>{save.error.message}</ErrorLine>}
+          {data.canEdit && (
+            <button
+              type="button"
+              onClick={() => setEditing("new")}
+              className="mt-4 flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-medium hover:bg-lilac-50"
+            >
+              <Plus className="size-4" aria-hidden />
+              Agregar materia
+            </button>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * New or edited entry. **The offering comes first**: picking it pre-loads the
+ * teachers who teach it, which can then be removed or added to from everyone
+ * teaching this year. An edit keeps its cell and offering — to move one,
+ * delete it and add it again.
+ */
+function EntryForm({
+  data,
+  cell,
+  entry,
+  taken,
+  onDone,
+  onCancel,
+}: {
+  data: Extract<IntensificationPayload, { canEdit: true }>;
+  cell: Cell | undefined;
+  entry: IntensificationEntry | undefined;
+  taken: number[];
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const save = useSaveIntensification();
+  const [date, setDate] = useState(cell?.date ?? "");
+  const [block, setBlock] = useState(cell?.block ?? 1);
+  const [search, setSearch] = useState("");
+  const [offeringId, setOfferingId] = useState(entry?.offering.offeringId);
+  const [teacherIds, setTeacherIds] = useState(
+    entry?.teachers.map((teacher) => teacher.id) ?? [],
+  );
+  const [ambito, setAmbito] = useState(entry?.ambito ?? "");
+  const [note, setNote] = useState(entry?.note ?? "");
+
+  const words = fold(search).split(/\s+/).filter(Boolean);
+  const offerings = data.offerings.filter((offering) => {
+    const text = fold(`${offering.subjectName} ${courses(offering)}`);
+    return (
+      offering.offeringId === offeringId ||
+      words.every((word) => text.includes(word))
+    );
+  });
+  const name = new Map(data.teachers.map((one) => [one.id, one.name]));
+
+  function pick(id: number) {
+    setOfferingId(id);
+    setTeacherIds(
+      data.teachers
+        .filter((teacher) => teacher.offeringIds.includes(id))
+        .map((teacher) => teacher.id),
+    );
+  }
+
+  function submit() {
+    const texts = { ambito: ambito.trim() || null, note: note.trim() || null };
+    const done = { onSuccess: onDone };
+    if (entry) {
+      save.mutate(
+        { kind: "update", id: entry.id, body: { teacherIds, ...texts } },
+        done,
+      );
+    } else if (offeringId !== undefined) {
+      save.mutate(
+        {
+          kind: "create",
+          body: { date, block, offeringId, teacherIds, ...texts },
+        },
+        done,
+      );
+    }
+  }
+
+  const ready =
+    offeringId !== undefined && teacherIds.length > 0 && date !== "";
+
+  return (
+    <form
+      className="mt-4 flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {!cell && (
+        <div className="flex gap-3">
+          <Field label="Fecha" className="flex-1">
+            <input
+              type="date"
+              required
+              min={today()}
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              className={INPUT}
+            />
+          </Field>
+          <Field label="Bloque">
+            <select
+              value={block}
+              onChange={(event) => setBlock(Number(event.target.value))}
+              className={INPUT}
+            >
+              {[1, 2, 3, 4, 5, 6].map((number) => (
+                <option key={number} value={number}>
+                  {blockLabel(number)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
+
+      {entry ? (
+        <div>
+          <p className="font-semibold">{entry.offering.subjectName}</p>
+          <p className="text-sm text-ink-muted">{courses(entry.offering)}</p>
+        </div>
+      ) : (
+        <Field label="Materia">
+          <input
+            type="search"
+            placeholder="Buscar materia o curso…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className={INPUT}
+          />
+          <select
+            required
+            size={5}
+            value={offeringId ?? ""}
+            onChange={(event) => pick(Number(event.target.value))}
+            className={`${INPUT} mt-2`}
+          >
+            {offerings.map((offering) => (
+              <option
+                key={offering.offeringId}
+                value={offering.offeringId}
+                disabled={cell && taken.includes(offering.offeringId)}
+              >
+                {offering.subjectName} — {courses(offering)}
+                {cell && taken.includes(offering.offeringId)
+                  ? " (ya está)"
+                  : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      {offeringId !== undefined && (
+        <>
+          <Field label="Docentes">
+            <ul className="flex flex-wrap gap-2">
+              {teacherIds.map((id) => (
+                <li
+                  key={id}
+                  className="flex items-center gap-1 rounded-full bg-lilac-100 py-1 pr-1 pl-3 text-sm text-lilac-700"
+                >
+                  {name.get(id) ??
+                    entry?.teachers.find((one) => one.id === id)?.name}
+                  <button
+                    type="button"
+                    aria-label={`Quitar a ${name.get(id) ?? "docente"}`}
+                    onClick={() =>
+                      setTeacherIds(teacherIds.filter((one) => one !== id))
+                    }
+                    className="grid size-6 place-items-center rounded-full hover:bg-lilac-200"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <AddTeacher
+              teachers={data.teachers}
+              chosen={teacherIds}
+              onAdd={(id) => setTeacherIds([...teacherIds, id])}
+            />
+          </Field>
+          <Field label="Ámbito (opcional)">
+            <input
+              value={ambito}
+              maxLength={200}
+              placeholder="Aula, laboratorio…"
+              onChange={(event) => setAmbito(event.target.value)}
+              className={INPUT}
+            />
+          </Field>
+          <Field label="Nota (opcional)">
+            <textarea
+              value={note}
+              maxLength={200}
+              rows={2}
+              placeholder="Qué traer, a quién está dirigido…"
+              onChange={(event) => setNote(event.target.value)}
+              className={INPUT}
+            />
+          </Field>
+        </>
+      )}
+
+      {save.isError && <ErrorLine>{save.error.message}</ErrorLine>}
+
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-xl px-4 py-2 text-sm font-medium hover:bg-lilac-50"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={!ready || save.isPending}
+          className="rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600 disabled:opacity-50"
+        >
+          {save.isPending ? "Guardando…" : "Guardar"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** "Agregar docente…": a select that adds whoever is picked and resets. */
+function AddTeacher({
+  teachers,
+  chosen,
+  onAdd,
+}: {
+  teachers: TeacherOption[];
+  chosen: number[];
+  onAdd: (id: number) => void;
+}) {
+  return (
+    <select
+      value=""
+      onChange={(event) => onAdd(Number(event.target.value))}
+      aria-label="Agregar docente"
+      className={`${INPUT} mt-2`}
+    >
+      <option value="" disabled>
+        Agregar docente…
+      </option>
+      {teachers
+        .filter((teacher) => !chosen.includes(teacher.id))
+        .map((teacher) => (
+          <option key={teacher.id} value={teacher.id}>
+            {teacher.name}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+const INPUT =
+  "w-full rounded-xl border border-line bg-card px-3 py-2 text-sm focus:border-lilac-500 focus:outline-none";
+
+function Field({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className={`flex flex-col gap-1 ${className}`}>
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Detail({
+  icon: Icon,
+  children,
+}: {
+  icon: typeof Users;
+  children: ReactNode;
+}) {
+  return (
+    <p className="mt-2 flex items-start gap-2 text-sm">
+      <Icon className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="grid size-8 place-items-center rounded-lg text-ink-muted hover:bg-card hover:text-ink disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ErrorLine({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="mt-3 text-sm text-red-600">
+      {children}
+    </p>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-3xl border border-line bg-card p-6 text-ink-muted">
+      {children}
+    </p>
+  );
+}
