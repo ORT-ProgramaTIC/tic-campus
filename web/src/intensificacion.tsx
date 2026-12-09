@@ -381,8 +381,118 @@ function EntryForm({
     }
   }
 
-  const ready =
-    offeringId !== undefined && teacherIds.length > 0 && date !== "";
+  // A new entry is two steps: where and which offering, then who and how.
+  // An edit starts on the second, since its cell and offering are fixed.
+  const [step, setStep] = useState<1 | 2>(entry ? 2 : 1);
+  const offering = data.offerings.find((one) => one.offeringId === offeringId);
+  const canNext = offering !== undefined && date !== "";
+  const ready = canNext && teacherIds.length > 0;
+
+  const button = "rounded-xl px-4 py-2 text-sm font-medium hover:bg-lilac-50";
+  const primary =
+    "rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600 disabled:opacity-50";
+
+  if (step === 1) {
+    return (
+      <form
+        className="mt-4 flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canNext) setStep(2);
+        }}
+      >
+        {!cell && (
+          <div className="flex gap-3">
+            <Field label="Fecha" className="flex-1">
+              <input
+                type="date"
+                required
+                min={today()}
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className={INPUT}
+              />
+            </Field>
+            <Field label="Bloque">
+              <select
+                value={block}
+                onChange={(event) => setBlock(Number(event.target.value))}
+                className={INPUT}
+              >
+                {[1, 2, 3, 4, 5, 6].map((number) => (
+                  <option key={number} value={number}>
+                    {blockLabel(number)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
+
+        <Group label="Materia">
+          <input
+            type="search"
+            aria-label="Buscar materia o curso"
+            placeholder="Buscar materia o curso…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className={INPUT}
+          />
+          {/* Buttons, not a `<select size>`: a listbox the search has
+              narrowed to one option shows it selected without having chosen
+              it, and clicking it then fires no change. */}
+          <ul
+            aria-label="Materias"
+            className="mt-2 flex max-h-52 flex-col gap-1 overflow-y-auto rounded-xl border border-line p-1"
+          >
+            {offerings.length === 0 && (
+              <li className="px-3 py-2 text-sm text-ink-muted">
+                Ninguna materia coincide.
+              </li>
+            )}
+            {offerings.map((one) => {
+              const there =
+                cell !== undefined && taken.includes(one.offeringId);
+              const chosen = one.offeringId === offeringId;
+              return (
+                <li key={one.offeringId}>
+                  <button
+                    type="button"
+                    aria-pressed={chosen}
+                    disabled={there}
+                    onClick={() => pick(one.offeringId)}
+                    onDoubleClick={() => date !== "" && setStep(2)}
+                    className={`flex w-full items-baseline gap-2 rounded-lg px-3 py-1.5 text-left text-sm disabled:text-ink-faint ${
+                      chosen
+                        ? "bg-lilac-500 text-white"
+                        : "hover:bg-lilac-50 disabled:hover:bg-transparent"
+                    }`}
+                  >
+                    <span className="font-medium">{one.subjectName}</span>
+                    <span
+                      className={chosen ? "text-white/80" : "text-ink-muted"}
+                    >
+                      {courses(one)}
+                      {there && " · ya está en este bloque"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Group>
+
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className={button}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={!canNext} className={primary}>
+            Siguiente
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <form
@@ -392,137 +502,95 @@ function EntryForm({
         submit();
       }}
     >
-      {!cell && (
-        <div className="flex gap-3">
-          <Field label="Fecha" className="flex-1">
-            <input
-              type="date"
-              required
-              min={today()}
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className={INPUT}
-            />
-          </Field>
-          <Field label="Bloque">
-            <select
-              value={block}
-              onChange={(event) => setBlock(Number(event.target.value))}
-              className={INPUT}
-            >
-              {[1, 2, 3, 4, 5, 6].map((number) => (
-                <option key={number} value={number}>
-                  {blockLabel(number)}
-                </option>
-              ))}
-            </select>
-          </Field>
+      <div className="flex items-start gap-2 rounded-2xl bg-lilac-50 p-4">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">
+            {offering?.subjectName ?? entry?.offering.subjectName}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {courses(offering ?? entry!.offering)}
+            {!cell && ` · ${formatDay(date)}, ${blockLabel(block)}`}
+          </p>
         </div>
-      )}
-
-      {entry ? (
-        <div>
-          <p className="font-semibold">{entry.offering.subjectName}</p>
-          <p className="text-sm text-ink-muted">{courses(entry.offering)}</p>
-        </div>
-      ) : (
-        <Field label="Materia">
-          <input
-            type="search"
-            placeholder="Buscar materia o curso…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className={INPUT}
-          />
-          <select
-            required
-            size={5}
-            value={offeringId ?? ""}
-            onChange={(event) => pick(Number(event.target.value))}
-            className={`${INPUT} mt-2`}
+        {!entry && (
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            className="text-sm font-medium text-lilac-700 hover:underline"
           >
-            {offerings.map((offering) => (
-              <option
-                key={offering.offeringId}
-                value={offering.offeringId}
-                disabled={cell && taken.includes(offering.offeringId)}
-              >
-                {offering.subjectName} — {courses(offering)}
-                {cell && taken.includes(offering.offeringId)
-                  ? " (ya está)"
-                  : ""}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
+            Cambiar
+          </button>
+        )}
+      </div>
 
-      {offeringId !== undefined && (
-        <>
-          <Field label="Docentes">
-            <ul className="flex flex-wrap gap-2">
-              {teacherIds.map((id) => (
-                <li
-                  key={id}
-                  className="flex items-center gap-1 rounded-full bg-lilac-100 py-1 pr-1 pl-3 text-sm text-lilac-700"
+      <Group label="Docentes">
+        {teacherIds.length === 0 ? (
+          <p className="text-sm text-ink-muted">
+            Sin docentes todavía: agregá al menos uno para guardar.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {teacherIds.map((id) => (
+              <li
+                key={id}
+                className="flex items-center gap-1 rounded-full bg-lilac-100 py-1 pr-1 pl-3 text-sm text-lilac-700"
+              >
+                {name.get(id) ??
+                  entry?.teachers.find((one) => one.id === id)?.name}
+                <button
+                  type="button"
+                  aria-label={`Quitar a ${name.get(id) ?? "docente"}`}
+                  onClick={() =>
+                    setTeacherIds(teacherIds.filter((one) => one !== id))
+                  }
+                  className="grid size-6 place-items-center rounded-full hover:bg-lilac-200"
                 >
-                  {name.get(id) ??
-                    entry?.teachers.find((one) => one.id === id)?.name}
-                  <button
-                    type="button"
-                    aria-label={`Quitar a ${name.get(id) ?? "docente"}`}
-                    onClick={() =>
-                      setTeacherIds(teacherIds.filter((one) => one !== id))
-                    }
-                    className="grid size-6 place-items-center rounded-full hover:bg-lilac-200"
-                  >
-                    <X className="size-3.5" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <AddTeacher
-              teachers={data.teachers}
-              chosen={teacherIds}
-              onAdd={(id) => setTeacherIds([...teacherIds, id])}
-            />
-          </Field>
-          <Field label="Ámbito (opcional)">
-            <input
-              value={ambito}
-              maxLength={200}
-              placeholder="Aula, laboratorio…"
-              onChange={(event) => setAmbito(event.target.value)}
-              className={INPUT}
-            />
-          </Field>
-          <Field label="Nota (opcional)">
-            <textarea
-              value={note}
-              maxLength={200}
-              rows={2}
-              placeholder="Qué traer, a quién está dirigido…"
-              onChange={(event) => setNote(event.target.value)}
-              className={INPUT}
-            />
-          </Field>
-        </>
-      )}
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <AddTeacher
+          teachers={data.teachers}
+          chosen={teacherIds}
+          onAdd={(id) => setTeacherIds([...teacherIds, id])}
+        />
+      </Group>
+      <Field label="Ámbito (opcional)">
+        <input
+          value={ambito}
+          maxLength={200}
+          placeholder="Aula, laboratorio…"
+          onChange={(event) => setAmbito(event.target.value)}
+          className={INPUT}
+        />
+      </Field>
+      <Field label="Nota (opcional)">
+        <textarea
+          value={note}
+          maxLength={200}
+          rows={2}
+          placeholder="Qué traer, a quién está dirigido…"
+          onChange={(event) => setNote(event.target.value)}
+          className={INPUT}
+        />
+      </Field>
 
       {save.isError && <ErrorLine>{save.error.message}</ErrorLine>}
 
       <div className="flex justify-end gap-2">
         <button
           type="button"
-          onClick={onCancel}
-          className="rounded-xl px-4 py-2 text-sm font-medium hover:bg-lilac-50"
+          onClick={entry ? onCancel : () => setStep(1)}
+          className={button}
         >
-          Cancelar
+          {entry ? "Cancelar" : "Atrás"}
         </button>
         <button
           type="submit"
           disabled={!ready || save.isPending}
-          className="rounded-xl bg-lilac-500 px-4 py-2 text-sm font-medium text-white hover:bg-lilac-600 disabled:opacity-50"
+          className={primary}
         >
           {save.isPending ? "Guardando…" : "Guardar"}
         </button>
@@ -579,6 +647,17 @@ function Field({
       <span className="text-sm font-medium">{label}</span>
       {children}
     </label>
+  );
+}
+
+/** A heading over several controls. Not a `<label>`: a click inside a label
+ *  is forwarded to its first control, which steals clicks from the rest. */
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </div>
   );
 }
 
