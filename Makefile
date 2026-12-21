@@ -39,7 +39,7 @@ MIGRATION_DB_URL ?= postgresql://campus_owner@tic-db:5432/tic_auth
 # part of `deploy`: it pulls an image and needs a Docker daemon, neither of
 # which belongs in a production roll.
 TEST_DB_CONTAINER ?= tic-campus-test-db
-TEST_DB_IMAGE ?= postgres:17
+TEST_DB_IMAGE ?= postgres:18
 TEST_DB_PORT ?= 55433
 
 .PHONY: help deploy rollout config migrate test-db smoke doctor
