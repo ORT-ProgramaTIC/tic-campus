@@ -11,13 +11,13 @@ export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "inicio", label: "Inicio", to: "/" },
   { area: "materias", label: "Materias", to: "/materias" },
   { area: "proyecto", label: "Proyecto", to: "/proyecto" },
-  { area: "gestion", label: "Gestión", to: "/gestion" },
+  { area: "dashboard", label: "Dashboard", to: "/dashboard" },
 ];
 
-/** The global items this user sees: Gestión only for staff. */
+/** The global items this user sees: Dashboard only for staff. */
 export function useGlobal() {
   const staff = isStaff(useMe().data!.me);
-  return GLOBAL.filter((item) => item.area !== "gestion" || staff);
+  return GLOBAL.filter((item) => item.area !== "dashboard" || staff);
 }
 
 /**

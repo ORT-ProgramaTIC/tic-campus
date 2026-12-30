@@ -9,7 +9,7 @@ import type { Me } from "../api/types.ts";
  * cannot disagree.
  */
 
-export type Area = "inicio" | "materias" | "proyecto" | "gestion";
+export type Area = "inicio" | "materias" | "proyecto" | "dashboard";
 
 export interface Link {
   label: string;
@@ -39,7 +39,7 @@ export function useShell(): { area?: Area; local?: Local } {
   return { area, local };
 }
 
-/** Gestión is staff's: any teacher or admin, as the api's own catalog
+/** Dashboard is staff's: any teacher or admin, as the api's own catalog
  *  decides (`api/src/offerings/catalog.ts`). */
 export const isStaff = (me: Me["me"]) =>
   me.roles.includes("teacher") || me.roles.includes("admin");

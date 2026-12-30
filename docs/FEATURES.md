@@ -231,7 +231,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   retry restarts from the failed step. Campus holds no credentials to giTIC or tic-host.
 - **Amended in tic-registry F11 (2026-11-28):** the list is the activity's, not each run's,
   so every offering running an activity sets up the same steps. Teachers choose them once per
-  activity in Gestión (`../../navigation-shell.md`).
+  activity in Dashboard (`../../navigation-shell.md`).
 
 ## Group F — Gradebook (staff)
 
@@ -313,7 +313,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **Decision, in short:** Proyecto is not an ordinary offering home. It is a top-level item
   of the header (`../../navigation-shell.md`), hung from **the project (the team)**, not from
   a rotation offering: `/proyecto/…` instead of `/:year/:subject/:offering/…`. Students get
-  their team, Presentaciones, Nota and forms; staff manage it in Gestión. Regular subjects
+  their team, Presentaciones, Nota and forms; staff manage it in Dashboard. Regular subjects
   keep F17's rule: no special page types among them.
 - **Why:** Proyecto runs the whole year, its teams mix students from different courses, and
   its flow (forms, presentations, its own marks) is unlike any subject's (user, 2026-11-28:
