@@ -46,6 +46,11 @@ export interface TokenClient {
   exchange(code: string, verifier: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   revoke(refreshToken: string): Promise<void>;
+  /** Campus as itself, with nobody signed in: what tic-registry is called with. */
+  clientCredentials(
+    audience: string,
+    scope: string,
+  ): Promise<{ accessToken: string; expiresIn: number }>;
 }
 
 export function createTokenClient(config: AuthConfig): TokenClient {
@@ -140,6 +145,21 @@ export function createTokenClient(config: AuthConfig): TokenClient {
           client_secret: config.clientSecret,
         }),
       );
+    },
+    async clientCredentials(audience, scope) {
+      const payload = await post("/token", {
+        grant_type: "client_credentials",
+        // Named: the client's default audience is campus's own.
+        audience,
+        scope,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      });
+      const { expires_in } = (payload ?? {}) as { expires_in?: unknown };
+      return {
+        accessToken: toTokenSet(payload).accessToken,
+        expiresIn: typeof expires_in === "number" ? expires_in : 0,
+      };
     },
     async revoke(refreshToken) {
       // Best effort, always. Nothing here may fail a logout: the session is

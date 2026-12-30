@@ -107,13 +107,14 @@ docker compose exec -T app python -m scripts.manage_clients register \
   --audience tic-campus --audience tic-directory \
   --confidential \
   --redirect-uri https://tic-campus.ort.edu.ar/api/auth/callback \
-  --grant authorization_code --grant refresh_token \
+  --grant authorization_code --grant refresh_token --grant client_credentials \
+  --scope activities:act \
   --home-uri https://tic-campus.ort.edu.ar/
 docker compose exec -T app python -m scripts.manage_clients check-redirect \
   --client-id tic-campus --uri 'https://tic-campus.ort.edu.ar/api/auth/callback'
 umask 077
 docker compose exec -T app python -m scripts.manage_clients issue-secret \
-  --client-id tic-campus --name 'campus api' --days 365 --quiet \
+  --client-id tic-campus --name 'campus api' --scope activities:act --days 365 --quiet \
   > /opt/tic-campus/secrets/tic_auth_client_secret
 chmod 600 /opt/tic-campus/secrets/tic_auth_client_secret
 test -s /opt/tic-campus/secrets/tic_auth_client_secret \
@@ -134,9 +135,10 @@ a browser doing its own exchange, which is the design `CLIENTS.md` retires.
 `--grant refresh_token` is **opt-in and never implied** by `authorization_code` — without it
 campus gets a fifteen-minute token and nothing to renew it with, and signs everyone out
 every fifteen minutes. The first `--audience` is the default a request naming none gets, so
-the order is meaning. `--home-uri` needs its trailing slash. No `--scope` at all: campus
-reads the directory over SQL, and `narrow_scopes` refuses a scope the client is not
-registered for rather than dropping it quietly.
+the order is meaning. `--home-uri` needs its trailing slash. `client_credentials` with
+`activities:act`, and nothing more, is how campus calls tic-registry for whoever is signed
+in (F52): everything else it reads from the directory is over SQL. The secret carries the
+scope too, since tic-auth grants what the client and the secret both have.
 
 The redirect URI is matched **byte for byte**, at `/authorize` and again at `/token`, which
 is why it is static configuration and never derived from a request: nginx is `listen 80`

@@ -103,8 +103,8 @@ Every item, in order.
 | F49 · Track colours                                                                 | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F50 · Nota: the student tab                                                         | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F51 · URL segments come from the registry's slugs, amends F32                       | decided  | waits on tic-registry F2                                    | below                                                           |
-| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38 | decided  | waits on tic-registry F5 (campus writes through its API)    | below                                                           |
-| F53 · A student accepts an activity here, and accepting sets it up step by step     | decided  | waits on F52, tic-registry F5 and giTIC F13                 | below                                                           |
+| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38 | building | screens next; on the box, waits on D2                       | below                                                           |
+| F53 · A student accepts an activity here, and accepting sets it up step by step     | decided  | waits on F52                                                | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17         | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
 
 ---
@@ -167,8 +167,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38
 
-- [ ] **Status:** decided (2026-11-24), unbuilt. Waits on `tic-registry` F5, the API campus
-      writes activities through.
+- [ ] **Status:** building since 2026-12-30: campus reaches tic-registry; the screens are next.
+      On the box it waits on D2.
 - **Decision, in short:** an activity and an article are separate things. **Every activity is
   keyed by tic-registry** (its run for the offering), created or picked through its API, and
   its deadline is the run's `due_at`. Campus keeps, per run it grades, only what grading
@@ -197,14 +197,16 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   activity, not by `offering_article_id`. F18's "creating an activity and writing its
   statement is one act" becomes a screen: one form creates the run in tic-registry and the
   statement article here. Before the 2027 launch, while there is little data to move.
-- **To settle while building:** the token campus writes with (tic-registry F5 leaves it open);
-  whether 2026 Proyecto's grade table (F46) touches `result` at all; and what the gradebook's
+- **The token (user, 2026-12-30):** campus's own client credentials, with the one scope
+  `activities:act`, naming the signed-in person on each call. tic-registry decides what they may
+  do (its F5). `api/src/registry.ts` relays `/api/registry/<path>` to its `/campus/<path>`.
+- **To settle while building:** whether 2026 Proyecto's grade table (F46) touches `result` at all; and what the gradebook's
   columns are ordered by once they are runs, not articles.
 
 ### F53 · A student accepts an activity here, and accepting sets it up step by step
 
-- [ ] **Status:** decided (2026-11-24), unbuilt. Waits on F52, `tic-registry` F5 (the group's
-      acceptance and the student-acting token) and giTIC F13.
+- [ ] **Status:** decided (2026-11-24), unbuilt. Waits on F52. tic-registry's
+      side is built (its F5 and F14).
 - **Decision, in short:** a student accepts an activity in campus, never in BurocraTIC
   (students have no access to it; their actions live in student-facing apps that call
   tic-registry's API). For a team, one member's acceptance counts. Accepting records the
@@ -229,6 +231,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   Campus calls its accept endpoint, then shows the group's progress as the checks. A failed
   set-up is retried by a teacher (here) or an admin (BurocraTIC), never by the student; the
   retry restarts from the failed step. Campus holds no credentials to giTIC or tic-host.
+- **Amended in tic-registry F14 (user, 2026-12-30): nobody retries.** Its syncer does, every
+  minute. A student sees whether the set-up is done; a teacher also sees why it is not.
 - **Amended in tic-registry F11 (2026-11-28):** the list is the activity's, not each run's,
   so every offering running an activity sets up the same steps. Teachers choose them once per
   activity in Dashboard (`../../navigation-shell.md`).
