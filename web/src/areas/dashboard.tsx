@@ -29,12 +29,6 @@ const SUBJECT_TABS = [
   { slug: "pagina", label: "Página", perOffering: true },
 ];
 
-const PROYECTO_TABS = [
-  { slug: "proyectos", label: "Proyectos" },
-  { slug: "cronograma", label: "Cronograma" },
-  { slug: "notas", label: "Notas" },
-];
-
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
 const subjectPath = (offering: MyOffering) =>
   offering.path.slice(0, offering.path.lastIndexOf("/"));
@@ -126,23 +120,10 @@ export const dashboardRoutes: RouteObject[] = [
         handle: {
           local: (data) => ({
             switcher: switcherOf(data as MyOffering[], "Proyecto"),
-            tabs: PROYECTO_TABS.map((tab) => ({
-              label: tab.label,
-              to: `/dashboard/proyecto/${tab.slug}`,
-            })),
+            tabs: [],
           }),
         } satisfies Handle,
-        children: [
-          {
-            index: true,
-            loader: () =>
-              redirect(`/dashboard/proyecto/${PROYECTO_TABS[0].slug}`),
-          },
-          ...PROYECTO_TABS.map((tab) => ({
-            path: tab.slug,
-            element: <Empty title={tab.label} />,
-          })),
-        ],
+        element: <Empty title="Proyecto" />,
       },
       {
         path: ":year/:subject",
