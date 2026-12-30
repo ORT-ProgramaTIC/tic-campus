@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { families, stateOf, viewOf } from "../src/activities/versions.ts";
+
+const make = (id, extra = {}) => ({
+  id,
+  title: `TP ${id}`,
+  version_of: null,
+  archived_at: null,
+  runs: [],
+  ...extra,
+});
+
+test("versions stay together, newest first, titles in reading order", () => {
+  const list = families([
+    make(1, { title: "TP 10" }),
+    make(2, { title: "TP 2 viejo" }),
+    make(5, { title: "TP 2", version_of: 2 }),
+  ]);
+  assert.deepEqual(
+    list.map((one) => [one.title, one.versions.map((v) => v.id)]),
+    [
+      ["TP 2", [5, 2]],
+      ["TP 10", [1]],
+    ],
+  );
+});
+
+test("a version is this year's by who runs it, or when nobody does yet", () => {
+  const now = new Set([7]);
+  assert.equal(viewOf(make(1), now), "actuales");
+  assert.equal(
+    viewOf(make(1, { runs: [{ offering_id: 3 }, { offering_id: 7 }] }), now),
+    "actuales",
+  );
+  assert.equal(
+    viewOf(make(1, { runs: [{ offering_id: 3 }] }), now),
+    "anteriores",
+  );
+  assert.equal(viewOf(make(1, { archived_at: "x" }), now), "archivadas");
+});
+
+test("a run is a draft until its date, and ended wins", () => {
+  const now = new Date("2027-04-01T00:00:00Z");
+  const run = (published_at, ended_at = null) => ({ published_at, ended_at });
+  assert.equal(stateOf(run(null), now), "Borrador");
+  assert.equal(stateOf(run("2027-05-01T00:00:00Z"), now), "Programada");
+  assert.equal(stateOf(run("2027-03-01T00:00:00Z"), now), "Publicada");
+  assert.equal(stateOf(run("2027-03-01T00:00:00Z", "x"), now), "Terminada");
+});

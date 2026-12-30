@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { api, rememberCsrf } from "./client.ts";
 import type {
+  Activity,
   IntensificationBody,
   IntensificationPayload,
   Me,
@@ -115,6 +116,12 @@ export const myProjectGradeQuery = (offeringId: number) =>
 export const intensificationQuery = queryOptions({
   queryKey: ["intensificacion"],
   queryFn: () => api<IntensificationPayload>("GET", "/api/intensificacion"),
+});
+
+/** Every activity of the subjects the caller teaches, any year (F52). */
+export const activitiesQuery = queryOptions({
+  queryKey: ["activities"],
+  queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),
 });
 
 export const useMe = () => useQuery(meQuery);

@@ -275,3 +275,43 @@ export interface IntensificationBody {
   ambito: string | null;
   note: string | null;
 }
+
+/* ── Activities: tic-registry's rows, relayed by `/api/registry` (F52) ──── */
+
+export interface ActivityGroup {
+  id: number;
+  label: string | null;
+  slug: string;
+  accepted_at: string | null;
+  setup_done_at: string | null;
+  setup_error: string | null;
+  members: { user_id: number }[];
+}
+
+export interface ActivityRun {
+  id: number;
+  offering_id: number;
+  due_at: string | null;
+  /** Null is a draft, a future date is scheduled. */
+  published_at: string | null;
+  ended_at: string | null;
+  groups: ActivityGroup[];
+}
+
+export interface Activity {
+  id: number;
+  subject_id: number;
+  title: string;
+  description: string;
+  slug: string;
+  kind: "team" | "individual";
+  /** `template` null is an empty repo; no entry, no repo. */
+  resources: { kind: "repo"; template: string | null }[];
+  students_form_teams: boolean;
+  max_team_size: number | null;
+  version: string;
+  /** The first version, on every later one. */
+  version_of: number | null;
+  archived_at: string | null;
+  runs: ActivityRun[];
+}

@@ -5,6 +5,8 @@ import {
   useSearchParams,
   type RouteObject,
 } from "react-router";
+import { ActivityList } from "../activities/list.tsx";
+import { ActivityWizard } from "../activities/wizard.tsx";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
@@ -20,7 +22,7 @@ import { isProyecto } from "./materias.tsx";
  */
 
 const SUBJECT_TABS = [
-  { slug: "actividades", label: "Actividades" },
+  { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "articulos", label: "Artículos" },
   { slug: "notas", label: "Notas", perOffering: true },
   // shortcut: shown for every subject; hide it for those that do not opt in
@@ -69,6 +71,13 @@ function useSubjectOfferings(): MyOffering[] {
   return (queryClient.getQueryData(myOfferingsQuery.queryKey) ?? []).filter(
     (one) => one.roles.includes("teacher") && subjectPath(one) === path,
   );
+}
+
+function Activities() {
+  return <ActivityList offerings={useSubjectOfferings()} />;
+}
+function NewActivity() {
+  return <ActivityWizard offerings={useSubjectOfferings()} />;
 }
 
 /** A per-offering tab: its offering picker, then the screen. */
@@ -157,9 +166,12 @@ export const dashboardRoutes: RouteObject[] = [
                 `/dashboard/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
               ),
           },
+          { path: "actividades/nueva", element: <NewActivity /> },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
-            element: tab.perOffering ? (
+            element: tab.screen ? (
+              tab.screen
+            ) : tab.perOffering ? (
               <PerOffering label={tab.label} />
             ) : (
               <Empty title={tab.label} />
