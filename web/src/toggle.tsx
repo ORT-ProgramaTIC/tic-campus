@@ -24,7 +24,7 @@ export function Toggle<T extends string>({
       <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium"}>
         {label}
       </legend>
-      <div className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-xl border border-line bg-canvas sm:inline-grid">
+      <div className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-xl border border-line bg-canvas sm:inline-grid sm:auto-cols-[11rem]">
         {options.map((option) => (
           <label
             key={option.value}
