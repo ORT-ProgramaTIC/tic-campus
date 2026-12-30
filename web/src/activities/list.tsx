@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { activitiesQuery, useOfferings } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
+import { Toggle } from "../toggle.tsx";
 import { PRIMARY } from "./ui.ts";
 import { families, stateOf, viewOf, VIEWS, type View } from "./versions.ts";
 
@@ -34,7 +35,8 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
   const activities = useQuery(activitiesQuery);
   // Everyone's courses of the subject, not only the caller's.
   const everyone = useOfferings();
-  const asked = useSearchParams()[0].get("ver") as View;
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("ver") as View;
   const view = VIEWS.includes(asked) ? asked : "actuales";
 
   const subjectId = offerings[0].subjectId;
@@ -65,18 +67,17 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
           Nueva actividad
         </Link>
       </div>
-      <nav className="mt-4 flex gap-2">
-        {VIEWS.map((one) => (
-          <Link
-            key={one}
-            to={one === "actuales" ? "?" : `?ver=${one}`}
-            aria-current={one === view ? "page" : undefined}
-            className="rounded-xl px-3 py-1 text-sm text-ink-muted aria-[current=page]:bg-lilac-50 aria-[current=page]:text-lilac-700"
-          >
-            {VIEW_LABEL[one]}
-          </Link>
-        ))}
-      </nav>
+      <div className="mt-4">
+        <Toggle
+          label="Ver"
+          hideLabel
+          options={VIEWS.map((one) => ({ value: one, label: VIEW_LABEL[one] }))}
+          value={view}
+          onChange={(one) =>
+            setParams(one === "actuales" ? {} : { ver: one }, { replace: true })
+          }
+        />
+      </div>
 
       {error && (
         <p role="alert" className="mt-6 text-sm text-red-600">

@@ -28,7 +28,7 @@ export function Toggle<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="grid cursor-pointer place-items-center px-5 py-2.5 text-center text-sm font-medium text-ink-muted transition-colors hover:text-ink has-checked:bg-lilac-300 has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
+            className="grid cursor-pointer place-items-center px-2 py-2.5 sm:px-5 text-center text-sm font-medium text-ink-muted transition-colors hover:text-ink has-checked:bg-lilac-300 has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
           >
             <input
               type="radio"
