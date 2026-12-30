@@ -21,6 +21,7 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  NewActivity,
   ScheduleBody,
   Templates,
 } from "./types.ts";
@@ -289,6 +290,16 @@ export function useSaveIntensification() {
           : api("DELETE", `/api/intensificacion/${change.id}`),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: intensificationQuery.queryKey }),
+  });
+}
+
+export function useCreateActivity() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewActivity) =>
+      api<Activity>("POST", "/api/registry/activities", body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
   });
 }
 

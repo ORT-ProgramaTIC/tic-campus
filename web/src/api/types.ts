@@ -310,6 +310,25 @@ export interface Templates {
   templates: { name: string; private: boolean; url: string }[];
 }
 
+/** `POST /api/registry/activities`: all of it is saved, or none. */
+export interface NewActivity {
+  subject_id: number;
+  title: string;
+  description: string;
+  slug: string;
+  kind: "team" | "individual";
+  resources: RepoResource[];
+  students_form_teams: boolean;
+  max_team_size: number | null;
+  version: string;
+  version_of: number | null;
+  runs: {
+    offering_id: number;
+    due_at: string | null;
+    published_at: string | null;
+  }[];
+}
+
 export interface Activity {
   id: number;
   subject_id: number;

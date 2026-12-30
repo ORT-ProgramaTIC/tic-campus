@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { formatDue, toInstant } from "../src/activities/dates.ts";
 import {
   families,
   stateOf,
@@ -67,4 +68,15 @@ test("repo names come from the title, or from the version before", () => {
     suggestSlug("TP 1", "2027", null, new Set(["tp-1", "tp-1-2"])),
     "tp-1-3",
   );
+});
+
+test("a typed date is Buenos Aires time, and nothing until complete", () => {
+  assert.equal(
+    new Date(toInstant("2027-05-07T23:59")).toISOString(),
+    "2027-05-08T02:59:00.000Z",
+  );
+  assert.equal(toInstant(""), null);
+  assert.equal(toInstant("2027-05-07T"), null);
+  assert.match(formatDue(toInstant("2027-05-07T23:59")), /^7 may.*23:59$/);
+  assert.equal(formatDue(null), "Sin fecha");
 });

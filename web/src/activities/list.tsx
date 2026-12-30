@@ -5,6 +5,7 @@ import { activitiesQuery, useOfferings } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
+import { formatDue } from "./dates.ts";
 import { PRIMARY } from "./ui.ts";
 import { families, stateOf, viewOf, VIEWS, type View } from "./versions.ts";
 
@@ -20,15 +21,6 @@ const STATE_TONE: Record<string, string> = {
   Publicada: "bg-emerald-50 text-emerald-700",
   Terminada: "bg-gray-100 text-ink-muted",
 };
-
-const DUE = new Intl.DateTimeFormat("es-AR", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "America/Argentina/Buenos_Aires",
-});
 
 /** Dashboard › Actividades: a subject's activities, versions together. */
 export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
@@ -95,36 +87,35 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
                   .map((one) => (
                     <li
                       key={one.id}
-                      className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-2 text-sm"
+                      className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:items-start sm:gap-x-6"
                     >
-                      <span className="w-20 shrink-0">
+                      <span className="shrink-0 sm:w-20">
                         <span className="rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700">
                           {one.version}
                         </span>
                       </span>
-                      <span className="w-24 shrink-0 text-ink-muted">
+                      <span className="shrink-0 text-ink-muted sm:w-24">
                         {one.kind === "team" ? "En equipos" : "Individual"}
                       </span>
-                      <ul className="min-w-0 flex-1 space-y-1">
+                      {/* On a phone, one boxed row per course under the rest. */}
+                      <ul className="order-last w-full divide-y divide-line rounded-xl border border-line sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:space-y-1 sm:divide-y-0 sm:border-0">
                         {one.runs.map((run) => {
                           const course = courses.get(run.offering_id);
                           const state = stateOf(run, now);
                           return (
                             <li
                               key={run.id}
-                              className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                              className="flex items-center gap-x-4 px-3 py-2 sm:p-0"
                             >
                               {/* shortcut: a past year's course has no name
                                   here, add it when the api lists them. */}
                               {course && (
-                                <span className="w-16 font-medium">
+                                <span className="w-10 shrink-0 font-medium sm:w-16">
                                   {rotationName(course)}
                                 </span>
                               )}
-                              <span className="w-32 text-ink-muted">
-                                {run.due_at
-                                  ? DUE.format(new Date(run.due_at))
-                                  : "Sin fecha"}
+                              <span className="flex-1 text-ink-muted sm:w-32 sm:flex-none">
+                                {formatDue(run.due_at)}
                               </span>
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}
@@ -135,12 +126,14 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
                           );
                         })}
                         {one.runs.length === 0 && (
-                          <li className="text-ink-muted">Sin cursos</li>
+                          <li className="px-3 py-2 text-ink-muted sm:p-0">
+                            Sin cursos
+                          </li>
                         )}
                       </ul>
                       <Link
                         to={`nueva?desde=${one.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-medium text-lilac-700 hover:bg-lilac-50"
+                        className="ml-auto inline-flex sm:-my-1 items-center gap-1.5 rounded-xl px-3 py-1 font-medium text-lilac-700 hover:bg-lilac-50"
                       >
                         <Copy className="size-4" aria-hidden />
                         Nueva versión

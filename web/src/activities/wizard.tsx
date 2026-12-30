@@ -1,10 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { activitiesQuery, templatesQuery } from "../api/queries.ts";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  activitiesQuery,
+  templatesQuery,
+  useCreateActivity,
+} from "../api/queries.ts";
 import type { Activity, MyOffering, RepoResource } from "../api/types.ts";
+import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
+import { DateField } from "./date-field.tsx";
+import { formatDue, toInstant, today } from "./dates.ts";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
 import { families, familyOf, suggestSlug } from "./versions.ts";
 
@@ -28,6 +35,11 @@ interface Draft {
   resources: RepoResource[];
   /** Null follows the suggestion, until somebody types one. */
   slug: string | null;
+  /** Every ticked course's deadline, unless it has its own. */
+  due: string;
+  courses: { id: number; due: string | null }[];
+  /** Null publishes right away. */
+  publishAt: string | null;
 }
 
 const blank = (year: string): Draft => ({
@@ -40,11 +52,15 @@ const blank = (year: string): Draft => ({
   maxSize: "",
   resources: [],
   slug: null,
+  due: "",
+  courses: [],
+  publishAt: null,
 });
 
 /** A new version of `from`, named after the year unless one already is. */
 function versionOf(from: Activity, all: Activity[], year: string): Draft {
   return {
+    ...blank(year),
     from,
     title: from.title,
     description: from.description,
@@ -53,7 +69,6 @@ function versionOf(from: Activity, all: Activity[], year: string): Draft {
     studentsForm: from.students_form_teams,
     maxSize: String(from.max_team_size ?? ""),
     resources: from.resources,
-    slug: null,
   };
 }
 
@@ -63,6 +78,16 @@ const taken = (from: Activity, all: Activity[]) =>
       .filter((one) => familyOf(one) === familyOf(from))
       .map((one) => one.version),
   );
+
+/** The name typed in Repositorio, else the suggestion. */
+function slugOf(draft: Draft, all: Activity[]): string {
+  if (draft.slug !== null && draft.resources.length > 0) return draft.slug;
+  const used = new Set(all.map((one) => one.slug));
+  return suggestSlug(draft.title, draft.version, draft.from, used);
+}
+
+const dueOf = (draft: Draft, course: Draft["courses"][number]) =>
+  toInstant(course.due ?? draft.due);
 
 export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
   const { data, error } = useQuery(activitiesQuery);
@@ -85,7 +110,7 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       key={from}
       all={all}
       year={year}
-      subjectId={offerings[0].subjectId}
+      offerings={offerings}
       initial={start ? versionOf(start, all, year) : blank(year)}
     />
   );
@@ -94,21 +119,50 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
 function Wizard({
   all,
   year,
-  subjectId,
+  offerings,
   initial,
 }: {
   all: Activity[];
   year: string;
-  subjectId: number;
+  offerings: MyOffering[];
   initial: Draft;
 }) {
   const [draft, setDraft] = useState(initial);
   const [step, setStep] = useState(0);
   const last = step === STEPS.length - 1;
+  const create = useCreateActivity();
+  const navigate = useNavigate();
+  const subjectId = offerings[0].subjectId;
+
+  const save = (published_at: string | null) => {
+    const team = draft.kind === "team";
+    create.mutate(
+      {
+        subject_id: subjectId,
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        slug: slugOf(draft, all),
+        kind: draft.kind,
+        resources: draft.resources,
+        students_form_teams: team && draft.studentsForm,
+        max_team_size: team && draft.maxSize ? Number(draft.maxSize) : null,
+        version: draft.version.trim(),
+        version_of: draft.from && familyOf(draft.from),
+        runs: draft.courses.map((one) => ({
+          offering_id: one.id,
+          due_at: dueOf(draft, one),
+          published_at,
+        })),
+      },
+      { onSuccess: () => navigate("..", { relative: "path" }) },
+    );
+  };
 
   const next = (event: FormEvent) => {
     event.preventDefault();
     if (!last) setStep(step + 1);
+    else if (draft.publishAt === null) save(new Date().toISOString());
+    else save(toInstant(draft.publishAt));
   };
 
   return (
@@ -142,8 +196,28 @@ function Wizard({
               setDraft={setDraft}
             />
           )}
+          {step === 3 && (
+            <CoursesStep
+              offerings={offerings}
+              draft={draft}
+              setDraft={setDraft}
+            />
+          )}
+          {step === 4 && (
+            <ReviewStep
+              all={all}
+              offerings={offerings}
+              draft={draft}
+              setDraft={setDraft}
+            />
+          )}
         </div>
-        <div className="mt-8 flex justify-between border-t border-line pt-6">
+        {last && create.error && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            {create.error.message}
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-6">
           {step > 0 ? (
             <button
               type="button"
@@ -155,11 +229,32 @@ function Wizard({
           ) : (
             <span />
           )}
-          {!last && (
-            <button type="submit" className={PRIMARY}>
-              Siguiente
+          <div className="ml-auto flex flex-wrap justify-end gap-3">
+            {last && (
+              <button
+                type="button"
+                disabled={create.isPending}
+                onClick={() => save(null)}
+                className={SECONDARY}
+              >
+                Guardar borrador
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={create.isPending}
+              // The second half of a double click on Siguiente lands on
+              // Publicar, which takes its place.
+              onClick={(event) => event.detail > 1 && event.preventDefault()}
+              className={PRIMARY}
+            >
+              {!last
+                ? "Siguiente"
+                : draft.publishAt === null
+                  ? "Publicar"
+                  : "Programar"}
             </button>
-          )}
+          </div>
         </div>
       </form>
     </section>
@@ -403,8 +498,7 @@ function RepoStep({
     names.unshift(repo.template);
   }
   const used = new Set(all.map((one) => one.slug));
-  const slug =
-    draft.slug ?? suggestSlug(draft.title, draft.version, draft.from, used);
+  const slug = slugOf(draft, all);
 
   return (
     <div className="space-y-5">
@@ -476,6 +570,195 @@ function RepoStep({
             {slug}-{draft.kind === "team" ? "los-pinos" : "ana.perez"}
           </p>
         </div>
+      )}
+    </div>
+  );
+}
+
+function CoursesStep({
+  offerings,
+  draft,
+  setDraft,
+}: {
+  offerings: MyOffering[];
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+}) {
+  const setDue = (id: number, due: string | null) =>
+    setDraft({
+      ...draft,
+      courses: draft.courses.map((one) => (one.id === id ? { id, due } : one)),
+    });
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="mb-1.5 text-sm font-medium">
+          Fecha de entrega <span className="text-ink-muted">(opcional)</span>
+        </p>
+        <DateField
+          label="Fecha de entrega"
+          value={draft.due}
+          onChange={(due) => setDraft({ ...draft, due })}
+        />
+      </div>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-sm font-medium">Cursos</legend>
+        <ul className="divide-y divide-line rounded-xl border border-line">
+          {offerings.map((offering, i) => {
+            const id = offering.offeringId;
+            const course = draft.courses.find((one) => one.id === id);
+            const name = rotationName(offering);
+            return (
+              <li
+                key={id}
+                className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 text-sm sm:px-4"
+              >
+                <label className="flex min-w-24 flex-1 cursor-pointer items-center gap-3 py-1.5 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={!!course}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        courses: event.target.checked
+                          ? [...draft.courses, { id, due: null }]
+                          : draft.courses.filter((one) => one.id !== id),
+                      })
+                    }
+                    ref={(input) =>
+                      input?.setCustomValidity(
+                        i === 0 && draft.courses.length === 0
+                          ? "Elegí al menos un curso."
+                          : "",
+                      )
+                    }
+                    className="size-4 accent-lilac-700"
+                  />
+                  {name}
+                </label>
+                {course && course.due !== null && (
+                  <DateField
+                    label={`Fecha de entrega de ${name}`}
+                    value={course.due}
+                    onChange={(due) => setDue(id, due)}
+                  />
+                )}
+                {course && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDue(id, course.due === null ? draft.due : null)
+                    }
+                    className="rounded-xl px-3 py-1.5 font-medium text-lilac-700 hover:bg-lilac-50"
+                  >
+                    {course.due === null ? "Otra fecha" : "Misma fecha"}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+    </div>
+  );
+}
+
+function ReviewStep({
+  all,
+  offerings,
+  draft,
+  setDraft,
+}: {
+  all: Activity[];
+  offerings: MyOffering[];
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+}) {
+  const [repo] = draft.resources;
+  const rows: [string, ReactNode][] = [
+    ["Título", draft.title],
+    ["Versión", draft.version],
+    ["Descripción", draft.description.trim() || "—"],
+    [
+      "Modalidad",
+      draft.kind === "individual"
+        ? "Individual"
+        : [
+            "En equipos",
+            draft.studentsForm ? "los arman estudiantes" : "los arma docente",
+            draft.maxSize && `hasta ${draft.maxSize}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+    ],
+    [
+      "Repositorio",
+      repo ? (
+        <>
+          {repo.template ?? "Repo vacío"} ·{" "}
+          <span className="font-mono">{slugOf(draft, all)}</span>
+        </>
+      ) : (
+        "Sin repo"
+      ),
+    ],
+    [
+      "Cursos",
+      <ul key="courses">
+        {offerings.map((offering) => {
+          const course = draft.courses.find(
+            (one) => one.id === offering.offeringId,
+          );
+          return (
+            course && (
+              <li key={course.id} className="flex gap-4">
+                <span className="w-10 shrink-0 font-medium">
+                  {rotationName(offering)}
+                </span>
+                <span className="text-ink-muted">
+                  {formatDue(dueOf(draft, course))}
+                </span>
+              </li>
+            )
+          );
+        })}
+      </ul>,
+    ],
+  ];
+
+  return (
+    <div className="space-y-6">
+      <dl className="divide-y divide-line rounded-xl border border-line text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="gap-4 px-4 py-3 sm:flex">
+            <dt className="w-32 shrink-0 text-ink-muted">{label}</dt>
+            <dd className="min-w-0 wrap-break-word whitespace-pre-line">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Toggle
+        label="Publicación"
+        options={[
+          { value: "now", label: "Ahora" },
+          { value: "later", label: "Más adelante" },
+        ]}
+        value={draft.publishAt === null ? "now" : "later"}
+        onChange={(value) =>
+          setDraft({ ...draft, publishAt: value === "now" ? null : "" })
+        }
+      />
+      {draft.publishAt !== null && (
+        <DateField
+          label="Fecha de publicación"
+          value={draft.publishAt}
+          onChange={(publishAt) => setDraft({ ...draft, publishAt })}
+          startTime="08:00"
+          required
+          min={today()}
+        />
       )}
     </div>
   );
