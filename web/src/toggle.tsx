@@ -1,0 +1,46 @@
+import { useId } from "react";
+
+/**
+ * One choice among a few: a single track of equal boxes, the chosen one
+ * filled. Radios underneath, so arrows and screen readers work.
+ */
+export function Toggle<T extends string>({
+  label,
+  hideLabel = false,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  /** For when the heading above already says it. */
+  hideLabel?: boolean;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium"}>
+        {label}
+      </legend>
+      <div className="grid auto-cols-fr grid-flow-col rounded-xl border border-line bg-canvas p-1 sm:inline-grid">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="grid cursor-pointer place-items-center rounded-lg px-5 py-2 text-center text-sm font-medium text-ink-muted transition-colors hover:text-ink has-checked:bg-lilac-300 has-checked:text-ink has-focus-visible:outline-2"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={option.value === value}
+              onChange={() => onChange(option.value)}
+              className="sr-only"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

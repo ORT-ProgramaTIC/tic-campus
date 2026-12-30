@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { activitiesQuery, templatesQuery } from "../api/queries.ts";
 import type { Activity, MyOffering, RepoResource } from "../api/types.ts";
+import { Toggle } from "../toggle.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
 import { families, familyOf, suggestSlug } from "./versions.ts";
 
@@ -232,23 +233,21 @@ function ActivityStep({
   return (
     <div className="space-y-5">
       {earlier.length > 0 && (
-        <fieldset>
-          <legend className="text-sm font-medium">Empezar</legend>
-          <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
-            <Choice
-              checked={!draft.from}
-              onPick={() => setDraft(blank(year))}
-              label="En blanco"
-            />
-            <Choice
-              checked={!!draft.from}
-              onPick={() =>
-                setDraft(versionOf(earlier[0].versions[0], all, year))
-              }
-              label="Desde una anterior"
-            />
-          </div>
-        </fieldset>
+        <Toggle
+          label="Empezar"
+          options={[
+            { value: "blank", label: "En blanco" },
+            { value: "earlier", label: "Desde una anterior" },
+          ]}
+          value={draft.from ? "earlier" : "blank"}
+          onChange={(value) =>
+            setDraft(
+              value === "blank"
+                ? blank(year)
+                : versionOf(earlier[0].versions[0], all, year),
+            )
+          }
+        />
       )}
       {draft.from && (
         <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
@@ -336,37 +335,29 @@ function GroupsStep({
 }) {
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Choice
-          checked={draft.kind === "individual"}
-          onPick={() => setDraft({ ...draft, kind: "individual" })}
-          label="Individual"
-        />
-        <Choice
-          checked={draft.kind === "team"}
-          onPick={() => setDraft({ ...draft, kind: "team" })}
-          label="En equipos"
-        />
-      </div>
+      <Toggle
+        label="Modalidad"
+        hideLabel
+        options={[
+          { value: "individual", label: "Individual" },
+          { value: "team", label: "En equipos" },
+        ]}
+        value={draft.kind}
+        onChange={(kind) => setDraft({ ...draft, kind })}
+      />
       {draft.kind === "team" && (
         <>
-          <fieldset>
-            <legend className="text-sm font-medium">
-              Quién arma los equipos
-            </legend>
-            <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
-              <Choice
-                checked={!draft.studentsForm}
-                onPick={() => setDraft({ ...draft, studentsForm: false })}
-                label="Docente"
-              />
-              <Choice
-                checked={draft.studentsForm}
-                onPick={() => setDraft({ ...draft, studentsForm: true })}
-                label="Estudiantes"
-              />
-            </div>
-          </fieldset>
+          <Toggle
+            label="Quién arma los equipos"
+            options={[
+              { value: "teacher", label: "Docente" },
+              { value: "students", label: "Estudiantes" },
+            ]}
+            value={draft.studentsForm ? "students" : "teacher"}
+            onChange={(value) =>
+              setDraft({ ...draft, studentsForm: value === "students" })
+            }
+          />
           <label className="block text-sm font-medium">
             Tamaño máximo{" "}
             {!draft.studentsForm && (
@@ -487,27 +478,5 @@ function RepoStep({
         </div>
       )}
     </div>
-  );
-}
-
-function Choice({
-  checked,
-  onPick,
-  label,
-}: {
-  checked: boolean;
-  onPick: () => void;
-  label: string;
-}) {
-  return (
-    <label className="cursor-pointer rounded-xl border border-line bg-canvas px-4 py-3 text-sm has-checked:border-lilac-300 has-checked:bg-lilac-50 has-checked:font-medium has-focus-visible:outline-2">
-      <input
-        type="radio"
-        checked={checked}
-        onChange={onPick}
-        className="sr-only"
-      />
-      {label}
-    </label>
   );
 }
