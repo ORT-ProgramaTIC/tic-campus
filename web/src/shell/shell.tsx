@@ -11,13 +11,13 @@ export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "inicio", label: "Inicio", to: "/" },
   { area: "materias", label: "Materias", to: "/materias" },
   { area: "proyecto", label: "Proyecto", to: "/proyecto" },
-  { area: "gestion", label: "Gestión", to: "/gestion" },
+  { area: "dashboard", label: "Dashboard", to: "/dashboard" },
 ];
 
-/** The global items this user sees: Gestión only for staff. */
+/** The global items this user sees: Dashboard only for staff. */
 export function useGlobal() {
   const staff = isStaff(useMe().data!.me);
-  return GLOBAL.filter((item) => item.area !== "gestion" || staff);
+  return GLOBAL.filter((item) => item.area !== "dashboard" || staff);
 }
 
 /**
@@ -33,7 +33,7 @@ export function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-line bg-card/90 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
+        <div className="flex h-12 items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <button
             type="button"
             onClick={openDrawer}
@@ -90,7 +90,7 @@ export function Shell() {
 /** Desktop only: the switcher, then the tabs. */
 function LocalBar({ local }: { local: Local }) {
   return (
-    <div className="mx-auto hidden max-w-6xl items-center gap-6 px-4 sm:flex sm:px-6">
+    <div className="hidden min-h-11.5 items-center gap-6 px-4 sm:flex sm:px-6">
       {local.switcher && (
         <Switcher switcher={local.switcher} id="switcher-desktop" />
       )}

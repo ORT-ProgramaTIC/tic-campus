@@ -1,7 +1,7 @@
 import { createBrowserRouter, redirect } from "react-router";
 import { ApiError } from "./api/client.ts";
 import { meQuery, queryClient } from "./api/queries.ts";
-import { gestionRoutes } from "./areas/gestion.tsx";
+import { dashboardRoutes } from "./areas/dashboard.tsx";
 import { materiasRoutes } from "./areas/materias.tsx";
 import { proyectoRoutes } from "./areas/proyecto.tsx";
 import { Empty } from "./empty.tsx";
@@ -10,7 +10,7 @@ import { Shell } from "./shell/shell.tsx";
 
 /**
  * The 2027 shell (`navigation-shell.md`): Inicio, Materias, Proyecto and
- * Gestión, each area in its own file with its routes and its local nav.
+ * Dashboard, each area in its own file with its routes and its local nav.
  *
  * Loaders `ensureQueryData` the same keys the screens read with hooks, so a
  * screen never fetches what its route already did.
@@ -37,14 +37,10 @@ export const router = createBrowserRouter([
       {
         index: true,
         handle: { area: "inicio" } satisfies Handle,
-        element: (
-          <Empty title="Inicio">
-            La entrada a tic-ai, hosticer, MEV y giTIC.
-          </Empty>
-        ),
+        element: <Empty title="Inicio" />,
       },
       ...proyectoRoutes,
-      ...gestionRoutes,
+      ...dashboardRoutes,
       // Its `:year/:subject/:offering` ranks below every static path above.
       ...materiasRoutes,
       { path: "*", loader: () => redirect("/") },

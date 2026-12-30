@@ -13,10 +13,10 @@ import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
 
 /**
- * Gestión: staff's workspace (`navigation-shell.md`). The switcher lists the
+ * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
  * offerings, except Notas and Página, which pick one in the query:
- * `/gestion/:year/:subject/notas?curso=nr5z` (none or unknown: the first).
+ * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: the first).
  */
 
 const SUBJECT_TABS = [
@@ -27,12 +27,6 @@ const SUBJECT_TABS = [
   // once the api says which do.
   { slug: "revisiones", label: "Revisiones" },
   { slug: "pagina", label: "Página", perOffering: true },
-];
-
-const PROYECTO_TABS = [
-  { slug: "proyectos", label: "Proyectos" },
-  { slug: "cronograma", label: "Cronograma" },
-  { slug: "notas", label: "Notas" },
 ];
 
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
@@ -55,7 +49,7 @@ function subjects(offerings: MyOffering[]): NavItem[] {
   for (const one of offerings) {
     const path = subjectPath(one);
     if (!seen.has(path))
-      seen.set(path, { label: one.subjectName, to: `/gestion${path}` });
+      seen.set(path, { label: one.subjectName, to: `/dashboard${path}` });
   }
   return [...seen.values()];
 }
@@ -64,7 +58,7 @@ const switcherOf = (offerings: MyOffering[], label: string) => ({
   label,
   options: [
     ...subjects(offerings),
-    { label: "Proyecto", to: "/gestion/proyecto" },
+    { label: "Proyecto", to: "/dashboard/proyecto" },
   ],
 });
 
@@ -99,15 +93,14 @@ function PerOffering({ label }: { label: string }) {
           ))}
         </nav>
       )}
-      Todavía no hay nada acá.
     </Empty>
   );
 }
 
-export const gestionRoutes: RouteObject[] = [
+export const dashboardRoutes: RouteObject[] = [
   {
-    path: "gestion",
-    handle: { area: "gestion" } satisfies Handle,
+    path: "dashboard",
+    handle: { area: "dashboard" } satisfies Handle,
     // Staff only; anyone else back to Inicio rather than a refusal.
     loader: async () => {
       const { me } = await queryClient.ensureQueryData(meQuery);
@@ -118,7 +111,7 @@ export const gestionRoutes: RouteObject[] = [
         index: true,
         // The first subject taught, else Proyecto (an admin who teaches none).
         loader: async () =>
-          redirect(subjects(await taught())[0]?.to ?? "/gestion/proyecto"),
+          redirect(subjects(await taught())[0]?.to ?? "/dashboard/proyecto"),
       },
       {
         path: "proyecto",
@@ -126,23 +119,10 @@ export const gestionRoutes: RouteObject[] = [
         handle: {
           local: (data) => ({
             switcher: switcherOf(data as MyOffering[], "Proyecto"),
-            tabs: PROYECTO_TABS.map((tab) => ({
-              label: tab.label,
-              to: `/gestion/proyecto/${tab.slug}`,
-            })),
+            tabs: [],
           }),
         } satisfies Handle,
-        children: [
-          {
-            index: true,
-            loader: () =>
-              redirect(`/gestion/proyecto/${PROYECTO_TABS[0].slug}`),
-          },
-          ...PROYECTO_TABS.map((tab) => ({
-            path: tab.slug,
-            element: <Empty title={tab.label} />,
-          })),
-        ],
+        element: <Empty title="Proyecto" />,
       },
       {
         path: ":year/:subject",
@@ -152,13 +132,13 @@ export const gestionRoutes: RouteObject[] = [
             (one) => subjectPath(one) === `/${params.year}/${params.subject}`,
           );
           // Not a subject this caller teaches: to the first one they do.
-          return mine.length ? offerings : redirect("/gestion");
+          return mine.length ? offerings : redirect("/dashboard");
         },
         handle: {
           local: (data, params) => {
             const offerings = data as MyOffering[];
             const path = `/${params.year}/${params.subject}`;
-            const base = `/gestion${path}`;
+            const base = `/dashboard${path}`;
             const current = offerings.find((one) => subjectPath(one) === path);
             return {
               switcher: switcherOf(offerings, current?.subjectName ?? ""),
@@ -174,7 +154,7 @@ export const gestionRoutes: RouteObject[] = [
             index: true,
             loader: ({ params }) =>
               redirect(
-                `/gestion/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
+                `/dashboard/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
               ),
           },
           ...SUBJECT_TABS.map((tab) => ({

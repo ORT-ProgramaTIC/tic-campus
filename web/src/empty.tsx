@@ -11,9 +11,7 @@ export function Empty({
   return (
     <section className="rounded-3xl border border-line bg-card p-6">
       <h1 className="text-xl font-semibold">{title}</h1>
-      <div className="mt-2 text-ink-muted">
-        {children ?? "Todavía no hay nada acá."}
-      </div>
+      {children && <div className="mt-2 text-ink-muted">{children}</div>}
     </section>
   );
 }
