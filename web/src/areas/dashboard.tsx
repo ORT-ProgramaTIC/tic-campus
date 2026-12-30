@@ -93,7 +93,6 @@ function PerOffering({ label }: { label: string }) {
           ))}
         </nav>
       )}
-      Todavía no hay nada acá.
     </Empty>
   );
 }

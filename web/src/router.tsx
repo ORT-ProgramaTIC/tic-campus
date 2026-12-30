@@ -37,11 +37,7 @@ export const router = createBrowserRouter([
       {
         index: true,
         handle: { area: "inicio" } satisfies Handle,
-        element: (
-          <Empty title="Inicio">
-            La entrada a tic-ai, hosticer, MEV y giTIC.
-          </Empty>
-        ),
+        element: <Empty title="Inicio" />,
       },
       ...proyectoRoutes,
       ...dashboardRoutes,

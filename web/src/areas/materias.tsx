@@ -82,9 +82,7 @@ export const materiasRoutes: RouteObject[] = [
   {
     path: "materias",
     handle: { area: "materias" } satisfies Handle,
-    element: (
-      <Empty title="Materias">No cursás ni das materias este año.</Empty>
-    ),
+    element: <Empty title="Materias" />,
     loader: async () => {
       const first = subjectsOf(
         await queryClient.ensureQueryData(myOfferingsQuery),
@@ -107,11 +105,7 @@ export const materiasRoutes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: (
-          <Empty title="Sin secciones">
-            Esta materia todavía no publicó nada.
-          </Empty>
-        ),
+        element: <Empty title="Sin secciones" />,
         loader: async ({ params }) => {
           const offering = await queryClient.ensureQueryData(
             offeringQuery(params.year!, params.subject!, params.offering!),
