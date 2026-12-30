@@ -24,11 +24,11 @@ export function Toggle<T extends string>({
       <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium"}>
         {label}
       </legend>
-      <div className="grid auto-cols-fr grid-flow-col rounded-xl border border-line bg-canvas p-1 sm:inline-grid">
+      <div className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-xl border border-line bg-canvas sm:inline-grid">
         {options.map((option) => (
           <label
             key={option.value}
-            className="grid cursor-pointer place-items-center rounded-lg px-5 py-2 text-center text-sm font-medium text-ink-muted transition-colors hover:text-ink has-checked:bg-lilac-300 has-checked:text-ink has-focus-visible:outline-2"
+            className="grid cursor-pointer place-items-center px-5 py-2.5 text-center text-sm font-medium text-ink-muted transition-colors hover:text-ink has-checked:bg-lilac-300 has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
           >
             <input
               type="radio"
