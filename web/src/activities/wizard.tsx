@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { activitiesQuery } from "../api/queries.ts";
-import type { Activity, MyOffering } from "../api/types.ts";
+import { activitiesQuery, templatesQuery } from "../api/queries.ts";
+import type { Activity, MyOffering, RepoResource } from "../api/types.ts";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
-import { families, familyOf } from "./versions.ts";
+import { families, familyOf, suggestSlug } from "./versions.ts";
 
 /**
  * Nueva actividad, step by step (F52). Nothing is saved until the last step:
@@ -19,6 +20,13 @@ interface Draft {
   title: string;
   description: string;
   version: string;
+  kind: Activity["kind"];
+  studentsForm: boolean;
+  /** As typed; empty is no maximum. */
+  maxSize: string;
+  resources: RepoResource[];
+  /** Null follows the suggestion, until somebody types one. */
+  slug: string | null;
 }
 
 const blank = (year: string): Draft => ({
@@ -26,6 +34,11 @@ const blank = (year: string): Draft => ({
   title: "",
   description: "",
   version: year,
+  kind: "individual",
+  studentsForm: false,
+  maxSize: "",
+  resources: [],
+  slug: null,
 });
 
 /** A new version of `from`, named after the year unless one already is. */
@@ -35,6 +48,11 @@ function versionOf(from: Activity, all: Activity[], year: string): Draft {
     title: from.title,
     description: from.description,
     version: taken(from, all).has(year) ? "" : year,
+    kind: from.kind,
+    studentsForm: from.students_form_teams,
+    maxSize: String(from.max_team_size ?? ""),
+    resources: from.resources,
+    slug: null,
   };
 }
 
@@ -66,6 +84,7 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       key={from}
       all={all}
       year={year}
+      subjectId={offerings[0].subjectId}
       initial={start ? versionOf(start, all, year) : blank(year)}
     />
   );
@@ -74,10 +93,12 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
 function Wizard({
   all,
   year,
+  subjectId,
   initial,
 }: {
   all: Activity[];
   year: string;
+  subjectId: number;
   initial: Draft;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -107,6 +128,15 @@ function Wizard({
             <ActivityStep
               all={all}
               year={year}
+              draft={draft}
+              setDraft={setDraft}
+            />
+          )}
+          {step === 1 && <GroupsStep draft={draft} setDraft={setDraft} />}
+          {step === 2 && (
+            <RepoStep
+              all={all}
+              subjectId={subjectId}
               draft={draft}
               setDraft={setDraft}
             />
@@ -293,6 +323,169 @@ function ActivityStep({
           className={FIELD}
         />
       </label>
+    </div>
+  );
+}
+
+function GroupsStep({
+  draft,
+  setDraft,
+}: {
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Choice
+          checked={draft.kind === "individual"}
+          onPick={() => setDraft({ ...draft, kind: "individual" })}
+          label="Individual"
+        />
+        <Choice
+          checked={draft.kind === "team"}
+          onPick={() => setDraft({ ...draft, kind: "team" })}
+          label="En equipos"
+        />
+      </div>
+      {draft.kind === "team" && (
+        <>
+          <fieldset>
+            <legend className="text-sm font-medium">
+              Quién arma los equipos
+            </legend>
+            <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
+              <Choice
+                checked={!draft.studentsForm}
+                onPick={() => setDraft({ ...draft, studentsForm: false })}
+                label="Docente"
+              />
+              <Choice
+                checked={draft.studentsForm}
+                onPick={() => setDraft({ ...draft, studentsForm: true })}
+                label="Estudiantes"
+              />
+            </div>
+          </fieldset>
+          <label className="block text-sm font-medium">
+            Tamaño máximo{" "}
+            {!draft.studentsForm && (
+              <span className="text-ink-muted">(opcional)</span>
+            )}
+            <input
+              type="number"
+              min={2}
+              max={100}
+              required={draft.studentsForm}
+              value={draft.maxSize}
+              onChange={(event) =>
+                setDraft({ ...draft, maxSize: event.target.value })
+              }
+              className={`${FIELD} sm:w-32`}
+            />
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** No template can be called this: giTIC takes no slash in a repo's name. */
+const EMPTY = "/";
+
+function RepoStep({
+  all,
+  subjectId,
+  draft,
+  setDraft,
+}: {
+  all: Activity[];
+  subjectId: number;
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+}) {
+  const { data, error } = useQuery(templatesQuery(subjectId));
+  const [repo] = draft.resources;
+  const names = data?.templates.map((one) => one.name) ?? [];
+  // The earlier version's, archived in giTIC since, still works.
+  if (repo?.template && !names.includes(repo.template)) {
+    names.unshift(repo.template);
+  }
+  const used = new Set(all.map((one) => one.slug));
+  const slug =
+    draft.slug ?? suggestSlug(draft.title, draft.version, draft.from, used);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block min-w-0 flex-1 basis-64 text-sm font-medium">
+          Repositorio de cada {draft.kind === "team" ? "equipo" : "estudiante"}
+          <select
+            value={repo ? (repo.template ?? EMPTY) : ""}
+            onChange={({ target: { value } }) =>
+              setDraft({
+                ...draft,
+                resources: value
+                  ? [{ kind: "repo", template: value === EMPTY ? null : value }]
+                  : [],
+              })
+            }
+            className={FIELD}
+          >
+            <option value="">Sin repo</option>
+            <option value={EMPTY}>Repo vacío</option>
+            {names.length > 0 && (
+              <optgroup label="Plantillas">
+                {names.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        {data?.new_url && (
+          <a
+            href={data.new_url}
+            target="_blank"
+            rel="noreferrer"
+            className={`${SECONDARY} inline-flex items-center gap-2`}
+          >
+            Nueva plantilla
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error.message}
+        </p>
+      )}
+      {repo && (
+        <div>
+          <label className="block text-sm font-medium">
+            Nombre de los repos
+            <input
+              value={slug}
+              onChange={(event) =>
+                setDraft({ ...draft, slug: event.target.value })
+              }
+              ref={(input) =>
+                input?.setCustomValidity(
+                  used.has(slug)
+                    ? "Otra actividad de la materia ya usa ese nombre."
+                    : /^[a-z][a-z0-9-]*$/.test(slug)
+                      ? ""
+                      : "Minúsculas, números y guiones, empezando con una letra.",
+                )
+              }
+              className={`${FIELD} font-mono`}
+            />
+          </label>
+          <p className="mt-1.5 font-mono text-xs text-ink-muted">
+            {slug}-{draft.kind === "team" ? "los-pinos" : "ana.perez"}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

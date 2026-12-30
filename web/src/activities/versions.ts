@@ -43,3 +43,35 @@ export function stateOf(run: ActivityRun, now: Date): string {
   if (!run.published_at) return "Borrador";
   return new Date(run.published_at) > now ? "Programada" : "Publicada";
 }
+
+const dashed = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/**
+ * The start of an activity's repo names: its title, or the earlier version's
+ * with this version's name in place of its own (`tp1-2026` → `tp1-2027`).
+ * Numbered when the subject already has it. tic-registry wants a letter first.
+ */
+export function suggestSlug(
+  title: string,
+  version: string,
+  from: Pick<Activity, "slug" | "version"> | null,
+  used: Set<string>,
+): string {
+  let base = dashed(title).replace(/^[^a-z]+/, "") || "actividad";
+  if (from) {
+    const old = `-${dashed(from.version)}`;
+    const root = from.slug.endsWith(old)
+      ? from.slug.slice(0, -old.length)
+      : from.slug;
+    base = [root, dashed(version)].filter(Boolean).join("-");
+  }
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}

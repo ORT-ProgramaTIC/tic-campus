@@ -22,6 +22,7 @@ import type {
   ProjectGradesPayload,
   ResolvedOffering,
   ScheduleBody,
+  Templates,
 } from "./types.ts";
 
 /**
@@ -123,6 +124,15 @@ export const activitiesQuery = queryOptions({
   queryKey: ["activities"],
   queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),
 });
+
+/** Refetched on coming back to the tab: that is where one was just made. */
+export const templatesQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["templates", subjectId],
+    queryFn: () =>
+      api<Templates>("GET", `/api/registry/subjects/${subjectId}/templates`),
+    refetchOnWindowFocus: true,
+  });
 
 export const useMe = () => useQuery(meQuery);
 export const useIntensification = () => useQuery(intensificationQuery);

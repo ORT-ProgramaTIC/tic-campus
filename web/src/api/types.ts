@@ -298,6 +298,18 @@ export interface ActivityRun {
   groups: ActivityGroup[];
 }
 
+export interface RepoResource {
+  kind: "repo";
+  template: string | null;
+}
+
+/** `GET /api/registry/subjects/:id/templates`. */
+export interface Templates {
+  /** giTIC's form for a new one; null when the subject has no org there. */
+  new_url: string | null;
+  templates: { name: string; private: boolean; url: string }[];
+}
+
 export interface Activity {
   id: number;
   subject_id: number;
@@ -306,7 +318,7 @@ export interface Activity {
   slug: string;
   kind: "team" | "individual";
   /** `template` null is an empty repo; no entry, no repo. */
-  resources: { kind: "repo"; template: string | null }[];
+  resources: RepoResource[];
   students_form_teams: boolean;
   max_team_size: number | null;
   version: string;

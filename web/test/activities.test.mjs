@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { families, stateOf, viewOf } from "../src/activities/versions.ts";
+import {
+  families,
+  stateOf,
+  suggestSlug,
+  viewOf,
+} from "../src/activities/versions.ts";
 
 const make = (id, extra = {}) => ({
   id,
@@ -47,4 +52,19 @@ test("a run is a draft until its date, and ended wins", () => {
   assert.equal(stateOf(run("2027-05-01T00:00:00Z"), now), "Programada");
   assert.equal(stateOf(run("2027-03-01T00:00:00Z"), now), "Publicada");
   assert.equal(stateOf(run("2027-03-01T00:00:00Z", "x"), now), "Terminada");
+});
+
+test("repo names come from the title, or from the version before", () => {
+  const none = new Set();
+  assert.equal(suggestSlug("TP 1: Diseño", "2027", null, none), "tp-1-diseno");
+  assert.equal(suggestSlug("2do parcial", "2027", null, none), "do-parcial");
+  assert.equal(suggestSlug("¿?", "2027", null, none), "actividad");
+  const first = { slug: "tp1", version: "2026" };
+  assert.equal(suggestSlug("x", "2027", first, none), "tp1-2027");
+  const second = { slug: "tp1-2027", version: "2027" };
+  assert.equal(suggestSlug("x", "2027 B", second, none), "tp1-2027-b");
+  assert.equal(
+    suggestSlug("TP 1", "2027", null, new Set(["tp-1", "tp-1-2"])),
+    "tp-1-3",
+  );
 });
