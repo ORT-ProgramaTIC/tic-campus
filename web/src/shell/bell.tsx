@@ -25,6 +25,8 @@ export function Bell() {
           positionAnchor: "--campana",
           top: "anchor(bottom)",
           right: "anchor(right)",
+          // Popovers default to `inset: 0`, and that `left: 0` beats `right`.
+          left: "auto",
         }}
         className="m-0 mt-1 w-72 rounded-2xl border border-line bg-card p-4 text-sm text-ink-muted shadow-lg"
       >

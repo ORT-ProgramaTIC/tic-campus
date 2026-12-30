@@ -33,7 +33,7 @@ export function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-line bg-card/90 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
+        <div className="flex h-12 items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <button
             type="button"
             onClick={openDrawer}
@@ -90,7 +90,7 @@ export function Shell() {
 /** Desktop only: the switcher, then the tabs. */
 function LocalBar({ local }: { local: Local }) {
   return (
-    <div className="mx-auto hidden max-w-6xl items-center gap-6 px-4 sm:flex sm:px-6">
+    <div className="hidden items-center gap-6 px-4 sm:flex sm:px-6">
       {local.switcher && (
         <Switcher switcher={local.switcher} id="switcher-desktop" />
       )}

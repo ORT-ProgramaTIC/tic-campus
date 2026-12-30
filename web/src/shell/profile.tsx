@@ -40,6 +40,8 @@ export function Profile() {
           positionAnchor: "--perfil",
           top: "anchor(bottom)",
           right: "anchor(right)",
+          // Popovers default to `inset: 0`, and that `left: 0` beats `right`.
+          left: "auto",
         }}
         className="m-0 mt-1 w-64 rounded-2xl border border-line bg-card p-2 text-ink shadow-lg"
       >
