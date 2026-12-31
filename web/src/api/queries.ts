@@ -1,11 +1,13 @@
 import {
   keepPreviousData,
   QueryClient,
+  type QueryKey,
   queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { Typed } from "../year-list.tsx";
 import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
   Activity,
@@ -15,6 +17,7 @@ import type {
   IntensificationBody,
   IntensificationPayload,
   Me,
+  Material,
   MyActivity,
   MyOffering,
   MyProjectGrade,
@@ -188,13 +191,6 @@ export const templatesQuery = (subjectId: number) =>
     queryFn: () =>
       api<Templates>("GET", `/api/registry/subjects/${subjectId}/templates`),
     refetchOnWindowFocus: true,
-  });
-
-/** A subject's program, every year's (F15). */
-export const programQuery = (subjectId: number) =>
-  queryOptions({
-    queryKey: ["program", subjectId],
-    queryFn: () => api<Unit[]>("GET", `/api/subjects/${subjectId}/program`),
   });
 
 /** A subject's articles, every year's (F8). */
@@ -457,25 +453,63 @@ export function useSaveInstructions(subjectId: number) {
   });
 }
 
-type UnitDraft = Pick<Unit, "title" | "contents"> & { id?: string };
-
 /**
- * Changes this year's units. The save is the whole list, so `change` gets it
- * as it is now and not as the screen read it: a colleague's edit survives.
+ * Saves a subject's list for a school year whole, which is how the api takes
+ * it. From a fresh read, so a colleague's edit since is kept.
  */
-export function useSaveProgram(subjectId: number, year: number) {
+function useSaveYear<T extends { year: number }, New>(
+  query: { queryKey: QueryKey; queryFn: () => Promise<T[]> },
+  year: number,
+  send: (list: (T | New)[]) => Promise<unknown>,
+) {
   const client = useQueryClient();
-  const query = programQuery(subjectId);
   return useMutation({
-    mutationFn: async (change: (units: Unit[]) => UnitDraft[]) => {
-      const all = await client.fetchQuery({ ...query, staleTime: 0 });
-      return api("PUT", `/api/subjects/${subjectId}/program`, {
-        units: change(all.filter((one) => one.year === year)).map(
-          ({ id, title, contents }) => ({ id, title, contents }),
-        ),
-      });
+    mutationFn: async (change: (now: T[]) => (T | New)[]) => {
+      const all = await query.queryFn();
+      return send(change(all.filter((one) => one.year === year)));
     },
     onSuccess: () => client.invalidateQueries({ queryKey: query.queryKey }),
+  });
+}
+
+const programOf = (subjectId: number) => ({
+  queryKey: ["program", subjectId],
+  queryFn: () => api<Unit[]>("GET", `/api/subjects/${subjectId}/program`),
+});
+
+/** A subject's program, every year's (F15). */
+export const programQuery = (subjectId: number) =>
+  queryOptions(programOf(subjectId));
+
+export const useSaveProgram = (subjectId: number, year: number) =>
+  useSaveYear<Unit, Typed<Unit>>(programOf(subjectId), year, (units) =>
+    api("PUT", `/api/subjects/${subjectId}/program`, { units }),
+  );
+
+const materialOf = (subjectId: number) => ({
+  queryKey: ["material", subjectId],
+  queryFn: () => api<Material[]>("GET", `/api/subjects/${subjectId}/material`),
+});
+
+/** A subject's Material, every year's. */
+export const materialQuery = (subjectId: number) =>
+  queryOptions(materialOf(subjectId));
+
+export const useSaveMaterial = (subjectId: number, year: number) =>
+  useSaveYear<Material, Typed<Material>>(
+    materialOf(subjectId),
+    year,
+    (material) =>
+      api("PUT", `/api/subjects/${subjectId}/material`, { material }),
+  );
+
+export function useDeleteMaterial(subjectId: number) {
+  const client = useQueryClient();
+  const { queryKey } = materialOf(subjectId);
+  return useMutation({
+    mutationFn: (id: string) =>
+      api("DELETE", `/api/subjects/${subjectId}/material/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey }),
   });
 }
 

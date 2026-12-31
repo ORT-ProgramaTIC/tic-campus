@@ -78,7 +78,7 @@ export function useUnsaved(dirty: boolean) {
   return leaving;
 }
 
-function ImageField({
+export function ImageField({
   subjectId,
   value,
   onChange,

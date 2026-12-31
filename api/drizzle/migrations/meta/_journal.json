@@ -162,6 +162,13 @@
       "when": 1798730007467,
       "tag": "0022_the_article_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798731933509,
+      "tag": "0023_the_material",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
 import { ApiError } from "../middleware/errors.js";
+import { readMaterial, type Material } from "../library/material.js";
 import { readProgram } from "../library/program.js";
 import {
   capabilitiesFor,
@@ -77,6 +78,7 @@ export interface HomeContent {
   sections: Section[];
   links: HomeLink[];
   program: HomeUnit[];
+  material: Material[];
   articles: HomeArticle[];
 }
 
@@ -107,8 +109,9 @@ export async function homeContent(
   subjectId: number,
   can: Capabilities,
 ): Promise<HomeContent> {
-  const [program, [home], uses] = await Promise.all([
+  const [program, material, [home], uses] = await Promise.all([
     readProgram(db, subjectId),
+    readMaterial(db, subjectId),
     db
       .select({
         sections: offeringHome.sections,
@@ -142,6 +145,7 @@ export async function homeContent(
       home?.hiddenUnits ?? [],
       can.manageOffering || can.editLibrary,
     ),
+    material: material.filter((one) => one.year === home?.year),
     articles,
   };
 }

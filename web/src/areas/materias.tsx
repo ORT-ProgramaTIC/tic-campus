@@ -26,6 +26,7 @@ import { levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 import { Toggle } from "../toggle.tsx";
 import { ArticlePage, HomePage } from "./home.tsx";
+import { MaterialPage } from "./material.tsx";
 import { ProgramPage } from "./program.tsx";
 
 /**
@@ -48,9 +49,16 @@ const TABS: { slug: string; label: string; section?: Section }[] = [
   // The activities (F52), always on.
   { slug: "home", label: "Home" },
   { slug: "programa", label: "Programa", section: "program" },
-  { slug: "material", label: "Material", section: "articles" },
+  { slug: "material", label: "Material", section: "links" },
   { slug: "notas", label: "Notas", section: "marks" },
 ];
+
+/** The built ones. */
+const PAGES: Record<string, typeof HomePage | undefined> = {
+  home: HomePage,
+  programa: ProgramPage,
+  material: MaterialPage,
+};
 
 const tabsOf = (offering: ResolvedOffering) =>
   TABS.filter(
@@ -248,17 +256,13 @@ function Tab() {
       }))}
     />
   );
-  if ((tab !== "programa" && tab !== "home") || !page)
-    return <Empty title={title}>{nav}</Empty>;
+  const Page = PAGES[tab!];
+  if (!Page || !page) return <Empty title={title}>{nav}</Empty>;
   return (
     <section>
       <h1 className="text-xl font-semibold">{title}</h1>
       <div className="mt-2">{nav}</div>
-      {tab === "home" ? (
-        <HomePage offering={page} />
-      ) : (
-        <ProgramPage offering={page} />
-      )}
+      <Page offering={page} />
     </section>
   );
 }

@@ -375,8 +375,13 @@ directly. See F15 for why there is no per-offering copy of the units yet.
     (`tic-auth/docs/CONSISTENCY.md`).
   - **Calendar** (F16).
 
-  Downloadable material is an article, or uploads inside one, so there is no separate
-  "Material" list.
+  Downloadable material is an article, or uploads inside one.
+
+  **Material (user, 2026-12-31)** is the previous campus's list of link cards: type
+  (Tutorial, Herramienta, Demo, Bibliografía, Extra), title, link, and an optional description
+  and image. It is the **subject's**, one list per school year in the teachers' own order
+  (`campus.material`), written like the program (F15) in Dashboard › Material and copied from
+  the year before. It takes the place of each offering's `links`, whose section turns its tab on.
 
   **Built 2026-09-21 (slice 13), with the list above amended.**
 

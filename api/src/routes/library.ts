@@ -14,6 +14,12 @@ import {
   changeCourse,
 } from "../library/articles.js";
 import {
+  checkMaterial,
+  deleteMaterial,
+  readMaterial,
+  writeMaterial,
+} from "../library/material.js";
+import {
   checkUnits,
   deleteUnit,
   isUuid,
@@ -318,6 +324,42 @@ export function createLibraryRoutes(
       try {
         const subjectId = await mustEdit(req);
         await deleteUnit(db, subjectId, uuidFrom(req.params.unitId));
+        res.status(200).json({ deleted: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.get("/:subjectId/material", (req, res, next) => {
+    void (async () => {
+      try {
+        res.status(200).json(await readMaterial(db, await mustEdit(req)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:subjectId/material", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const { material } = (req.body ?? {}) as { material?: unknown };
+        res
+          .status(200)
+          .json(await writeMaterial(db, subjectId, checkMaterial(material)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.delete("/:subjectId/material/:materialId", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        await deleteMaterial(db, subjectId, uuidFrom(req.params.materialId));
         res.status(200).json({ deleted: true });
       } catch (cause) {
         next(cause);

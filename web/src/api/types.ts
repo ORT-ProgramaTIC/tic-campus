@@ -52,6 +52,17 @@ export interface Unit {
   contents: string;
 }
 
+/** `GET /api/subjects/:id/material`: every year's, in order. */
+export interface Material {
+  id: string;
+  year: number;
+  type: "Tutorial" | "Herramienta" | "Demo" | "Bibliografía" | "Extra";
+  title: string;
+  description: string;
+  url: string;
+  imageId: string | null;
+}
+
 /** `GET /api/subjects/:id/articles`: every year's, in order. */
 export interface Article {
   id: string;
@@ -143,6 +154,7 @@ export interface ResolvedOffering extends OfferingSummary {
   links: { title: string; url: string }[];
   /** In this offering's order. Hidden ones come only to staff. */
   program: (Unit & { hidden: boolean })[];
+  material: Material[];
   articles: HomeArticle[];
 }
 

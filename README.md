@@ -61,7 +61,7 @@ the host by `make migrate` and never enters a container.
 of the secrets: it sets no `USER`, so root is the uid that opens them. Adding one means
 chowning both in the same commit (`../DEPLOY-CONVENTIONS.md` §4).
 
-Campus owns eighteen tables so far — the article library, the program units, the two the
+Campus owns twenty-four tables so far — the article library, the program units, the two the
 login needs, `offering_home` and `offering_article`, the gradebook's four, `result`,
 `official_grade`, `redo_covers`, `revision_request` and F45's `presentation_block` and
 `presentation` (`api/src/db/schema/`, `docs/FEATURES.md` F37, F45). The barrel `api/src/db/schema/index.ts` is the list: a table
@@ -328,6 +328,9 @@ PUT    /api/subjects/:id/activities/:n/instructions    staff     las instruccion
 GET    /api/subjects/:id/program                       staff     las unidades, de todos los años (F15)
 PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar, las del año en curso (F15)
 DELETE /api/subjects/:id/program/:unitId               staff     borrar una unidad (409 si está en uso)
+GET    /api/subjects/:id/material                      staff     las tarjetas de Material, de todos los años (F14)
+PUT    /api/subjects/:id/material                      staff     crear/editar/reordenar, las del año en curso
+DELETE /api/subjects/:id/material/:n                   staff     borrar una tarjeta
 POST   /api/subjects/:id/uploads                       staff     subir un archivo: multipart, campo «file» (F9)
 GET    /api/subjects/:id/uploads                       staff     los archivos de la materia, del último al primero
 GET    /api/uploads/:id                                público   los bytes (F9)

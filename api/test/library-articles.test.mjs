@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkArticle, checkCourse } from "../dist/library/articles.js";
+import { checkMaterial } from "../dist/library/material.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
 // What the library accepts from a client, with no database in it. The writes
@@ -88,4 +89,25 @@ test("a change to a course is only what it names", () => {
   assert.throws(() => checkCourse({}), /nada/);
   assert.throws(() => checkCourse({ optional: "no" }), /optional/);
   assert.throws(() => checkCourse({ publishedAt: "mañana" }), /fecha/);
+});
+
+test("a card links to the web and nowhere else", () => {
+  const card = (more) => () =>
+    checkMaterial([
+      {
+        type: "Demo",
+        title: " D ",
+        description: "",
+        url: "https://a.test",
+        imageId: null,
+        ...more,
+      },
+    ]);
+  assert.equal(card()()[0].title, "D");
+  assert.throws(card({ url: "javascript:alert(1)" }), /http/);
+  assert.throws(card({ url: "a.test" }), /http/);
+  assert.throws(card({ type: "Otro" }), /tipo/);
+  assert.throws(card({ title: " " }), /título/);
+  assert.throws(card({ imageId: "x" }), /imageId/);
+  assert.throws(() => checkMaterial({}), /lista/);
 });

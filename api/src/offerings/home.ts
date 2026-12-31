@@ -160,7 +160,7 @@ function unitIdsFrom(raw: unknown, field: string): string[] {
   return [...new Set(raw.map((id) => id.toLowerCase()))];
 }
 
-function isWebUrl(raw: string): boolean {
+export function isWebUrl(raw: string): boolean {
   try {
     const { protocol } = new URL(raw);
     return protocol === "http:" || protocol === "https:";

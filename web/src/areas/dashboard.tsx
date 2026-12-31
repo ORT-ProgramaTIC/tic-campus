@@ -13,6 +13,7 @@ import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { MaterialEditor } from "./material.tsx";
 import { ProgramEditor } from "./program.tsx";
 
 /**
@@ -26,6 +27,7 @@ import { ProgramEditor } from "./program.tsx";
 const SUBJECT_TABS = [
   { slug: "articulos", label: "Artículos", screen: <Articles /> },
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
+  { slug: "material", label: "Material", screen: <MaterialTab /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
   { slug: "notas", label: "Notas", screen: <Marks /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
@@ -97,6 +99,10 @@ function Program() {
 
 function Articles() {
   return <ArticleList offerings={useSubjectOfferings()} />;
+}
+
+function MaterialTab() {
+  return <MaterialEditor offerings={useSubjectOfferings()} />;
 }
 
 function PreviewArticle() {

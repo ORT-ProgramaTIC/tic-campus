@@ -31,6 +31,12 @@ import {
   changeCourse,
 } from "../dist/library/articles.js";
 import {
+  checkMaterial,
+  deleteMaterial,
+  readMaterial,
+  writeMaterial,
+} from "../dist/library/material.js";
+import {
   deleteUnit,
   readProgram,
   writeProgram,
@@ -751,6 +757,61 @@ test(
       assert.equal(await read(), null, "out of the course");
       await setArchived(db, ids.subject, id, true);
     });
+
+    await t.test(
+      "Material is a list per year, in the teacher's order",
+      async () => {
+        const card = (title, more = {}) => ({
+          type: "Tutorial",
+          title,
+          description: "",
+          url: "https://example.test/",
+          imageId: null,
+          ...more,
+        });
+        const write = (list) =>
+          writeMaterial(db, ids.subject, checkMaterial(list));
+        const [one, two] = await write([card("Uno"), card("Dos")]);
+        await write([two, { ...one, description: "x" }]);
+        const page = await homeContent(db, ids.current, ids.subject, NONE);
+        assert.deepEqual(
+          page.material.map((m) => [m.title, m.description]),
+          [
+            ["Dos", ""],
+            ["Uno", "x"],
+          ],
+        );
+        await write([]);
+        assert.equal(
+          (await readMaterial(db, ids.subject)).length,
+          2,
+          "a save never deletes",
+        );
+
+        // Another year's is only read, and is not on this year's page.
+        const {
+          rows: [{ id: past }],
+        } = await owner.query(
+          `insert into campus.material (subject_id, year, type, title, description, url, position)
+         select subject_id, year - 1, type, title, description, url, 0
+         from campus.material where id = $1 returning id`,
+          [one.id],
+        );
+        await assert.rejects(write([{ ...one, id: past }]), { status: 400 });
+        await assert.rejects(deleteMaterial(db, ids.subject, past), {
+          status: 404,
+        });
+        await assert.rejects(write([card("Tres", { imageId: randomUUID() })]), {
+          status: 400,
+        });
+        for (const { id } of [one, two])
+          await deleteMaterial(db, ids.subject, id);
+        assert.deepEqual(
+          (await homeContent(db, ids.current, ids.subject, NONE)).material,
+          [],
+        );
+      },
+    );
 
     await t.test("a course's date is changed from the list", async () => {
       const id = await save(null, {
