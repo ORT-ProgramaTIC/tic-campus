@@ -1,21 +1,35 @@
-import { Bold, Code, Image, Link2, List } from "lucide-react";
+import {
+  Bold,
+  Code,
+  Image,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Paperclip,
+  TriangleAlert,
+  Workflow,
+} from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { FIELD } from "../activities/ui.ts";
 import { useUpload } from "../api/queries.ts";
-import { Text } from "../markdown.tsx";
+import { fileUrl, Text } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { format, type Format } from "./format.ts";
-import { imageUrl } from "./view.tsx";
 
 /** What a browser shows and `serveAs` in the api serves as an image. */
 export const IMAGES = "image/png,image/jpeg,image/webp,image/gif,image/avif";
 
 const BUTTONS: { kind: Format; label: string; Icon: typeof Bold }[] = [
   { kind: "bold", label: "Negrita", Icon: Bold },
+  { kind: "italic", label: "Cursiva", Icon: Italic },
   { kind: "list", label: "Lista", Icon: List },
+  { kind: "numbers", label: "Lista numerada", Icon: ListOrdered },
   { kind: "link", label: "Enlace", Icon: Link2 },
   { kind: "code", label: "Código", Icon: Code },
+  { kind: "box", label: "Recuadro", Icon: TriangleAlert },
+  { kind: "diagram", label: "Diagrama", Icon: Workflow },
 ];
 const TOOL = "rounded-lg p-2 text-ink-muted hover:bg-lilac-50 hover:text-ink";
 
@@ -31,7 +45,6 @@ export function TextField({
 }) {
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState(false);
   const upload = useUpload(subjectId);
 
@@ -55,6 +68,16 @@ export function TextField({
     );
     replace(edit.from, edit.to, edit.insert);
     field.setSelectionRange(edit.start, edit.end);
+  };
+
+  const attach = async (file: File, before: (file: File) => string) => {
+    const made = await upload.mutateAsync(file).catch(() => null);
+    const field = area.current;
+    // Gone if the page was left meanwhile; `upload.error` shows a refusal.
+    if (!made || !field) return;
+    const at = field.selectionEnd;
+    setPreview(false);
+    replace(at, at, `${before(file)}(${fileUrl(made.id)})`);
   };
 
   return (
@@ -81,7 +104,7 @@ export function TextField({
       )}
       {/* Kept under the preview, for its undo history and its cursor. */}
       <div hidden={preview} className="mt-3">
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {BUTTONS.map(({ kind, label, Icon }) => (
             <button
               key={kind}
@@ -94,34 +117,23 @@ export function TextField({
               <Icon className="size-4" aria-hidden />
             </button>
           ))}
-          <button
-            type="button"
-            title="Imagen"
-            aria-label="Imagen"
-            disabled={upload.isPending}
-            onClick={() => file.current!.click()}
-            className={TOOL}
-          >
-            <Image className="size-4" aria-hidden />
-          </button>
-          <input
-            ref={file}
-            type="file"
+          <Attach
+            label="Imagen"
+            Icon={Image}
             accept={IMAGES}
-            hidden
-            onChange={async (event) => {
-              const [picked] = event.target.files ?? [];
-              event.target.value = "";
-              if (!picked) return;
-              const made = await upload.mutateAsync(picked).catch(() => null);
-              const field = area.current;
-              // Gone if the page was left meanwhile; `upload.error` shows a
-              // refusal.
-              if (!made || !field) return;
-              const at = field.selectionEnd;
-              setPreview(false);
-              replace(at, at, `![](${imageUrl(made.id)})`);
-            }}
+            disabled={upload.isPending}
+            onPick={(file) => attach(file, () => "![]")}
+          />
+          <Attach
+            label="Archivo"
+            Icon={Paperclip}
+            disabled={upload.isPending}
+            onPick={(file) =>
+              attach(
+                file,
+                ({ name }) => `[Descargar ${name.replace(/[[\]\\]/g, "")}]`,
+              )
+            }
           />
         </div>
         <textarea
@@ -139,5 +151,46 @@ export function TextField({
         </div>
       )}
     </div>
+  );
+}
+
+function Attach({
+  label,
+  Icon,
+  accept,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  Icon: typeof Bold;
+  accept?: string;
+  disabled: boolean;
+  onPick: (file: File) => void;
+}) {
+  const file = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => file.current!.click()}
+        className={TOOL}
+      >
+        <Icon className="size-4" aria-hidden />
+      </button>
+      <input
+        ref={file}
+        type="file"
+        accept={accept}
+        hidden
+        onChange={(event) => {
+          const [picked] = event.target.files ?? [];
+          event.target.value = "";
+          if (picked) onPick(picked);
+        }}
+      />
+    </>
   );
 }

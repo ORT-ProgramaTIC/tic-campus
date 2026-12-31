@@ -250,7 +250,7 @@ export function ProgramPage({ offering }: { offering: ResolvedOffering }) {
   if (units.length === 0)
     return <p className="mt-6 text-sm text-ink-muted">No hay unidades.</p>;
   return (
-    <ol className="mt-6 grid gap-4 md:grid-cols-2">
+    <ol className="mt-6 space-y-4">
       {units.map((unit, at) => (
         <li key={unit.id} className={CARD}>
           <p className="text-sm font-medium text-lilac-700">Unidad {at + 1}</p>

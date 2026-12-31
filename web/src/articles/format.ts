@@ -1,6 +1,7 @@
 /** The editor's buttons: what each one does to the text and the selection. */
 
-export type Format = "bold" | "list" | "link" | "code";
+export type Format =
+  "bold" | "italic" | "list" | "numbers" | "link" | "code" | "box" | "diagram";
 
 export interface Edit {
   /** The stretch it replaces, and with what. */
@@ -27,11 +28,21 @@ export function format(
     end: end + before.length,
   });
 
+  /** The same on lines of its own, apart from what is around it. */
+  const block = (before: string, after: string): Edit =>
+    around(
+      (start === 0 || text[start - 1] === "\n" ? "" : "\n\n") + before + "\n",
+      (chosen.endsWith("\n") ? "" : "\n") +
+        after +
+        (end === text.length || text[end] === "\n" ? "" : "\n\n"),
+    );
+
   if (kind === "bold") return around("**", "**");
+  if (kind === "italic") return around("*", "*");
+  if (kind === "box") return block(":::importante", ":::");
+  if (kind === "diagram") return block("```mermaid", "```");
   if (kind === "code")
-    return chosen.includes("\n")
-      ? around("```\n", chosen.endsWith("\n") ? "```" : "\n```")
-      : around("`", "`");
+    return chosen.includes("\n") ? block("```", "```") : around("`", "`");
   if (kind === "link") {
     const url = "https://";
     const at = start + chosen.length + 3;
@@ -49,7 +60,7 @@ export function format(
   const insert = text
     .slice(from, end)
     .split("\n")
-    .map((line) => `- ${line}`)
+    .map((line, i) => (kind === "numbers" ? `${i + 1}. ` : "- ") + line)
     .join("\n");
   return {
     from,

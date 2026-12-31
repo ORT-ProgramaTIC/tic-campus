@@ -142,5 +142,23 @@ body {
     hr {
       @apply border-line;
     }
+    aside {
+      @apply rounded-2xl border border-red-200 bg-red-50 p-5;
+    }
+    aside > * + * {
+      @apply mt-2;
+    }
+    .box-title {
+      @apply font-semibold text-red-700;
+    }
+    .download {
+      @apply inline-flex max-w-full items-center gap-2 rounded-xl bg-lilac-300 px-5 py-2.5 text-sm text-ink no-underline hover:bg-lilac-500 hover:text-white;
+    }
+    .diagram {
+      @apply overflow-x-auto rounded-2xl border border-line p-4;
+    }
+    .diagram svg {
+      @apply mx-auto;
+    }
   }
 }

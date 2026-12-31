@@ -347,15 +347,14 @@ had a chance to 404. Today's two routes are a PUT and a DELETE, so nothing colli
 is a coincidence, not a design, and a separate prefix costs one string.
 
 **The api parses no Markdown, on purpose** (F7). `article_version.body` goes in and comes
-out as the teacher typed it, directives and all. `remark-directive`, the `:::callout` /
-`::download{…}` allowlist and the component set are the renderer's, because the alternative
+out as the teacher typed it, directives and all. `remark-directive`, the
+`:::importante` box and the component set are the renderer's, because the alternative
 is a server that decides how content looks — and the interface is a person's job (F44).
 
-**Publishing is moving a pointer.** `POST …/publish` writes `article.published_version_id`
-and nothing else, so every offering using that article serves the new text on its next
-request, past years included (F8). There is no per-offering copy to update and no deploy.
-Pinning a version per offering was rejected _because_ propagation is the reason the library
-exists.
+**Publishing is moving a pointer.** A save with `publish` moves
+`article.published_version_id`, so every course using that article serves the new text on
+its next request. There is no per-course copy to update and no deploy. Past years have
+their own articles and do not change (F8).
 
 **There is no restore endpoint, and that is the feature.** Restoring a revision is
 `GET …/versions/:vid` followed by `PUT …/draft` with that body — two calls the client

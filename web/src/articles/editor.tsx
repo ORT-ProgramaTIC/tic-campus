@@ -21,9 +21,10 @@ import {
 } from "../api/queries.ts";
 import type { ArticleDetail, MyOffering, Unit } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
+import { fileUrl } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
 import { IMAGES, TextField } from "./text-field.tsx";
-import { ArticleView, imageUrl } from "./view.tsx";
+import { ArticleView } from "./view.tsx";
 
 interface Draft {
   title: string;
@@ -364,7 +365,7 @@ function ImageField({
       <div className="mt-1.5 flex flex-wrap items-center gap-3">
         {value && (
           <img
-            src={imageUrl(value)}
+            src={fileUrl(value)}
             alt=""
             className="size-24 rounded-2xl object-cover"
           />

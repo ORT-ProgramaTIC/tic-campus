@@ -1,6 +1,4 @@
-import { Text } from "../markdown.tsx";
-
-export const imageUrl = (id: string) => `/api/uploads/${id}`;
+import { fileUrl, Text } from "../markdown.tsx";
 
 /** An article as it is read: its image beside the title, then the text. */
 export function ArticleView({
@@ -19,7 +17,7 @@ export function ArticleView({
       <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
         {imageId && (
           <img
-            src={imageUrl(imageId)}
+            src={fileUrl(imageId)}
             alt=""
             className="aspect-square w-32 shrink-0 rounded-3xl object-cover"
           />

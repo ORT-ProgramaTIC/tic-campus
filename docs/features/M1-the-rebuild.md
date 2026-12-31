@@ -219,6 +219,12 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   component set are the renderer's, because the alternative is a server that owns how
   content looks (F44). `article_version.body` in, the same bytes out.
 
+  **Renderer built 2026-12-31** (`web/src/markdown.tsx`). One directive, `:::importante`
+  with an optional `[Título]`; any other, and the `:mañana` of `hoy:mañana`, stays the text
+  typed. A download is an ordinary link to `/api/uploads/`, drawn as a button, so it needs
+  no syntax of its own. A ` ```mermaid ` block is a diagram (user, 2026-12-31), in a chunk only
+  such a page loads; one that does not parse shows its source. The image button is left out.
+
 ### F8 · Subject library, used by offerings
 
 - [x] **Status:** built (slice 5)
