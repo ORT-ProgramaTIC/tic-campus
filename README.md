@@ -321,6 +321,7 @@ PUT    /api/subjects/:id/articles/order                staff     ordenar los del
 GET    /api/subjects/:id/articles/:aid                 staff     borrador e historial (F11)
 PUT    /api/subjects/:id/articles/:aid                 staff     guardar o publicar, con sus cursos (F11, F12)
 GET    /api/subjects/:id/articles/:aid/versions/:vid   staff     el cuerpo de una revisión (F11)
+PATCH  /api/subjects/:id/articles/:aid/courses/:n      staff     nuevo, opcional o la fecha en un curso
 DELETE /api/subjects/:id/articles/:aid                 staff     archivar (F36)
 POST   /api/subjects/:id/articles/:aid/restore         staff     sacar del archivo
 PUT    /api/subjects/:id/activities/:n/instructions    staff     las instrucciones de una actividad (F52)

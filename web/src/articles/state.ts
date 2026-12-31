@@ -1,4 +1,9 @@
-import type { Article, ArticleDetail, Unit } from "../api/types.ts";
+import type {
+  Article,
+  ArticleDetail,
+  HomeArticle,
+  Unit,
+} from "../api/types.ts";
 
 /** Whether a course sees it: its own date, and a text that was published. */
 export function stateIn(
@@ -88,4 +93,21 @@ export function unitLabel(unitId: string | null, program: Unit[]) {
   if (!unit) return "Sin unidad";
   const at = program.filter((one) => one.year === unit.year).indexOf(unit);
   return `${at + 1}. ${unit.title}`;
+}
+
+/**
+ * A course's page: what has no unit first, then the last unit first, so what
+ * the class is at is on top. A unit with nothing to read is only in Programa.
+ */
+export function homeGroups(articles: HomeArticle[], program: Unit[]) {
+  const inUnit = (id: string) => articles.filter((one) => one.unitId === id);
+  return {
+    loose: articles.filter(
+      (one) => !program.some((unit) => unit.id === one.unitId),
+    ),
+    units: program
+      .map((unit, at) => ({ unit, number: at + 1, articles: inUnit(unit.id) }))
+      .filter((group) => group.articles.length > 0)
+      .reverse(),
+  };
 }

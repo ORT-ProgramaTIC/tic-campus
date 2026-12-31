@@ -324,6 +324,7 @@ export const directoryActivityRun = directory
     id: integer("id").notNull(),
     activityId: integer("activity_id").notNull(),
     offeringId: integer("offering_id").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
   })
   .existing();

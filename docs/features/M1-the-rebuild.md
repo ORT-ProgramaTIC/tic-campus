@@ -245,6 +245,9 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   published. Its unit and its place are the article's, no longer each use's. One save
   carries the text, the unit and the courses with their dates, in one transaction.
   Articles written before the change took the year they were created in.
+  **`nuevo` and `opcional` are per course** (user, 2026-12-31): `article_flag`, by hand on and
+  off, for activities' instructions too. They sit in each course's menu in
+  Dashboard › Artículos, which also publishes there, schedules, or goes back to draft.
 
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes

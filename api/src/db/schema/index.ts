@@ -9,6 +9,7 @@
 // finds here, `schemaFilter` notwithstanding, so listing them would put
 // `public."user"` in a campus migration.
 export * from "./article.js";
+export * from "./article-flag.js";
 export * from "./gradebook.js";
 export * from "./intensification.js";
 export * from "./notification-read.js";

@@ -209,6 +209,10 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   one with none, which the wizard retries and the activity's page can write later. One made in
   BurocraTIC starts from its description. One of a past year takes no new course here: a new
   version does.
+- **On the course's page (user, 2026-12-31):** Home lists articles and activities together:
+  those with no unit first, then the units from the last to the first, one open when something
+  in it is `nuevo`. Anybody reads an activity's instructions and deadline there; only the
+  course's own students see whether they accepted it.
 - **To settle while building:** whether 2026 Proyecto's grade table (F46) touches `result` at all; and what the gradebook's
   columns are ordered by once they are runs, not articles.
 

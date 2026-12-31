@@ -26,6 +26,7 @@ import type {
   ResolvedOffering,
   RunStudent,
   NewActivity,
+  ReadableArticle,
   ScheduleBody,
   Templates,
   Unit,
@@ -107,6 +108,17 @@ export const offeringQuery = (
       ),
   });
 
+/** `path` is the offering's. */
+export const readableArticleQuery = (path: string, slug: string) =>
+  queryOptions({
+    queryKey: ["readable-article", path, slug],
+    queryFn: () =>
+      api<ReadableArticle>(
+        "GET",
+        `/api/offerings${path}/${encodeURIComponent(slug)}`,
+      ),
+  });
+
 /** Refetched every minute: estimates move as teams present, and the api
  *  computes them against its own clock on every read (F45). */
 export const presentationsQuery = (offeringId: number) =>
@@ -152,6 +164,12 @@ export const intensificationQuery = queryOptions({
 export const activitiesQuery = queryOptions({
   queryKey: ["activities"],
   queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),
+});
+
+/** The published activities of the courses the caller is a student of. */
+export const myActivitiesQuery = queryOptions({
+  queryKey: ["my-activities"],
+  queryFn: () => api<Activity[]>("GET", "/api/registry/my/activities"),
 });
 
 /** Under the activities' key, so a change to a team reads it again too. */
@@ -466,7 +484,7 @@ export function useSaveArticle(subjectId: number) {
   });
 }
 
-/** Order, archive or restore: `path` goes under the subject's articles. */
+/** Order, archive, restore or mark in a course: `path` goes under the subject's articles. */
 export function useArticlesChange(subjectId: number) {
   const client = useQueryClient();
   return useMutation({
@@ -475,7 +493,7 @@ export function useArticlesChange(subjectId: number) {
       path,
       body,
     }: {
-      method: "POST" | "PUT" | "DELETE";
+      method: "POST" | "PUT" | "PATCH" | "DELETE";
       path: string;
       body?: unknown;
     }) => api(method, `/api/subjects/${subjectId}/articles/${path}`, body),

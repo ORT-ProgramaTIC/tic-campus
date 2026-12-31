@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   Link,
@@ -35,11 +35,58 @@ interface Course {
   id: number;
   /** Since when it has it, if it already does. */
   since: string | null;
-  /** The date typed; null is when Publicar is pressed. */
+  /** The date typed, which replaces `since`; null is when Publicar is pressed. */
   at: string | null;
 }
 
-/** `/articulos/:article`, or `/articulos/nuevo`, blank or `?desde=` another. */
+const editable = (one: ArticleDetail, year: number) =>
+  one.year === year && !one.archivedAt && one.activityId === null;
+
+/** `/articulos/:article`: as it was last saved, published or not. */
+export function ArticlePreview({ offerings }: { offerings: MyOffering[] }) {
+  const { subjectId, year } = offerings[0];
+  const { article: id } = useParams();
+  const query = articleQuery(subjectId, id!);
+  const { data: article, error } = useQuery({
+    ...query,
+    // Apart from the editor's, which must start from a read of its own.
+    queryKey: [...query.queryKey, "preview"],
+    staleTime: 0,
+  });
+  const edit =
+    article &&
+    (article.activityId
+      ? `../../actividades/${article.activityId}`
+      : editable(article, year)
+        ? "editar"
+        : null);
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <Back to=".." />
+        {edit && (
+          <Link
+            to={edit}
+            relative="path"
+            className={`${SECONDARY} inline-flex items-center gap-2`}
+          >
+            <Pencil className="size-4" aria-hidden />
+            Editar
+          </Link>
+        )}
+      </div>
+      {error && <Problem error={error} />}
+      {article && (
+        <div className={CARD}>
+          <ArticleView {...article} body={article.draft?.body ?? ""} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** `/articulos/:article/editar`, or `/articulos/nuevo`, blank or `?desde=`
+ *  another. */
 export function ArticleEditor({ offerings }: { offerings: MyOffering[] }) {
   const { subjectId, year } = offerings[0];
   const { article: id } = useParams();
@@ -56,23 +103,9 @@ export function ArticleEditor({ offerings }: { offerings: MyOffering[] }) {
   if (!program.data || (source && !article.data)) return null;
   const found = article.data;
 
-  if (id && found?.activityId)
-    return (
-      <Navigate
-        to={`../../actividades/${found.activityId}`}
-        relative="path"
-        replace
-      />
-    );
-  if (id && found && (found.year !== year || found.archivedAt))
-    return (
-      <div className="mx-auto max-w-3xl space-y-4">
-        <Back />
-        <div className={CARD}>
-          <ArticleView {...found} body={found.draft?.body ?? ""} />
-        </div>
-      </div>
-    );
+  // What is not edited here is read.
+  if (id && found && !editable(found, year))
+    return <Navigate to=".." relative="path" replace />;
   const units = program.data.filter((one) => one.year === year);
   return (
     <Editor
@@ -122,8 +155,8 @@ function start(
   };
 }
 
-const Back = () => (
-  <Link to=".." relative="path" className={LINK}>
+const Back = ({ to }: { to: string }) => (
+  <Link to={to} relative="path" className={LINK}>
     <ArrowLeft className="size-4" aria-hidden />
     Artículos
   </Link>
@@ -152,6 +185,7 @@ function Editor({
   const save = useSaveArticle(subjectId);
   const archive = useArticlesChange(subjectId);
   const navigate = useNavigate();
+  const list = id ? "../.." : "..";
   const set = (change: Partial<Draft>) => {
     setNoCourse(false);
     setDraft((now) => ({ ...now, ...change }));
@@ -187,7 +221,7 @@ function Editor({
           publish,
           courses: sent.courses.map((one) => ({
             offeringId: one.id,
-            publishedAt: one.since ?? (one.at && toInstant(one.at)),
+            publishedAt: one.at === null ? one.since : toInstant(one.at),
           })),
           leave: offerings
             .map((one) => one.offeringId)
@@ -197,9 +231,12 @@ function Editor({
       {
         onSuccess: (made) => {
           leaving.current = publish || !id;
-          if (publish) navigate("..", { relative: "path" });
+          if (publish) navigate(list, { relative: "path" });
           else if (!id)
-            navigate(`../${made.id}`, { relative: "path", replace: true });
+            navigate(`../${made.id}/editar`, {
+              relative: "path",
+              replace: true,
+            });
           else setSaved({ draft, version: made.draftId });
         },
       },
@@ -207,12 +244,11 @@ function Editor({
   };
 
   const scheduled =
-    draft.courses.length > 0 &&
-    draft.courses.every((one) => !one.since && one.at !== null);
+    draft.courses.length > 0 && draft.courses.every((one) => one.at !== null);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Back />
+      <Back to={list} />
       <form onSubmit={submit} className={`${CARD} space-y-6`}>
         <h1 className="text-xl font-semibold">
           {id
@@ -259,7 +295,7 @@ function Editor({
               onClick={() =>
                 archive.mutate(
                   { method: "DELETE", path: id },
-                  { onSuccess: () => navigate("..", { relative: "path" }) },
+                  { onSuccess: () => navigate(list, { relative: "path" }) },
                 )
               }
               className="rounded-xl px-3 py-2.5 text-sm font-medium text-ink-muted hover:bg-lilac-50"
@@ -346,21 +382,25 @@ function Courses({
                 />
                 {name}
               </label>
-              {course?.since && (
+              {course?.since && course.at === null && (
                 <span className="text-ink-muted">
                   Publicado: {formatDue(course.since)}
                 </span>
               )}
-              {course && !course.since && (
+              {course && (
                 <button
                   type="button"
                   onClick={() => setAt(course.at === null ? "" : null)}
                   className="rounded-xl px-3 py-1.5 font-medium text-lilac-700 hover:bg-lilac-50"
                 >
-                  {course.at === null ? "Programar fecha" : "Sin fecha"}
+                  {course.at === null
+                    ? "Programar fecha"
+                    : course.since
+                      ? "Dejar publicado"
+                      : "Sin fecha"}
                 </button>
               )}
-              {course && !course.since && course.at !== null && (
+              {course && course.at !== null && (
                 <div className="w-full pb-2">
                   <DateField
                     edge="start"

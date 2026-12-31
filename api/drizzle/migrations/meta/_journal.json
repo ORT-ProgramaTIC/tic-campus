@@ -155,6 +155,13 @@
       "when": 1798728691957,
       "tag": "0021_the_activity_instructions",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798730007467,
+      "tag": "0022_the_article_flag",
+      "breakpoints": true
     }
   ]
 }

@@ -68,7 +68,39 @@ export interface Article {
   published: boolean;
   hasUnpublishedDraft: boolean;
   archivedAt: string | null;
-  courses: { offeringId: number; publishedAt: string | null }[];
+  courses: ArticleCourse[];
+}
+
+/** One course that shows an article, and what it is marked as there. */
+export interface ArticleCourse {
+  offeringId: number;
+  publishedAt: string | null;
+  /** On an activity's: tic-registry's run, where its date is changed. */
+  runId: number | null;
+  isNew: boolean;
+  optional: boolean;
+}
+
+/** An article on a course's page. */
+export interface HomeArticle {
+  slug: string;
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  publishedAt: string | null;
+  /** False when only staff see it here. */
+  public: boolean;
+  /** Set on an activity's instructions; `dueAt` is its deadline. */
+  activityId: number | null;
+  dueAt: string | null;
+  isNew: boolean;
+  optional: boolean;
+}
+
+/** `GET /api/offerings/:year/:subject/:offering/:article`. */
+export interface ReadableArticle extends HomeArticle {
+  body: string;
 }
 
 export interface ArticleDetail extends Article {
@@ -108,7 +140,7 @@ export interface ResolvedOffering extends OfferingSummary {
   links: { title: string; url: string }[];
   /** In this offering's order. Hidden ones come only to staff. */
   program: (Unit & { hidden: boolean })[];
-  articles: unknown[];
+  articles: HomeArticle[];
 }
 
 /* ── Presentations (`api/src/offerings/presentations.ts`, F45) ────────────── */

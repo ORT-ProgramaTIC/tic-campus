@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { fileUrl, Text } from "../markdown.tsx";
 
 /** An article as it is read: its image beside the title, then the text. */
@@ -6,11 +7,14 @@ export function ArticleView({
   subtitle,
   imageId,
   body,
+  children,
 }: {
   title: string;
   subtitle: string;
   imageId: string | null;
   body: string;
+  /** Under the title. */
+  children?: ReactNode;
 }) {
   return (
     <article>
@@ -29,6 +33,7 @@ export function ArticleView({
           {subtitle && (
             <p className="mt-1 wrap-break-word text-ink-muted">{subtitle}</p>
           )}
+          {children && <div className="mt-3">{children}</div>}
         </div>
       </header>
       <div className="mt-8">

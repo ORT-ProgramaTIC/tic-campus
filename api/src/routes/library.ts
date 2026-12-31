@@ -3,6 +3,7 @@ import multer from "multer";
 import type { Db } from "../db/client.js";
 import {
   checkArticle,
+  checkCourse,
   listLibrary,
   orderArticles,
   readArticle,
@@ -10,6 +11,7 @@ import {
   saveArticle,
   saveInstructions,
   setArchived,
+  changeCourse,
 } from "../library/articles.js";
 import {
   checkUnits,
@@ -202,6 +204,29 @@ export function createLibraryRoutes(
             throw new ApiError(404, "not_found", "No encontramos esa versión.");
           }
           res.status(200).json(version);
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  router.patch(
+    "/:subjectId/articles/:articleId/courses/:offeringId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const subjectId = await mustEdit(req);
+          const { record } = req.session!;
+          await changeCourse(
+            db,
+            subjectId,
+            uuidFrom(req.params.articleId),
+            subjectIdFrom(req.params.offeringId),
+            actorFrom(record.userId, record.claims),
+            checkCourse(req.body),
+          );
+          res.status(200).json({ saved: true });
         } catch (cause) {
           next(cause);
         }

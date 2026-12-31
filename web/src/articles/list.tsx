@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Copy, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Pencil, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { CARD, LINK } from "../activities/page.tsx";
 import { PRIMARY, STATE_TONE } from "../activities/ui.ts";
@@ -14,6 +14,7 @@ import { rotationName } from "../labels.ts";
 import { ARROW, moved } from "../order.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
+import { CourseChip } from "./course-chip.tsx";
 import { byUnit, stateIn } from "./state.ts";
 
 const VIEWS = [
@@ -112,22 +113,13 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                     key={one.id}
                     className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
                   >
-                    <div className="min-w-0 flex-1 basis-40">
-                      {one.archivedAt ? (
-                        <span className="font-medium">{one.title}</span>
-                      ) : (
-                        <Link
-                          to={
-                            one.activityId
-                              ? `../actividades/${one.activityId}`
-                              : one.id
-                          }
-                          relative="path"
-                          className="font-medium wrap-break-word hover:text-lilac-700"
-                        >
-                          {one.title}
-                        </Link>
-                      )}
+                    <div className="min-w-0 flex-1 basis-32">
+                      <Link
+                        to={one.id}
+                        className="font-medium wrap-break-word hover:text-lilac-700"
+                      >
+                        {one.title}
+                      </Link>
                       {one.activityId && (
                         <span className="ml-2 rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700">
                           Actividad
@@ -151,11 +143,21 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                         {one.courses.map((course) => {
                           const state = stateIn(one, course.publishedAt, now);
                           return (
-                            <li
-                              key={course.offeringId}
-                              className={`rounded-full px-2.5 py-0.5 ${STATE_TONE[state]}`}
-                            >
-                              {names.get(course.offeringId)} · {state}
+                            <li key={course.offeringId}>
+                              <CourseChip
+                                article={one}
+                                course={course}
+                                name={names.get(course.offeringId) ?? ""}
+                                state={state}
+                                subjectId={
+                                  offerings.some(
+                                    (mine) =>
+                                      mine.offeringId === course.offeringId,
+                                  )
+                                    ? subjectId
+                                    : null
+                                }
+                              />
                             </li>
                           );
                         })}
@@ -166,6 +168,19 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                     )}
                     {view === "actuales" && (
                       <div className="ml-auto flex">
+                        <Link
+                          to={
+                            one.activityId
+                              ? `../actividades/${one.activityId}`
+                              : `${one.id}/editar`
+                          }
+                          relative="path"
+                          aria-label={`Editar ${one.title}`}
+                          className={LINK}
+                        >
+                          <Pencil className="size-4 sm:hidden" aria-hidden />
+                          <span className="max-sm:hidden">Editar</span>
+                        </Link>
                         <button
                           type="button"
                           aria-label={`Subir ${one.title}`}

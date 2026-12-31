@@ -3,7 +3,7 @@ import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
-import { ArticleEditor } from "../articles/editor.tsx";
+import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
 import { ArticleList } from "../articles/list.tsx";
 import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
@@ -24,9 +24,9 @@ import { ProgramEditor } from "./program.tsx";
  */
 
 const SUBJECT_TABS = [
+  { slug: "articulos", label: "Artículos", screen: <Articles /> },
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
-  { slug: "articulos", label: "Artículos", screen: <Articles /> },
   { slug: "notas", label: "Notas", screen: <Marks /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
@@ -97,6 +97,10 @@ function Program() {
 
 function Articles() {
   return <ArticleList offerings={useSubjectOfferings()} />;
+}
+
+function PreviewArticle() {
+  return <ArticlePreview offerings={useSubjectOfferings()} />;
 }
 
 function EditArticle() {
@@ -188,7 +192,8 @@ export const dashboardRoutes: RouteObject[] = [
               ),
           },
           { path: "articulos/nuevo", element: <EditArticle /> },
-          { path: "articulos/:article", element: <EditArticle /> },
+          { path: "articulos/:article", element: <PreviewArticle /> },
+          { path: "articulos/:article/editar", element: <EditArticle /> },
           { path: "actividades/nueva", element: <NewActivity /> },
           { path: "actividades/:activity", element: <OneActivity /> },
           {

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   byUnit,
   contentOf,
+  homeGroups,
   stateIn,
   unitLabel,
 } from "../src/articles/state.ts";
@@ -69,4 +70,26 @@ test("a copy keeps its unit when this year has one of that name", () => {
   assert.equal(unit(null), null);
   assert.equal(unitLabel("b26", program), "2. SQL");
   assert.equal(unitLabel(null, program), "Sin unidad");
+});
+
+test("a course's page starts with what has no unit, then the last unit", () => {
+  const { loose, units } = homeGroups(
+    [
+      { slug: "a", unitId: "u1" },
+      { slug: "b", unitId: "hidden" },
+      { slug: "c", unitId: "u3" },
+      { slug: "d", unitId: null },
+      { slug: "e", unitId: "u1" },
+    ],
+    [{ id: "u1" }, { id: "u2" }, { id: "u3" }],
+  );
+  const slugs = (list) => list.map((one) => one.slug).join("");
+  assert.equal(slugs(loose), "bd");
+  assert.deepEqual(
+    units.map((one) => [one.number, slugs(one.articles)]),
+    [
+      [3, "c"],
+      [1, "ae"],
+    ],
+  );
 });

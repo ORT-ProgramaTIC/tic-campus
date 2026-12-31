@@ -7,7 +7,12 @@ import {
   offeringScale,
   offeringTerm,
 } from "../db/schema/gradebook.js";
-import { directoryOffering } from "../db/schema/directory.js";
+import { articleFlag } from "../db/schema/article-flag.js";
+import {
+  directoryActivity,
+  directoryActivityRun,
+  directoryOffering,
+} from "../db/schema/directory.js";
 import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
@@ -54,6 +59,12 @@ export interface HomeArticle {
   notify: boolean;
   /** False when only staff can see it here — unpublished, or restricted. */
   public: boolean;
+  /** Set on an activity's instructions (F52), whose deadline is `dueAt`. */
+  activityId: number | null;
+  dueAt: Date | null;
+  /** What its teacher marked it as in this course. */
+  isNew: boolean;
+  optional: boolean;
 }
 
 /**
@@ -118,47 +129,10 @@ export async function homeContent(
         ),
       )
       .limit(1),
-    db
-      .select(USE)
-      .from(offeringArticle)
-      .innerJoin(
-        offeringHome,
-        and(
-          eq(offeringHome.id, offeringArticle.offeringHomeId),
-          eq(offeringHome.offeringId, offeringId),
-          isNull(offeringHome.archivedAt),
-        ),
-      )
-      // An archived library article stops being served everywhere at once,
-      // without any offering losing where it had filed it.
-      .innerJoin(
-        article,
-        and(
-          eq(article.id, offeringArticle.articleId),
-          isNull(article.archivedAt),
-        ),
-      )
-      .leftJoin(
-        articleVersion,
-        eq(articleVersion.id, article.publishedVersionId),
-      )
-      .orderBy(article.position),
+    usesOf(db, offeringId),
   ]);
 
-  const articles = uses
-    .filter((use) => mayRead(use, can))
-    .map((use): HomeArticle => ({
-      slug: use.slug,
-      title: use.title,
-      subtitle: use.subtitle ?? "",
-      imageId: use.imageId,
-      unitId: use.programUnitId,
-      position: use.position,
-      publishedAt: use.publishedAt,
-      restricted: use.restricted,
-      notify: use.notify,
-      public: mayRead(use, NONE),
-    }));
+  const articles = uses.filter((use) => mayRead(use, can)).map(asHomeArticle);
   return {
     sections: (home?.sections as Section[] | null) ?? [...DEFAULT_SECTIONS],
     links: home?.links ?? [],
@@ -183,47 +157,13 @@ export async function readableArticle(
   slug: string,
   can: Capabilities,
 ): Promise<ReadableArticle | null> {
-  const [use] = await db
-    .select({ ...USE, body: articleVersion.body })
-    .from(offeringArticle)
-    .innerJoin(
-      offeringHome,
-      and(
-        eq(offeringHome.id, offeringArticle.offeringHomeId),
-        eq(offeringHome.offeringId, offeringId),
-        isNull(offeringHome.archivedAt),
-      ),
-    )
-    .innerJoin(
-      article,
-      and(
-        eq(article.id, offeringArticle.articleId),
-        eq(article.slug, slug),
-        isNull(article.archivedAt),
-      ),
-    )
-    // The published version, not the draft (F8). Staff previewing their own
-    // unpublished work still read what everyone else will read.
-    .leftJoin(articleVersion, eq(articleVersion.id, article.publishedVersionId))
-    .limit(1);
+  const [use] = await usesOf(db, offeringId, slug);
 
   // A use this caller may not read is *absent*, not forbidden: a 403 would
   // confirm the article exists, which for a solution is most of the answer.
   if (!use || use.body === null || !mayRead(use, can)) return null;
 
-  return {
-    slug: use.slug,
-    title: use.title,
-    subtitle: use.subtitle ?? "",
-    imageId: use.imageId,
-    unitId: use.programUnitId,
-    position: use.position,
-    publishedAt: use.publishedAt,
-    restricted: use.restricted,
-    notify: use.notify,
-    public: mayRead(use, NONE),
-    body: use.body,
-  };
+  return { ...asHomeArticle(use), body: use.body };
 }
 
 export interface UseInput {
@@ -716,15 +656,109 @@ export function assertUnlocked(
   }
 }
 
-const USE = {
-  slug: article.slug,
-  title: article.title,
-  subtitle: articleVersion.subtitle,
-  imageId: articleVersion.imageId,
-  programUnitId: article.programUnitId,
-  position: article.position,
-  publishedAt: offeringArticle.publishedAt,
-  restricted: offeringArticle.restricted,
-  notify: offeringArticle.notify,
-  published: sql<boolean>`${article.publishedVersionId} is not null`,
-};
+/**
+ * Everything an offering shows, in the articles' order: the articles it uses,
+ * and the instructions of the activities it runs. With a `slug`, that one, and
+ * its text.
+ *
+ * The published version, not the draft (F8): staff previewing their own
+ * unpublished work still read what everyone else will read. Whatever is
+ * archived stops being served everywhere at once.
+ */
+async function usesOf(db: Db, offeringId: number, slug?: string) {
+  const common = {
+    slug: article.slug,
+    subtitle: articleVersion.subtitle,
+    imageId: articleVersion.imageId,
+    programUnitId: article.programUnitId,
+    position: article.position,
+    published: sql<boolean>`${article.publishedVersionId} is not null`,
+    body: slug === undefined ? sql<string | null>`null` : articleVersion.body,
+    isNew: articleFlag.isNew,
+    optional: articleFlag.optional,
+  };
+  const wanted = and(
+    isNull(article.archivedAt),
+    slug === undefined ? undefined : eq(article.slug, slug),
+  );
+  const home = and(
+    eq(offeringHome.offeringId, offeringId),
+    isNull(offeringHome.archivedAt),
+  );
+  const flag = and(
+    eq(articleFlag.offeringHomeId, offeringHome.id),
+    eq(articleFlag.articleId, article.id),
+  );
+  const version = eq(articleVersion.id, article.publishedVersionId);
+
+  const [articles, activities] = await Promise.all([
+    db
+      .select({
+        ...common,
+        title: article.title,
+        publishedAt: offeringArticle.publishedAt,
+        restricted: offeringArticle.restricted,
+        notify: offeringArticle.notify,
+      })
+      .from(offeringArticle)
+      .innerJoin(
+        offeringHome,
+        and(eq(offeringHome.id, offeringArticle.offeringHomeId), home),
+      )
+      .innerJoin(
+        article,
+        and(eq(article.id, offeringArticle.articleId), wanted),
+      )
+      .leftJoin(articleVersion, version)
+      .leftJoin(articleFlag, flag),
+    db
+      .select({
+        ...common,
+        title: directoryActivity.title,
+        publishedAt: directoryActivityRun.publishedAt,
+        activityId: directoryActivity.id,
+        dueAt: directoryActivityRun.dueAt,
+      })
+      .from(directoryActivityRun)
+      .innerJoin(
+        offeringHome,
+        and(eq(offeringHome.offeringId, directoryActivityRun.offeringId), home),
+      )
+      .innerJoin(
+        directoryActivity,
+        and(
+          eq(directoryActivity.id, directoryActivityRun.activityId),
+          isNull(directoryActivity.archivedAt),
+        ),
+      )
+      .innerJoin(
+        article,
+        and(eq(article.activityId, directoryActivity.id), wanted),
+      )
+      .leftJoin(articleVersion, version)
+      .leftJoin(articleFlag, flag),
+  ]);
+  return [
+    ...articles.map((one) => ({ ...one, activityId: null, dueAt: null })),
+    ...activities.map((one) => ({ ...one, restricted: false, notify: false })),
+  ].sort((a, b) => a.position - b.position);
+}
+
+const asHomeArticle = (
+  use: Awaited<ReturnType<typeof usesOf>>[number],
+): HomeArticle => ({
+  slug: use.slug,
+  title: use.title,
+  subtitle: use.subtitle ?? "",
+  imageId: use.imageId,
+  unitId: use.programUnitId,
+  position: use.position,
+  publishedAt: use.publishedAt,
+  restricted: use.restricted,
+  notify: use.notify,
+  public: mayRead(use, NONE),
+  activityId: use.activityId,
+  dueAt: use.dueAt,
+  isNew: use.isNew ?? false,
+  optional: use.optional ?? false,
+});

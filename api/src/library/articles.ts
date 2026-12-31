@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.js";
 import { article, articleVersion } from "../db/schema/article.js";
 import {
@@ -6,6 +6,7 @@ import {
   directoryActivityRun,
   directoryUser,
 } from "../db/schema/directory.js";
+import { articleFlag } from "../db/schema/article-flag.js";
 import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome } from "../db/schema/offering-home.js";
 import { programUnit } from "../db/schema/program-unit.js";
@@ -45,7 +46,18 @@ export interface ArticleSummary {
   hasUnpublishedDraft: boolean;
   archivedAt: Date | null;
   /** The offerings that show it, and since when; null is not yet. */
-  courses: { offeringId: number; publishedAt: Date | null }[];
+  courses: ({
+    offeringId: number;
+    publishedAt: Date | null;
+    /** tic-registry's, on an activity's: its date is changed there. */
+    runId: number | null;
+  } & Flags)[];
+}
+
+/** What it is marked as in one course. */
+export interface Flags {
+  isNew: boolean;
+  optional: boolean;
 }
 
 export interface VersionSummary {
@@ -66,7 +78,7 @@ export async function listLibrary(
   db: Db,
   subjectId: number,
 ): Promise<ArticleSummary[]> {
-  const [rows, uses, runs] = await Promise.all([
+  const [rows, uses, runs, flags] = await Promise.all([
     db
       .select(SUMMARY)
       .from(article)
@@ -107,6 +119,7 @@ export async function listLibrary(
         articleId: article.id,
         offeringId: directoryActivityRun.offeringId,
         publishedAt: directoryActivityRun.publishedAt,
+        runId: directoryActivityRun.id,
       })
       .from(directoryActivityRun)
       .innerJoin(
@@ -117,6 +130,28 @@ export async function listLibrary(
         ),
       )
       .orderBy(directoryActivityRun.offeringId),
+    db
+      .select({
+        articleId: articleFlag.articleId,
+        offeringId: offeringHome.offeringId,
+        isNew: articleFlag.isNew,
+        optional: articleFlag.optional,
+      })
+      .from(articleFlag)
+      .innerJoin(
+        offeringHome,
+        and(
+          eq(offeringHome.id, articleFlag.offeringHomeId),
+          isNull(offeringHome.archivedAt),
+        ),
+      )
+      .innerJoin(
+        article,
+        and(
+          eq(article.id, articleFlag.articleId),
+          eq(article.subjectId, subjectId),
+        ),
+      ),
   ]);
   return rows.map(
     ({
@@ -136,9 +171,20 @@ export async function listLibrary(
       published: publishedVersionId !== null,
       hasUnpublishedDraft:
         draftVersionId !== null && draftVersionId !== publishedVersionId,
-      courses: [...uses, ...runs]
+      courses: [...uses.map((use) => ({ ...use, runId: null })), ...runs]
         .filter((use) => use.articleId === row.id)
-        .map(({ offeringId, publishedAt }) => ({ offeringId, publishedAt })),
+        .map(({ offeringId, publishedAt, runId }) => {
+          const flag = flags.find(
+            (one) => one.articleId === row.id && one.offeringId === offeringId,
+          );
+          return {
+            offeringId,
+            publishedAt,
+            runId,
+            isNew: flag?.isNew ?? false,
+            optional: flag?.optional ?? false,
+          };
+        }),
     }),
   );
 }
@@ -497,6 +543,108 @@ async function insertArticle(
   }
 }
 
+/** What changes in one course from the list, without opening the editor. */
+export interface CourseChange extends Partial<Flags> {
+  /** Null takes it back to staff only. */
+  publishedAt?: Date | null;
+}
+
+/**
+ * Mark an article, or an activity's instructions, in one course, or set since
+ * when the course sees an article.
+ *
+ * Giving a date to a text never published publishes it, since a date alone
+ * would show nothing. Changes saved on top of a published one stay a draft.
+ */
+export async function changeCourse(
+  db: Db,
+  subjectId: number,
+  id: string,
+  offeringId: number,
+  actor: Actor,
+  { publishedAt, ...flags }: CourseChange,
+): Promise<void> {
+  const home = await manageableHome(db, offeringId, actor);
+  const [found] = await db
+    .select({ activityId: article.activityId })
+    .from(article)
+    .where(
+      and(
+        eq(article.id, id),
+        eq(article.subjectId, subjectId),
+        eq(article.year, home.year),
+        isNull(article.archivedAt),
+      ),
+    );
+  if (!found || home.subjectId !== subjectId || !home.isCurrent) {
+    throw notFound();
+  }
+  if (publishedAt !== undefined && found.activityId !== null) {
+    throw invalid("La fecha de una actividad se cambia en la actividad.");
+  }
+  await db.transaction(async (tx) => {
+    if (Object.keys(flags).length > 0) {
+      await tx
+        .insert(articleFlag)
+        .values({ offeringHomeId: home.homeId, articleId: id, ...flags })
+        .onConflictDoUpdate({
+          target: [articleFlag.offeringHomeId, articleFlag.articleId],
+          set: flags,
+        });
+    }
+    if (publishedAt === undefined) return;
+    if (publishedAt) {
+      const first = await tx
+        .update(article)
+        .set({ publishedVersionId: article.draftVersionId })
+        .where(and(eq(article.id, id), isNull(article.publishedVersionId)))
+        .returning({ id: article.id });
+      // A date of another course that went by while there was nothing to see
+      // must not show it there now.
+      if (first.length > 0) {
+        await tx
+          .update(offeringArticle)
+          .set({ publishedAt: null })
+          .where(
+            and(
+              eq(offeringArticle.articleId, id),
+              lte(offeringArticle.publishedAt, sql`now()`),
+            ),
+          );
+      }
+    }
+    const changed = await tx
+      .update(offeringArticle)
+      .set({ publishedAt })
+      .where(
+        and(
+          eq(offeringArticle.articleId, id),
+          eq(offeringArticle.offeringHomeId, home.homeId),
+        ),
+      )
+      .returning({ id: offeringArticle.id });
+    if (changed.length === 0) throw notFound();
+  });
+}
+
+export function checkCourse(raw: unknown): CourseChange {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const change: CourseChange = {};
+  for (const key of ["isNew", "optional"] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    if (typeof value !== "boolean") {
+      throw invalid(`\`${key}\` es verdadero o falso.`);
+    }
+    change[key] = value;
+  }
+  if (body.publishedAt !== undefined)
+    change.publishedAt = dateFrom(body.publishedAt);
+  if (Object.keys(change).length === 0)
+    throw invalid("No hay nada que cambiar.");
+  return change;
+}
+
 /** Put this year's articles in the order of `ids`; one left out stays put. */
 export async function orderArticles(
   db: Db,
@@ -593,15 +741,22 @@ export function checkArticle(raw: unknown): ArticleInput {
         string,
         unknown
       >;
-      const at = typeof publishedAt === "string" ? new Date(publishedAt) : null;
-      if ((publishedAt ?? null) !== null && (!at || isNaN(at.getTime()))) {
-        throw invalid("`publishedAt` no es una fecha.");
-      }
-      return { offeringId: course(offeringId), publishedAt: at };
+      return {
+        offeringId: course(offeringId),
+        publishedAt: dateFrom(publishedAt),
+      };
     }),
     leave: list("leave").map(course),
     versionOf: uuid("versionOf"),
   };
+}
+
+function dateFrom(value: unknown): Date | null {
+  if ((value ?? null) === null) return null;
+  const at = typeof value === "string" ? new Date(value) : null;
+  if (!at || isNaN(at.getTime()))
+    throw invalid("`publishedAt` no es una fecha.");
+  return at;
 }
 
 const AUTHOR = sql<

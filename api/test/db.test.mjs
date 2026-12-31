@@ -28,6 +28,7 @@ import {
   saveArticle,
   saveInstructions,
   setArchived,
+  changeCourse,
 } from "../dist/library/articles.js";
 import {
   deleteUnit,
@@ -751,6 +752,48 @@ test(
       await setArchived(db, ids.subject, id, true);
     });
 
+    await t.test("a course's date is changed from the list", async () => {
+      const id = await save(null, {
+        title: "Vistas",
+        body: "uno",
+        courses: [{ offeringId: ids.current, publishedAt: null }],
+      });
+      const { slug, draft } = await readArticle(db, ids.subject, id);
+      const at = (publishedAt) =>
+        changeCourse(
+          db,
+          ids.subject,
+          id,
+          ids.current,
+          actor(ids.teacher, ["teacher"]),
+          { publishedAt },
+        );
+      const read = () => readableArticle(db, ids.current, slug, NONE);
+      assert.equal(await read(), null);
+      await at(PUBLISHED);
+      assert.equal((await read()).body, "uno", "its first text went out too");
+      await save(id, {
+        title: "Vistas",
+        body: "dos",
+        baseVersionId: draft.id,
+        courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+      });
+      await at(new Date(Date.now() + 86_400_000));
+      assert.equal(await read(), null, "scheduled: hidden until then");
+      await at(PUBLISHED);
+      assert.equal((await read()).body, "uno", "the draft is still a draft");
+      await at(null);
+      assert.equal(await read(), null);
+      await save(id, {
+        title: "Vistas",
+        body: "dos",
+        baseVersionId: (await readArticle(db, ids.subject, id)).draft.id,
+        leave: [ids.current],
+      });
+      await assert.rejects(at(PUBLISHED), { status: 404 });
+      await setArchived(db, ids.subject, id, true);
+    });
+
     await t.test("an activity's instructions follow the activity", async () => {
       const one = async (sql, values) =>
         (await root.query(sql, values)).rows[0];
@@ -799,9 +842,46 @@ test(
       const found = await listed();
       assert.equal(found.title, "TP uno", "tic-registry's, as it is now");
       assert.equal(found.published, true);
+      const course = { offeringId: ids.current, publishedAt: PUBLISHED };
+      const { runId } = found.courses[0];
+      assert.equal(typeof runId, "number");
       assert.deepEqual(found.courses, [
-        { offeringId: ids.current, publishedAt: PUBLISHED },
+        { ...course, runId, isNew: false, optional: false },
       ]);
+
+      const flag = (flags, offering = ids.current) =>
+        changeCourse(
+          db,
+          ids.subject,
+          first.id,
+          offering,
+          actor(ids.teacher, ["teacher"]),
+          flags,
+        );
+      await flag({ isNew: true });
+      await flag({ optional: true });
+      await flag({ isNew: false });
+      assert.deepEqual((await listed()).courses, [
+        { ...course, runId, isNew: false, optional: true },
+      ]);
+      await assert.rejects(flag({ isNew: true }, ids.pastYear));
+      await assert.rejects(flag({ publishedAt: null }), { status: 400 });
+
+      // On the course's page for anybody, once its run is out.
+      const shown = async () =>
+        (await homeContent(db, ids.current, ids.subject, NONE)).articles.find(
+          (row) => row.activityId === activity.id,
+        );
+      assert.equal((await shown()).title, "TP uno");
+      assert.equal((await shown()).optional, true);
+      const read = () => readableArticle(db, ids.current, found.slug, NONE);
+      assert.equal((await read()).body, "");
+      await root.query(
+        "update activity_run set published_at = now() + interval '1 day' where activity_id = $1",
+        [activity.id],
+      );
+      assert.equal(await shown(), undefined);
+      assert.equal(await read(), null);
 
       const second = await write({
         body: "Hacer",

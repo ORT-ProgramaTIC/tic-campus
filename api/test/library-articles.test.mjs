@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkArticle } from "../dist/library/articles.js";
+import { checkArticle, checkCourse } from "../dist/library/articles.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
 // What the library accepts from a client, with no database in it. The writes
@@ -79,4 +79,12 @@ test("isUuid is the shape, not a lookup", () => {
   assert.equal(isUuid("3f2504e0-4f89-11d3-9a0c"), false);
   assert.equal(isUuid(""), false);
   assert.equal(isUuid(null), false);
+});
+
+test("a change to a course is only what it names", () => {
+  assert.deepEqual(checkCourse({ isNew: false }), { isNew: false });
+  assert.deepEqual(checkCourse({ publishedAt: null }), { publishedAt: null });
+  assert.throws(() => checkCourse({}), /nada/);
+  assert.throws(() => checkCourse({ optional: "no" }), /optional/);
+  assert.throws(() => checkCourse({ publishedAt: "mañana" }), /fecha/);
 });
