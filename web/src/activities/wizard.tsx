@@ -202,6 +202,12 @@ function Wizard({
       draft.from?.runs.some((run) => run.id === runId),
     ) ??
     NOT_MARKED;
+  /** The ticked courses that use marks. */
+  const marked = draft.courses
+    .map((one) => one.id)
+    .filter((id) =>
+      offerings.some((one) => one.offeringId === id && one.marks),
+    );
   const units = program.filter((one) => one.year === Number(year));
   const leaving = useUnsaved(draft !== initial);
 
@@ -231,8 +237,12 @@ function Wizard({
         ).id;
       setMade(activityId);
       // First, because saving it twice is harmless.
-      if (grading.type) {
-        await saveGrading.mutateAsync({ activityId, grading });
+      if (grading.type && marked.length > 0) {
+        await saveGrading.mutateAsync({
+          activityId,
+          offeringIds: marked,
+          grading,
+        });
       }
       await instructions.mutateAsync({
         activityId,
@@ -302,7 +312,7 @@ function Wizard({
           {step === 4 && (
             <CoursesStep
               offerings={offerings}
-              grading={grading}
+              grading={marked.length > 0 ? grading : null}
               draft={draft}
               setDraft={setDraft}
             />
@@ -312,7 +322,7 @@ function Wizard({
               all={all}
               unit={unitLabel(content?.unitId ?? null, units)}
               written={!!content?.body.trim()}
-              grading={grading}
+              grading={marked.length > 0 ? grading : null}
               offerings={offerings}
               draft={draft}
               setDraft={setDraft}
@@ -629,7 +639,8 @@ function CoursesStep({
   setDraft,
 }: {
   offerings: MyOffering[];
-  grading: Grading;
+  /** Null when no ticked course uses marks. */
+  grading: Grading | null;
   draft: Draft;
   setDraft: (draft: Draft) => void;
 }) {
@@ -652,10 +663,6 @@ function CoursesStep({
           onChange={(due) => setDraft({ ...draft, due })}
         />
       </div>
-      <GradingFields
-        value={grading}
-        onChange={(grading) => setDraft({ ...draft, grading })}
-      />
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm font-medium">Cursos</legend>
         <ul className="divide-y divide-line rounded-xl border border-line">
@@ -717,6 +724,12 @@ function CoursesStep({
           })}
         </ul>
       </fieldset>
+      {grading && (
+        <GradingFields
+          value={grading}
+          onChange={(grading) => setDraft({ ...draft, grading })}
+        />
+      )}
     </div>
   );
 }
@@ -733,7 +746,7 @@ function ReviewStep({
   all: Activity[];
   unit: string;
   written: boolean;
-  grading: Grading;
+  grading: Grading | null;
   offerings: MyOffering[];
   draft: Draft;
   setDraft: (draft: Draft) => void;
@@ -767,7 +780,6 @@ function ReviewStep({
         "Sin repo"
       ),
     ],
-    ["Calificación", gradingLabel(grading)],
     [
       "Cursos",
       <ul key="courses">
@@ -790,6 +802,9 @@ function ReviewStep({
         })}
       </ul>,
     ],
+    ...(grading
+      ? [["Calificación", gradingLabel(grading)] as [string, ReactNode]]
+      : []),
   ];
 
   return (

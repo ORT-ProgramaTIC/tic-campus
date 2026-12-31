@@ -4,7 +4,7 @@ import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
 import { actorFrom } from "../offerings/access.js";
 import { manageableHome, removeUse, useArticle } from "../offerings/content.js";
-import { checkHome, writeHome } from "../offerings/home.js";
+import { checkHome, setMarks, writeHome } from "../offerings/home.js";
 import { isValueType, type ValueType } from "../offerings/results.js";
 
 /**
@@ -128,6 +128,22 @@ export function createHomeContentRoutes(db: Db): Router {
         const { homeId } = await mustManage(req);
         const saved = await writeHome(db, homeId, checkHome(req.body));
         res.status(200).json(saved);
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/uses-marks", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustManage(req);
+        const { on } = (req.body ?? {}) as { on?: unknown };
+        if (typeof on !== "boolean") {
+          throw new ApiError(400, "invalid_body", "`on` no es válido.");
+        }
+        await setMarks(db, homeId, on);
+        res.status(200).json({ on });
       } catch (cause) {
         next(cause);
       }

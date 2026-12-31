@@ -31,7 +31,9 @@ export function MarkingPage({ offerings }: { offerings: MyOffering[] }) {
   const { data, error } = useQuery(activitiesQuery);
   const activity = data?.find((one) => one.id === Number(params.activity));
   const run = activity?.runs.find((one) => one.id === Number(params.run));
-  const course = offerings.find((one) => one.offeringId === run?.offering_id);
+  const course = offerings.find(
+    (one) => one.offeringId === run?.offering_id && one.marks,
+  );
 
   return (
     <div className="space-y-4">
@@ -46,7 +48,7 @@ export function MarkingPage({ offerings }: { offerings: MyOffering[] }) {
       {error && <Problem error={error} />}
       {data && !course && (
         <p className={`${CARD} text-sm text-ink-muted`}>
-          No existe ese curso en la actividad.
+          Ese curso no lleva notas.
         </p>
       )}
       {activity && run && course && (

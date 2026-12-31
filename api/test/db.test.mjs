@@ -50,6 +50,7 @@ import {
 import {
   checkHome,
   DEFAULT_SECTIONS,
+  setMarks,
   writeHome,
 } from "../dist/offerings/home.js";
 import {
@@ -2674,6 +2675,20 @@ test(
         await deleteUnit(db, ids.subject, added.id);
         const after = await homeContent(db, ids.current, ids.subject, NONE);
         assert.ok(!after.program.some((unit) => unit.id === added.id));
+
+        // Marks are opted into (F55), and nothing else moves.
+        const uses = async () =>
+          (await listMine(db, actor(ids.teacher, ["teacher"]), 2027))[0].marks;
+        const sections = async () =>
+          (await homeContent(db, ids.current, ids.subject, NONE)).sections;
+        assert.equal(await uses(), false);
+        await setMarks(db, home.homeId, true);
+        await setMarks(db, home.homeId, true);
+        assert.equal(await uses(), true);
+        assert.deepEqual(await sections(), ["links", "program", "marks"]);
+        await setMarks(db, home.homeId, false);
+        assert.equal(await uses(), false);
+        assert.deepEqual(await sections(), ["links", "program"]);
 
         // Put back what the subtest after this one found.
         await writeHome(

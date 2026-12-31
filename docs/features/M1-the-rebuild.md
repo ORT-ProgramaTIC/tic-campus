@@ -396,7 +396,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 /api/homes/:offeringId/home` through `manageableHome`. F35's lock (slice 14) does **not** cover it — marks only. No
     table, because nothing points at any of them.
-  - **`sections` null is "never configured"** and reads as all four, in that order, so
+  - **`sections` null is "never configured"** and reads as all four (without `marks` since
+    2026-12-31: an offering opts into them, F55), in that order, so
     an offering nobody touched picks up a section added later.
   - **Sections are presentation, not access.** A section switched off still ships its
     data — articles stay readable at their URLs, marks at `/results/mine`. Hiding

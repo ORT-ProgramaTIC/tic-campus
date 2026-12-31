@@ -106,7 +106,7 @@ Every item, in order.
 | F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38      | building | screens next; on the box, waits on D2                       | below                                                           |
 | F53 · A student accepts an activity here, and accepting sets it up step by step          | building | on the box, waits on D2                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17              | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
-| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | building | the switch and Notas next                                   | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | building | the overview is next                                        | below                                                           |
 
 ---
 
@@ -277,8 +277,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26
 
-- [ ] **Status:** building: the setting and the marking page are built (2026-12-31). Next, the
-      switch per offering, the overview, the student's Notas and recuperatorios.
+- [ ] **Status:** building: the setting, the marking page and the
+      switch per offering are built (2026-12-31). Next, the overview, the student's Notas and recuperatorios.
 - **Decision, in short:** the 2026 campus's rule, fixed, with one setting per offering: the
   weight of the marked activities. No formulas for now, and one running mark for the year.
 - **The rule** (from the old campus's `markCalculations.ts`):
@@ -313,10 +313,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   did not accept, or have no team, are marked too. `campus.run_result` is append-only, like
   `result` (F41). Marks can be hidden again after publishing. How a course marks an activity
   cannot change while it has marks; whether it is compulsory can.
-- **Marks are opted in or out per offering (user, 2026-12-31).** The api has it as the home's
-  `marks` section (F14), on by default; no screen sets it yet.
-- **To settle while building:** where a teacher switches marks on or off, the default, and what
-  it hides.
+- **Marks are opted in per offering (user, 2026-12-31)**, off by default: the home's `marks`
+  section (F14), switched in Dashboard › Notas. Off hides the student's Notas tab, and how the
+  course marks an activity and its marking page. Marks already set are kept.
 
 ### F28 · Results API
 

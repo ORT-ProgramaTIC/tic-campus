@@ -41,6 +41,8 @@ export interface OfferingSummary {
 export interface MyOffering extends OfferingSummary {
   roles: ("student" | "teacher")[];
   openRevisions: number;
+  /** Whether it uses marks (F55). */
+  marks: boolean;
 }
 
 /** `GET /api/subjects/:id/program`: every year's units, in order. */

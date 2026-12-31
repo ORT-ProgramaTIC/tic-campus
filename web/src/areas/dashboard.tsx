@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { redirect, useParams, type RouteObject } from "react-router";
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
@@ -8,12 +9,13 @@ import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
 import { ArticleList } from "../articles/list.tsx";
 import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
-import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
+import { segment, useCourse } from "../course-filter.tsx";
 import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { Marks } from "./marks.tsx";
 import { MaterialEditor } from "./material.tsx";
 import { ProgramEditor } from "./program.tsx";
 
@@ -30,7 +32,7 @@ const SUBJECT_TABS = [
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "material", label: "Material", screen: <MaterialTab /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
-  { slug: "notas", label: "Notas", screen: <Marks /> },
+  { slug: "notas", label: "Notas", screen: <MarksTab /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
   { slug: "revisiones", label: "Revisiones" },
@@ -72,7 +74,7 @@ const switcherOf = (offerings: MyOffering[], label: string) => ({
 function useSubjectOfferings(): MyOffering[] {
   const { year, subject } = useParams();
   const path = `/${year}/${subject}`;
-  return (queryClient.getQueryData(myOfferingsQuery.queryKey) ?? []).filter(
+  return (useQuery(myOfferingsQuery).data ?? []).filter(
     (one) => one.roles.includes("teacher") && subjectPath(one) === path,
   );
 }
@@ -118,12 +120,8 @@ function EditArticle() {
   return <ArticleEditor offerings={useSubjectOfferings()} />;
 }
 
-function Marks() {
-  return (
-    <Empty title="Notas">
-      <CourseFilter courses={useSubjectOfferings()} />
-    </Empty>
-  );
+function MarksTab() {
+  return <Marks offerings={useSubjectOfferings()} />;
 }
 
 function Page() {

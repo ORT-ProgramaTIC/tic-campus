@@ -402,7 +402,7 @@ export function useActivityChange() {
       method?: "POST" | "PATCH" | "DELETE";
       path: string;
       body?: unknown;
-    }) => api<{ id: number } | null>(method, `/api/registry${path}`, body),
+    }) => api(method, `/api/registry${path}`, body),
     onSuccess: () => readActivitiesAgain(client),
   });
 }
@@ -440,28 +440,37 @@ export const gradingQuery = (subjectId: number) =>
 export function useSaveGrading(subjectId: number) {
   const client = useQueryClient();
   return useMutation({
-    /** One run, or without it every run of the activity. */
     mutationFn: async ({
       activityId,
-      runId,
+      offeringIds,
       grading,
     }: {
       activityId: number;
-      runId?: number;
+      offeringIds: number[];
       grading: Grading;
     }) => {
       // Creating an activity answers without its runs.
-      const runIds = runId
-        ? [runId]
-        : (await client.fetchQuery(activitiesQuery))
-            .find((one) => one.id === activityId)!
-            .runs.map((run) => run.id);
+      const activities = await client.fetchQuery(activitiesQuery);
+      const runs = activities
+        .find((one) => one.id === activityId)!
+        .runs.filter((run) => offeringIds.includes(run.offering_id));
       return api("PUT", `/api/subjects/${subjectId}/grading`, {
-        runs: runIds.map((id) => ({ ...grading, runId: id })),
+        runs: runs.map((run) => ({ ...grading, runId: run.id })),
       });
     },
     onSuccess: () =>
       client.invalidateQueries({ queryKey: gradingQuery(subjectId).queryKey }),
+  });
+}
+
+/** Turns an offering's marks on or off. */
+export function useSetMarks(offeringId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) =>
+      api("PUT", `/api/homes/${offeringId}/uses-marks`, { on }),
+    // Its page's tabs too.
+    onSuccess: () => client.invalidateQueries({ queryKey: ["offerings"] }),
   });
 }
 

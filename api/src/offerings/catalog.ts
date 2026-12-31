@@ -50,6 +50,8 @@ export interface MyOffering extends OfferingSummary {
   /** Open revision requests waiting on you here (F6, F29) — **0 unless you
    *  teach this one**, never a peek at what your own classmates have asked. */
   openRevisions: number;
+  /** Whether it uses marks (F55): off until a teacher turns them on. */
+  marks: boolean;
 }
 
 /**
@@ -193,7 +195,13 @@ export async function listMine(
     : sql<number>`0`;
 
   const rows = await db
-    .select({ ...COLUMNS, teaches, studies, openRevisions })
+    .select({
+      ...COLUMNS,
+      teaches,
+      studies,
+      openRevisions,
+      marks: sql<boolean>`coalesce('marks' = any(${offeringHome.sections}), false)`,
+    })
     .from(directoryOffering)
     .innerJoin(
       offeringHome,
@@ -210,9 +218,10 @@ export async function listMine(
     .orderBy(directorySubject.name, directoryOffering.id);
 
   return rows.map(
-    ({ teaches: t, studies: s, openRevisions: open, ...row }) => ({
+    ({ teaches: t, studies: s, openRevisions: open, marks, ...row }) => ({
       ...summarize(row),
       openRevisions: open,
+      marks,
       roles: [
         ...(t ? (["teacher"] as const) : []),
         ...(s ? (["student"] as const) : []),

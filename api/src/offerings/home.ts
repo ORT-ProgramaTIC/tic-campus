@@ -30,10 +30,10 @@ export const SECTIONS = [
 export type Section = (typeof SECTIONS)[number];
 
 /** What an offering nobody configured shows — `sections` null reads as this.
- *  Everything but F45's `presentations`, which only an offering that runs a
- *  presentation schedule wants, so a teacher turns it on. */
+ *  Everything but what a teacher turns on: F45's `presentations`, and the marks
+ *  (F55), which an offering opts into. */
 export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter(
-  (section) => section !== "presentations",
+  (section) => section !== "presentations" && section !== "marks",
 );
 
 export interface HomeConfig {
@@ -148,6 +148,28 @@ export async function writeHome(
   }
   await db.update(offeringHome).set(config).where(eq(offeringHome.id, homeId));
   return config;
+}
+
+/** Whether an offering uses marks (F55). None is lost by turning them off. */
+export async function setMarks(
+  db: Db,
+  homeId: string,
+  on: boolean,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [home] = await tx
+      .select({ sections: offeringHome.sections })
+      .from(offeringHome)
+      .where(eq(offeringHome.id, homeId))
+      .for("update");
+    const rest = (home!.sections ?? [...DEFAULT_SECTIONS]).filter(
+      (section) => section !== "marks",
+    );
+    await tx
+      .update(offeringHome)
+      .set({ sections: on ? [...rest, "marks"] : rest })
+      .where(eq(offeringHome.id, homeId));
+  });
 }
 
 function unitIdsFrom(raw: unknown, field: string): string[] {

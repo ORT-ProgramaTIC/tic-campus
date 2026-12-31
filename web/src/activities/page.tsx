@@ -336,6 +336,9 @@ function Courses({
       <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
         {activity.runs.map((run) => {
           const course = courses.get(run.offering_id);
+          const marks = !!offerings.find(
+            (one) => one.offeringId === run.offering_id,
+          )?.marks;
           // shortcut: a past year's course has no name here, add it when the
           // api lists them.
           const name = course ? rotationName(course) : "Otro año";
@@ -347,7 +350,7 @@ function Courses({
                 <span className="w-8 shrink-0 font-medium sm:w-16">{name}</span>
                 <span className="min-w-0 flex-1 text-ink-muted">
                   {dueLabel(run.due_at)}
-                  {gradings.data && (
+                  {marks && gradings.data && (
                     <span className="block">
                       {gradingLabel(gradingOf(run.id))}
                     </span>
@@ -372,18 +375,15 @@ function Courses({
                     >
                       {people}
                     </Link>
-                    {gradingOf(run.id).type &&
-                      offerings.some(
-                        (one) => one.offeringId === run.offering_id,
-                      ) && (
-                        <Link
-                          to={`cursos/${run.id}/notas`}
-                          aria-label={`Calificar ${name}`}
-                          className={LINK}
-                        >
-                          Calificar
-                        </Link>
-                      )}
+                    {marks && gradingOf(run.id).type && (
+                      <Link
+                        to={`cursos/${run.id}/notas`}
+                        aria-label={`Calificar ${name}`}
+                        className={LINK}
+                      >
+                        Calificar
+                      </Link>
+                    )}
                     {live && (
                       <>
                         <button
@@ -410,6 +410,7 @@ function Courses({
                   subjectId={subjectId}
                   activityId={activity.id}
                   before={gradingOf(run.id)}
+                  marks={marks}
                   path={`/activity-runs/${run.id}`}
                   close={close}
                 />
@@ -462,6 +463,7 @@ function CourseForm({
   subjectId,
   activityId,
   before,
+  marks,
   path,
   close,
 }: {
@@ -470,6 +472,8 @@ function CourseForm({
   subjectId: number;
   activityId: number;
   before: Grading;
+  /** Whether the run's course uses marks; a new one's is the chosen one's. */
+  marks?: boolean;
   path: string;
   close: () => void;
 }) {
@@ -490,14 +494,15 @@ function CourseForm({
   const change = useActivityChange();
   const saveGrading = useSaveGrading(subjectId);
   /** A new run saved, and its grading not: only that is left to do. */
-  const [made, setMade] = useState<number | null>(null);
+  const [made, setMade] = useState(false);
+  const usesMarks =
+    marks ?? !!missing?.find((one) => one.offeringId === offering)?.marks;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      let runId = run?.id ?? made;
-      if (run || made === null) {
-        const saved = await change.mutateAsync({
+      if (!made) {
+        await change.mutateAsync({
           method: run ? "PATCH" : "POST",
           path,
           body: {
@@ -513,15 +518,19 @@ function CourseForm({
             }),
           },
         });
-        runId ??= saved!.id;
-        setMade(runId);
+        if (!run) setMade(true);
       }
       if (
-        grading.type !== before.type ||
-        grading.compulsory !== before.compulsory ||
-        (!run && grading.type)
+        usesMarks &&
+        (grading.type !== before.type ||
+          grading.compulsory !== before.compulsory ||
+          (!run && grading.type))
       ) {
-        await saveGrading.mutateAsync({ activityId, runId: runId!, grading });
+        await saveGrading.mutateAsync({
+          activityId,
+          offeringIds: [run?.offering_id ?? offering!],
+          grading,
+        });
       }
     } catch {
       return; // Each one's `error` is on screen.
@@ -558,7 +567,7 @@ function CourseForm({
           onChange={setDue}
         />
       </div>
-      <GradingFields value={grading} onChange={setGrading} />
+      {usesMarks && <GradingFields value={grading} onChange={setGrading} />}
       {!published && (
         <Toggle<Publish>
           label="Publicación"
