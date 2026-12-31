@@ -192,7 +192,7 @@ export function ArticlePage() {
   const { of, accepted, error: away } = useMine(page);
   const mine = article && of(article);
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Link to=".." relative="path" className={LINK}>
         <ArrowLeft className="size-4" aria-hidden />
         Home

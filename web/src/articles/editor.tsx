@@ -63,7 +63,7 @@ export function ArticlePreview({ offerings }: { offerings: MyOffering[] }) {
         ? "editar"
         : null);
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <Back to=".." />
         {edit && (
@@ -255,7 +255,7 @@ function Editor({
     draft.courses.length > 0 && draft.courses.every((one) => one.at !== null);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Back to={list} />
       <form onSubmit={submit} className={`${CARD} space-y-6`}>
         <h1 className="text-xl font-semibold">

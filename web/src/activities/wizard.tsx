@@ -221,7 +221,7 @@ function Wizard({
   };
 
   return (
-    <section className="mx-auto max-w-3xl rounded-3xl border border-line bg-card p-6">
+    <section className="rounded-3xl border border-line bg-card p-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">
           {draft.from ? "Nueva versión" : "Nueva actividad"}

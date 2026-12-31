@@ -43,7 +43,7 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
   const article = articles.data?.find((one) => one.activityId === id);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Link
         to=".."
         relative="path"

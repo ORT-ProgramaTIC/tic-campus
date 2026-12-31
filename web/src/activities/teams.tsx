@@ -37,7 +37,7 @@ export function TeamsPage({ offerings }: { offerings: MyOffering[] }) {
   const run = activity?.runs.find((one) => one.id === Number(params.run));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Link
         to="../.."
         relative="path"
