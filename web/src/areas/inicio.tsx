@@ -1,8 +1,17 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import {
+  BookOpen,
+  CalendarClock,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  MessageCircleQuestion,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { formatDue } from "../activities/dates.ts";
-import { CARD } from "../activities/page.tsx";
 import { PILL } from "../activities/teams.tsx";
 import {
   activitiesQuery,
@@ -143,7 +152,12 @@ export function Inicio() {
       {/* Whatever tiles there are fill each row between them. */}
       <div className="mt-4 flex flex-wrap gap-4">
         {marking.length > 0 && (
-          <Tile title="A corregir" wide>
+          <Tile
+            title="A corregir"
+            icon={ClipboardCheck}
+            tone="bg-peach-soft"
+            wide
+          >
             {marking.map(({ activity, run, marked, total }) => {
               const offering = byId.get(run.offering_id)!;
               return (
@@ -163,7 +177,11 @@ export function Inicio() {
           </Tile>
         )}
         {revisions.length > 0 && (
-          <Tile title="Revisiones">
+          <Tile
+            title="Revisiones"
+            icon={MessageCircleQuestion}
+            tone="bg-lilac-300"
+          >
             {revisions.map((one) => (
               <Row
                 key={one.offeringId}
@@ -179,19 +197,26 @@ export function Inicio() {
             ))}
           </Tile>
         )}
-        <Tile title="Próximas entregas" wide>
+        <Tile
+          title="Próximas entregas"
+          icon={CalendarClock}
+          tone="bg-lilac-300"
+          wide
+        >
           {due.map(({ run, title, of, to }) => {
             const left = daysLeft(run.due_at!, now);
+            const soon = !left.startsWith("En");
             return (
               <Row
                 key={`${to} ${run.id}`}
                 to={to}
                 date={run.due_at}
+                soon={soon}
                 title={title}
                 of={of}
               >
                 <span
-                  className={`${PILL} ${left.startsWith("En") ? "bg-gray-100 text-gray-700" : "bg-amber-200 text-amber-900"}`}
+                  className={`${PILL} ${soon ? "bg-amber-200 text-amber-900" : "bg-gray-100 text-gray-700"}`}
                 >
                   {left}
                 </span>
@@ -200,7 +225,7 @@ export function Inicio() {
           })}
         </Tile>
         {accept.length > 0 && (
-          <Tile title="Por aceptar">
+          <Tile title="Por aceptar" icon={ClipboardList} tone="bg-peach-soft">
             {accept.map(({ activity, run }) => {
               const offering = byId.get(run.offering_id)!;
               return (
@@ -215,7 +240,7 @@ export function Inicio() {
           </Tile>
         )}
         {fresh.length > 0 && (
-          <Tile title="Nuevo">
+          <Tile title="Nuevo" icon={Sparkles} tone="bg-mint-soft">
             {fresh.map(({ article, page }) => (
               <Row
                 key={`${page.path}/${article.slug}`}
@@ -227,7 +252,7 @@ export function Inicio() {
           </Tile>
         )}
         {scheduled.length > 0 && (
-          <Tile title="Programado">
+          <Tile title="Programado" icon={Clock} tone="bg-sky-soft">
             {scheduled.map(({ article, course }) => {
               const offering = byId.get(course.offeringId)!;
               return (
@@ -243,7 +268,7 @@ export function Inicio() {
           </Tile>
         )}
         {mine.length > 0 && (
-          <Tile title="Mis materias" wide>
+          <Tile title="Mis materias" icon={BookOpen} tone="bg-sky-soft" wide>
             {[...Map.groupBy(mine, subjectPath).values()].map((courses) => {
               const teaches = courses.some((one) =>
                 one.roles.includes("teacher"),
@@ -283,22 +308,34 @@ export function Inicio() {
 
 function Tile({
   title,
+  icon: Icon,
+  tone,
   wide = false,
   children,
 }: {
   title: string;
+  icon: LucideIcon;
+  /** Its icon's square. */
+  tone: string;
   wide?: boolean;
   children: ReactNode[];
 }) {
   return (
     <section
-      className={`${CARD} min-w-0 grow px-0! pb-2! ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
+      className={`min-w-0 grow overflow-hidden rounded-3xl border border-line bg-card ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
     >
-      <h2 className="px-6 text-lg font-semibold">{title}</h2>
+      <h2 className="flex items-center gap-3 bg-onyx px-6 py-3.5 text-lg font-semibold text-white">
+        <span
+          className={`grid size-8 shrink-0 place-items-center rounded-lg text-onyx ${tone}`}
+        >
+          <Icon className="size-4.5" aria-hidden />
+        </span>
+        {title}
+      </h2>
       {children.length === 0 ? (
-        <p className="px-6 py-3 text-sm text-ink-muted">No hay entregas.</p>
+        <p className="px-6 py-5 text-sm text-ink-muted">No hay entregas.</p>
       ) : (
-        <ul className="mt-2">{children}</ul>
+        <ul className="py-2">{children}</ul>
       )}
     </section>
   );
@@ -313,12 +350,15 @@ const DAY = new Intl.DateTimeFormat("es-AR", {
 function Row({
   to,
   date,
+  soon = false,
   title,
   of,
   children,
 }: {
   to: string;
   date?: string | null;
+  /** Today or tomorrow. */
+  soon?: boolean;
   title: string;
   /** Its subject, and which course for a teacher. */
   of: string;
@@ -336,7 +376,7 @@ function Row({
         {date && (
           <time
             dateTime={date}
-            className="grid size-12 shrink-0 place-content-center rounded-xl bg-lilac-100 text-center leading-none text-lilac-700"
+            className={`grid size-12 shrink-0 place-content-center rounded-xl text-center leading-none ${soon ? "bg-onyx text-white" : "bg-lilac-100 text-lilac-700"}`}
           >
             <span className="text-lg font-semibold">{part("day")}</span>
             <span className="text-xs">{part("month")}</span>
@@ -346,9 +386,9 @@ function Row({
           <span className="block font-medium wrap-break-word">{title}</span>
           <span className="block text-sm wrap-break-word text-ink-muted">
             {of}
+            {date && " "}
             {date && (
               <span className="whitespace-nowrap">
-                {" "}
                 · {formatDue(date).split(", ").at(-1)}
               </span>
             )}
