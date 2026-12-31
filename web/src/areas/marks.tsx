@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import {
   courseMarksQuery,
   useCourseMarksChange,
@@ -41,6 +41,7 @@ export function Marks({ offerings }: { offerings: MyOffering[] }) {
 
 function Switch({ offering }: { offering: MyOffering }) {
   const change = useSetSection(offering.offeringId);
+  const { revalidate } = useRevalidator();
   const name = rotationName(offering);
   // What was pressed, until the answer is back.
   const on = change.isPending ? change.variables.on : offering.marks;
@@ -56,7 +57,11 @@ function Switch({ offering }: { offering: MyOffering }) {
         ]}
         value={on ? "on" : "off"}
         onChange={(value) =>
-          change.mutate({ section: "marks", on: value === "on" })
+          change.mutate(
+            { section: "marks", on: value === "on" },
+            // Revisiones comes and goes with it, from the route's data.
+            { onSuccess: () => void revalidate() },
+          )
         }
       />
       {change.error && (
