@@ -14,12 +14,14 @@ export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "dashboard", label: "Dashboard", to: "/dashboard" },
 ];
 
-/** The global items this user sees: Dashboard only for staff, and nothing but
- *  the subjects with nobody signed in. */
+/** The global items this user sees: Dashboard only for staff, and Inicio
+ *  only for somebody signed in. */
 export function useGlobal() {
   const me = useMe().data?.me;
   return GLOBAL.filter((item) =>
-    me ? item.area !== "dashboard" || isStaff(me) : item.area === "materias",
+    item.area === "dashboard"
+      ? me && isStaff(me)
+      : item.area !== "inicio" || me,
   );
 }
 

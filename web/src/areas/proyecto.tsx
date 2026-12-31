@@ -1,5 +1,4 @@
 import type { RouteObject } from "react-router";
-import { signedIn } from "../api/queries.ts";
 import { Empty } from "../empty.tsx";
 import type { Handle } from "../shell/nav.ts";
 
@@ -12,7 +11,6 @@ export const proyectoRoutes: RouteObject[] = [
   {
     path: "proyecto",
     handle: { area: "proyecto" } satisfies Handle,
-    loader: signedIn,
     element: <Empty title="Proyecto" />,
   },
 ];
