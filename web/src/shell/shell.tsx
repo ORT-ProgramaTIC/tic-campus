@@ -5,6 +5,7 @@ import { Bell } from "./bell.tsx";
 import { Drawer, openDrawer } from "./drawer.tsx";
 import { isStaff, useShell, type Area, type Local } from "./nav.ts";
 import { Profile, SignIn } from "./profile.tsx";
+import { Search } from "./search.tsx";
 import { Switcher } from "./switcher.tsx";
 
 export const GLOBAL: { area: Area; label: string; to: string }[] = [
@@ -77,6 +78,7 @@ export function Shell() {
             )}
           </div>
           <div className="ml-auto flex items-center gap-1">
+            <Search />
             {me ? (
               <>
                 <Bell />

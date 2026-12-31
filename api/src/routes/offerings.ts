@@ -7,12 +7,16 @@ import {
   listMine,
   resolveBySlug,
 } from "../offerings/catalog.js";
-import { homeContent, readableArticle } from "../offerings/content.js";
+import {
+  findable,
+  homeContent,
+  readableArticle,
+} from "../offerings/content.js";
 
 /**
  * The public face of an offering (F6, F32).
  *
- * All four routes are mounted whether or not a login is configured: campus's
+ * All five routes are mounted whether or not a login is configured: campus's
  * content is public (F4), and `/mine` answers 401 rather than 404 because the
  * session middleware is what refuses it — an unconfigured client secret makes
  * `/api/auth/*` disappear, not these.
@@ -63,6 +67,11 @@ export function createOfferingRoutes(
         next(cause);
       }
     })();
+  });
+
+  /** What the search looks in (F57). Public: only what anybody may read. */
+  router.get("/findable", (_req, res, next) => {
+    findable(db).then((all) => res.status(200).json(all), next);
   });
 
   // Ahead of `/:year/:subject/:offering`, which would otherwise match `/mine`

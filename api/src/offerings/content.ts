@@ -13,6 +13,7 @@ import {
   directoryActivityRun,
   directoryOffering,
 } from "../db/schema/directory.js";
+import { material } from "../db/schema/material.js";
 import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
@@ -132,7 +133,7 @@ export async function homeContent(
         ),
       )
       .limit(1),
-    usesOf(db, offeringId),
+    usesOf(db, [offeringId]),
   ]);
 
   const articles = uses.filter((use) => mayRead(use, can)).map(asHomeArticle);
@@ -161,13 +162,113 @@ export async function readableArticle(
   slug: string,
   can: Capabilities,
 ): Promise<ReadableArticle | null> {
-  const [use] = await usesOf(db, offeringId, slug);
+  const [use] = await usesOf(db, [offeringId], slug);
 
   // A use this caller may not read is *absent*, not forbidden: a 403 would
   // confirm the article exists, which for a solution is most of the answer.
   if (!use || use.body === null || !mayRead(use, can)) return null;
 
   return { ...asHomeArticle(use), body: use.body };
+}
+
+/** What the header's search looks in (F57): one entry however many offerings
+ *  have it. */
+export interface Findable {
+  kind: "article" | "activity" | "material";
+  title: string;
+  subtitle: string;
+  offerings: number[];
+  /** Its page in any of them. */
+  slug: string | null;
+  /** A material's, outside campus. */
+  url: string | null;
+}
+
+/**
+ * This year's articles, activities and material that anybody may read, so
+ * that it is the same for whoever asks, signed in or not.
+ * shortcut: all of it at once, searched in the browser; search here once a
+ * year's titles stop being a small download.
+ */
+export async function findable(db: Db): Promise<Findable[]> {
+  const homes = await db
+    .select({
+      offeringId: offeringHome.offeringId,
+      subjectId: directoryOffering.subjectId,
+      sections: offeringHome.sections,
+    })
+    .from(offeringHome)
+    .innerJoin(
+      directoryOffering,
+      eq(directoryOffering.id, offeringHome.offeringId),
+    )
+    .where(
+      and(
+        isNull(offeringHome.archivedAt),
+        eq(directoryOffering.isCurrent, true),
+      ),
+    )
+    .orderBy(offeringHome.offeringId);
+  const subjectOf = new Map(
+    homes.map((one) => [one.offeringId, one.subjectId]),
+  );
+  // Those whose Material tab is on.
+  const showing = homes.filter((one) =>
+    (one.sections ?? DEFAULT_SECTIONS).includes("links"),
+  );
+  const [uses, cards] = await Promise.all([
+    usesOf(db, [...subjectOf.keys()]),
+    db
+      .selectDistinct({
+        id: material.id,
+        subjectId: material.subjectId,
+        title: material.title,
+        subtitle: material.description,
+        url: material.url,
+      })
+      .from(material)
+      .innerJoin(
+        directoryOffering,
+        and(
+          eq(directoryOffering.subjectId, material.subjectId),
+          eq(directoryOffering.year, material.year),
+        ),
+      )
+      .where(
+        inArray(
+          directoryOffering.id,
+          showing.map((one) => one.offeringId),
+        ),
+      ),
+  ]);
+  const articles = new Map<string, Findable>();
+  for (const use of uses.filter((one) => mayRead(one, NONE))) {
+    const key = `${subjectOf.get(use.offeringId)} ${use.slug}`;
+    const found = articles.get(key);
+    if (found) found.offerings.push(use.offeringId);
+    else
+      articles.set(key, {
+        kind: use.activityId === null ? "article" : "activity",
+        title: use.title,
+        subtitle: use.subtitle ?? "",
+        offerings: [use.offeringId],
+        slug: use.slug,
+        url: null,
+      });
+  }
+  return [
+    ...articles.values(),
+    ...cards.map(({ title, subtitle, url, subjectId }) => ({
+      kind: "material" as const,
+      title,
+      subtitle,
+      offerings: showing
+        .filter((one) => one.subjectId === subjectId)
+        .map((one) => one.offeringId),
+      slug: null,
+      url,
+    })),
+  ];
 }
 
 export interface UseInput {
@@ -661,7 +762,7 @@ export function assertUnlocked(
 }
 
 /**
- * Everything an offering shows, in the articles' order: the articles it uses,
+ * Everything these offerings show, in the articles' order: the articles it uses,
  * and the instructions of the activities it runs. With a `slug`, that one, and
  * its text.
  *
@@ -669,8 +770,9 @@ export function assertUnlocked(
  * unpublished work still read what everyone else will read. Whatever is
  * archived stops being served everywhere at once.
  */
-async function usesOf(db: Db, offeringId: number, slug?: string) {
+async function usesOf(db: Db, offeringIds: number[], slug?: string) {
   const common = {
+    offeringId: offeringHome.offeringId,
     slug: article.slug,
     subtitle: articleVersion.subtitle,
     imageId: articleVersion.imageId,
@@ -686,7 +788,7 @@ async function usesOf(db: Db, offeringId: number, slug?: string) {
     slug === undefined ? undefined : eq(article.slug, slug),
   );
   const home = and(
-    eq(offeringHome.offeringId, offeringId),
+    inArray(offeringHome.offeringId, offeringIds),
     isNull(offeringHome.archivedAt),
   );
   const flag = and(

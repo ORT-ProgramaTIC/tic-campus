@@ -15,6 +15,7 @@ import type {
   Announcement,
   AnnouncementBody,
   Bell,
+  Findable,
   Article,
   ArticleBody,
   ArticleDetail,
@@ -201,6 +202,13 @@ export function useAnnouncementsChange() {
       client.invalidateQueries({ queryKey: announcementsQuery.queryKey }),
   });
 }
+
+/** Read when the search opens. */
+export const findableQuery = queryOptions({
+  queryKey: ["findable"],
+  queryFn: () => api<Findable[]>("GET", "/api/offerings/findable"),
+  staleTime: 5 * 60_000,
+});
 
 const bellQuery = queryOptions({
   queryKey: ["bell"],

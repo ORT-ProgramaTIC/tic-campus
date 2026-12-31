@@ -179,6 +179,20 @@ export interface Announcement {
   canEdit: boolean;
 }
 
+/* ── Search (`api/src/offerings/content.ts`, F57) ────────────────────────── */
+
+/** `GET /api/offerings/findable`: this year's, public. */
+export interface Findable {
+  kind: "article" | "activity" | "material";
+  title: string;
+  subtitle: string;
+  offerings: number[];
+  /** Its page in any of them; null for a material. */
+  slug: string | null;
+  /** A material's, outside campus. */
+  url: string | null;
+}
+
 /* ── The bell (`api/src/offerings/notifications.ts`, F30) ────────────────── */
 
 export interface Notification {
