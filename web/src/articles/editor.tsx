@@ -37,6 +37,8 @@ interface Course {
   since: string | null;
   /** The date typed, which replaces `since`; null is when Publicar is pressed. */
   at: string | null;
+  isNew: boolean;
+  optional: boolean;
 }
 
 const editable = (one: ArticleDetail, year: number) =>
@@ -131,6 +133,8 @@ function start(
     id: one.offeringId,
     since: null,
     at: null,
+    isNew: false,
+    optional: false,
   }));
   if (!found) return { title: "", ...EMPTY, courses: everyCourse };
   const now = new Date();
@@ -142,13 +146,15 @@ function start(
           .filter((one) =>
             offerings.some((o) => o.offeringId === one.offeringId),
           )
-          .map(({ offeringId, publishedAt }) => {
+          .map(({ offeringId, publishedAt, isNew, optional }) => {
             const out = !!publishedAt && new Date(publishedAt) <= now;
             return {
               id: offeringId,
               // A date gone by with the text still a draft was never seen.
               since: out && found.published ? publishedAt : null,
               at: publishedAt && !out ? toLocal(publishedAt) : null,
+              isNew,
+              optional,
             };
           })
       : everyCourse,
@@ -222,6 +228,8 @@ function Editor({
           courses: sent.courses.map((one) => ({
             offeringId: one.id,
             publishedAt: one.at === null ? one.since : toInstant(one.at),
+            isNew: one.isNew,
+            optional: one.optional,
           })),
           leave: offerings
             .map((one) => one.offeringId)
@@ -304,7 +312,7 @@ function Editor({
             </button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-            {id && !dirty && saved.version !== base && (
+            {id && !dirty && save.isSuccess && (
               <p role="status" className="text-sm text-ink-muted">
                 Guardado
               </p>
@@ -351,9 +359,11 @@ function Courses({
           const id = offering.offeringId;
           const name = rotationName(offering);
           const course = courses.find((one) => one.id === id);
-          const setAt = (at: string | null) =>
+          const set = (change: Partial<Course>) =>
             onChange(
-              courses.map((one) => (one.id === id ? { ...one, at } : one)),
+              courses.map((one) =>
+                one.id === id ? { ...one, ...change } : one,
+              ),
             );
           return (
             <li
@@ -373,6 +383,8 @@ function Courses({
                               id,
                               since: null,
                               at: null,
+                              isNew: false,
+                              optional: false,
                             },
                           ]
                         : courses.filter((one) => one.id !== id),
@@ -382,6 +394,32 @@ function Courses({
                 />
                 {name}
               </label>
+              {course && (
+                <div className="flex gap-x-4 max-sm:w-full">
+                  {(
+                    [
+                      ["isNew", "Nuevo"],
+                      ["optional", "Opcional"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex cursor-pointer items-center gap-2 py-1.5"
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`${label} en ${name}`}
+                        checked={course[key]}
+                        onChange={(event) =>
+                          set({ [key]: event.target.checked })
+                        }
+                        className="size-4 accent-lilac-700"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              )}
               {course?.since && course.at === null && (
                 <span className="text-ink-muted">
                   Publicado: {formatDue(course.since)}
@@ -390,7 +428,7 @@ function Courses({
               {course && (
                 <button
                   type="button"
-                  onClick={() => setAt(course.at === null ? "" : null)}
+                  onClick={() => set({ at: course.at === null ? "" : null })}
                   className="rounded-xl px-3 py-1.5 font-medium text-lilac-700 hover:bg-lilac-50"
                 >
                   {course.at === null
@@ -406,7 +444,7 @@ function Courses({
                     edge="start"
                     label={`Fecha de publicación de ${name}`}
                     value={course.at}
-                    onChange={setAt}
+                    onChange={(at) => set({ at })}
                     required
                     min={today()}
                   />

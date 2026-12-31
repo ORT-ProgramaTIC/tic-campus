@@ -36,6 +36,7 @@ test("an article's ids and dates are checked before the database sees them", () 
     courses: [{ offeringId: 1 }],
   }).courses;
   assert.deepEqual(course, { offeringId: 1, publishedAt: null });
+  assert.throws(bad({ courses: [{ offeringId: 1, isNew: 1 }] }), /isNew/);
 });
 
 test("a program is a list of titled units", () => {

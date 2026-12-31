@@ -263,7 +263,10 @@ export interface ArticleInput {
   /** Move the published pointer onto what is being saved. */
   publish: boolean;
   /** The courses that show it from now on, and since when. */
-  courses: { offeringId: number; publishedAt: Date | null }[];
+  courses: ({
+    offeringId: number;
+    publishedAt: Date | null;
+  } & Partial<Flags>)[];
   /** The ones that stop. A course in neither list is left as it is: it may be
    *  one the author does not teach. */
   leave: number[];
@@ -346,9 +349,10 @@ export async function saveArticle(
     return home.homeId;
   };
   const shown = await Promise.all(
-    input.courses.map(async ({ offeringId, publishedAt }) => ({
+    input.courses.map(async ({ offeringId, publishedAt, ...flags }) => ({
       homeId: await homeOf(offeringId),
       publishedAt,
+      flags,
     })),
   );
   const left = await Promise.all(input.leave.map(homeOf));
@@ -402,7 +406,7 @@ export async function saveArticle(
       })
       .where(eq(article.id, found.id));
 
-    for (const { homeId, publishedAt } of shown) {
+    for (const { homeId, publishedAt, flags } of shown) {
       await tx
         .insert(offeringArticle)
         .values({ offeringHomeId: homeId, articleId: found.id, publishedAt })
@@ -410,10 +414,28 @@ export async function saveArticle(
           target: [offeringArticle.offeringHomeId, offeringArticle.articleId],
           set: { publishedAt },
         });
+      await setFlags(tx, homeId, found.id, flags);
     }
     for (const homeId of left) await removeUse(tx, homeId, found.id);
     return { id: found.id, draftId: versionId };
   });
+}
+
+/** Marks not named keep their value. */
+async function setFlags(
+  tx: Tx,
+  offeringHomeId: string,
+  articleId: string,
+  flags: Partial<Flags>,
+): Promise<void> {
+  if (Object.keys(flags).length === 0) return;
+  await tx
+    .insert(articleFlag)
+    .values({ offeringHomeId, articleId, ...flags })
+    .onConflictDoUpdate({
+      target: [articleFlag.offeringHomeId, articleFlag.articleId],
+      set: flags,
+    });
 }
 
 /** The unit, the image and the earlier version come from the body. */
@@ -583,15 +605,7 @@ export async function changeCourse(
     throw invalid("La fecha de una actividad se cambia en la actividad.");
   }
   await db.transaction(async (tx) => {
-    if (Object.keys(flags).length > 0) {
-      await tx
-        .insert(articleFlag)
-        .values({ offeringHomeId: home.homeId, articleId: id, ...flags })
-        .onConflictDoUpdate({
-          target: [articleFlag.offeringHomeId, articleFlag.articleId],
-          set: flags,
-        });
-    }
+    await setFlags(tx, home.homeId, id, flags);
     if (publishedAt === undefined) return;
     if (publishedAt) {
       const first = await tx
@@ -629,15 +643,7 @@ export async function changeCourse(
 
 export function checkCourse(raw: unknown): CourseChange {
   const body = (raw ?? {}) as Record<string, unknown>;
-  const change: CourseChange = {};
-  for (const key of ["isNew", "optional"] as const) {
-    const value = body[key];
-    if (value === undefined) continue;
-    if (typeof value !== "boolean") {
-      throw invalid(`\`${key}\` es verdadero o falso.`);
-    }
-    change[key] = value;
-  }
+  const change: CourseChange = flagsFrom(raw);
   if (body.publishedAt !== undefined)
     change.publishedAt = dateFrom(body.publishedAt);
   if (Object.keys(change).length === 0)
@@ -744,11 +750,26 @@ export function checkArticle(raw: unknown): ArticleInput {
       return {
         offeringId: course(offeringId),
         publishedAt: dateFrom(publishedAt),
+        ...flagsFrom(one),
       };
     }),
     leave: list("leave").map(course),
     versionOf: uuid("versionOf"),
   };
+}
+
+function flagsFrom(raw: unknown): Partial<Flags> {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const flags: Partial<Flags> = {};
+  for (const key of ["isNew", "optional"] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    if (typeof value !== "boolean") {
+      throw invalid(`\`${key}\` es verdadero o falso.`);
+    }
+    flags[key] = value;
+  }
+  return flags;
 }
 
 function dateFrom(value: unknown): Date | null {

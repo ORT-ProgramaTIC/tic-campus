@@ -247,7 +247,8 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   Articles written before the change took the year they were created in.
   **`nuevo` and `opcional` are per course** (user, 2026-12-31): `article_flag`, by hand on and
   off, for activities' instructions too. They sit in each course's menu in
-  Dashboard › Artículos, which also publishes there, schedules, or goes back to draft.
+  Dashboard › Artículos, which also publishes there, schedules, or goes back to draft, and in
+  the article's editor. Changes to a published text go live at once, never by date.
 
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes

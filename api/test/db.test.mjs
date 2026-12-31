@@ -772,6 +772,24 @@ test(
       assert.equal(await read(), null);
       await at(PUBLISHED);
       assert.equal((await read()).body, "uno", "its first text went out too");
+      const marks = async (course) => {
+        await save(id, {
+          title: "Vistas",
+          body: "uno",
+          baseVersionId: draft.id,
+          courses: [
+            { offeringId: ids.current, publishedAt: PUBLISHED, ...course },
+          ],
+        });
+        const { isNew, optional } = await read();
+        return [isNew, optional];
+      };
+      assert.deepEqual(await marks({ isNew: true, optional: true }), [
+        true,
+        true,
+      ]);
+      assert.deepEqual(await marks({ isNew: false }), [false, true]);
+      assert.deepEqual(await marks({}), [false, true], "unnamed: kept");
       await save(id, {
         title: "Vistas",
         body: "dos",

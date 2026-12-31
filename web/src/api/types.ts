@@ -116,7 +116,10 @@ export interface ArticleBody {
   unitId: string | null;
   baseVersionId: string | null;
   publish: boolean;
-  courses: { offeringId: number; publishedAt: string | null }[];
+  courses: Pick<
+    ArticleCourse,
+    "offeringId" | "publishedAt" | "isNew" | "optional"
+  >[];
   leave: number[];
   versionOf: string | null;
 }
