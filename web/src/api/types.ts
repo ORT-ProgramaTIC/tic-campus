@@ -422,6 +422,10 @@ export interface Grading {
   type: "done" | "numeric" | null;
   /** Only a `done` one can be. */
   compulsory: boolean;
+  /** Whether students can ask for a revision. */
+  revisions: boolean;
+  /** Until when, as the form holds it; empty is always. */
+  revisionsUntil: string;
 }
 
 /** One student's, in one course's activity. */
@@ -457,6 +461,23 @@ export interface MarkedActivity {
   type: "done" | "numeric";
   compulsory: boolean;
   published: boolean;
+  revisions: boolean;
+  revisionsUntil: string | null;
+}
+
+/** A student's or their team's, about one activity. */
+export interface Revision {
+  id: string;
+  runId: number;
+  students: number[];
+  requestedBy: number;
+  requestedByName: string;
+  reason: string;
+  comment: string;
+  requestedAt: string;
+  /** Null while nobody answered. */
+  answer: string | null;
+  answeredAt: string | null;
 }
 
 export interface StudentMarks extends RunStudent {
@@ -483,6 +504,8 @@ export interface CourseMarks {
   weight: number;
   activities: MarkedActivity[];
   students: StudentMarks[];
+  /** Oldest first. */
+  revisions: Revision[];
 }
 
 /** `GET /api/homes/:oferta/marks/mine`: published marks only. */

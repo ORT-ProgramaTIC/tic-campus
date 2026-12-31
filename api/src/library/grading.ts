@@ -19,6 +19,9 @@ export interface Grading {
   /** Null is not marked. */
   type: (typeof GRADING_TYPES)[number] | null;
   compulsory: boolean;
+  /** Whether students can ask for a revision, and until when; null is always. */
+  revisions: boolean;
+  revisionsUntil: Date | null;
 }
 
 /** Every marked run's, whatever its year. */
@@ -31,6 +34,8 @@ export async function readGrading(
       runId: runGrading.runId,
       type: runGrading.type,
       compulsory: runGrading.compulsory,
+      revisions: runGrading.revisions,
+      revisionsUntil: runGrading.revisionsUntil,
     })
     .from(runGrading)
     .innerJoin(
@@ -74,7 +79,7 @@ export async function writeGrading(
     );
   }
   await db.transaction(async (tx) => {
-    for (const { runId, type, compulsory } of runs) {
+    for (const { runId, type, ...rest } of runs) {
       const [before] = await tx
         .select({ type: runGrading.type })
         .from(runGrading)
@@ -97,10 +102,10 @@ export async function writeGrading(
       } else {
         await tx
           .insert(runGrading)
-          .values({ runId, type, compulsory })
+          .values({ runId, type, ...rest })
           .onConflictDoUpdate({
             target: runGrading.runId,
-            set: { type, compulsory },
+            set: { type, ...rest },
           });
       }
     }
@@ -113,7 +118,8 @@ export function checkGrading(raw: unknown): Grading[] {
     throw invalid("Esperábamos una lista de hasta 100 cursos.");
   }
   return raw.map((one: unknown) => {
-    const { runId, type, compulsory } = (one ?? {}) as Record<string, unknown>;
+    const { runId, type, compulsory, revisions, revisionsUntil } = (one ??
+      {}) as Record<string, unknown>;
     if (
       typeof runId !== "number" ||
       !Number.isInteger(runId) ||
@@ -131,7 +137,21 @@ export function checkGrading(raw: unknown): Grading[] {
     if (typeof compulsory !== "boolean" || (compulsory && type !== "done")) {
       throw invalid("Solo una actividad hecha / no hecha es obligatoria.");
     }
-    return { runId, type: type as Grading["type"], compulsory };
+    const until =
+      typeof revisionsUntil === "string" ? new Date(revisionsUntil) : null;
+    if (
+      typeof revisions !== "boolean" ||
+      (revisionsUntil !== null && (!until || Number.isNaN(until.getTime())))
+    ) {
+      throw invalid("La fecha límite para pedir revisión no es válida.");
+    }
+    return {
+      runId,
+      type: type as Grading["type"],
+      compulsory,
+      revisions,
+      revisionsUntil: until,
+    };
   });
 }
 

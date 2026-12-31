@@ -24,7 +24,11 @@ import { createPresentationRoutes } from "./routes/presentations.js";
 import { createIntensificationRoutes } from "./routes/intensification.js";
 import { createProjectGradeRoutes } from "./routes/project-grades.js";
 import { createUploadRoutes } from "./routes/uploads.js";
-import { createRegistry, createRegistryRoutes } from "./registry.js";
+import {
+  createRegistry,
+  createRegistryRoutes,
+  type Registry,
+} from "./registry.js";
 
 const config = loadConfig();
 
@@ -151,6 +155,7 @@ let guard: RequestHandler = (_req, res) => {
 let maybeSession: RequestHandler = (_req, _res, next) => next();
 // Absent without a client secret, like the login: there is nothing to call with.
 let registry: RequestHandler = (_req, _res, next) => next();
+let campusRegistry: Registry | undefined;
 
 if (config.auth) {
   const store = createSessionStore(db);
@@ -173,7 +178,8 @@ if (config.auth) {
   // check, and two of them would be two chances to mount a route with only one.
   guard = requireSession({ config, store, renewer });
   maybeSession = optionalSession({ config, store, renewer });
-  registry = createRegistryRoutes(createRegistry(config.auth, tokens));
+  campusRegistry = createRegistry(config.auth, tokens);
+  registry = createRegistryRoutes(campusRegistry);
 
   app.use(
     "/api/auth",
@@ -216,7 +222,7 @@ app.use(
   "/api/homes",
   guard,
   createHomeContentRoutes(db),
-  createGradebookRoutes(db, config.yearLock),
+  createGradebookRoutes(db, config.yearLock, campusRegistry),
   createPresentationRoutes(db),
   createProjectGradeRoutes(db, config.yearLock),
 );

@@ -850,6 +850,8 @@ import_invalid` that carries the same diff next to the error. A clean file goes 
 
 ### F29 · Revision requests
 
+> **Amended by F55** · Asked from an activity that takes them, one request per team
+
 - [x] **Status:** built (slice 11)
 - **Prior art:** the old `RevisionRequest` model (reason, bonus tasks, comment, reviewed).
 - **Decision:** A student asks for a re-check of a specific **result**, and the request

@@ -64,7 +64,8 @@ test("a recuperatorio always replaces, higher or lower", () => {
   assert.equal(mark([tp(1)], [[1, 9]], redo(7)).final, 7);
   assert.equal(mark([tp(1)], [[1, 9]], redo(5)).final, 4);
   assert.equal(mark([tp(1)], [], redo(8)).final, 8, "over a blank");
-  assert.equal(mark([clase(1), clase(2)], [[2, 1]], redo(7)).done, 1.7);
+  const half = mark([clase(1), clase(2)], [[2, 1]], redo(7));
+  assert.deepEqual([half.done, half.average], [1, 8.5]);
   const must = [tp(2), clase(1, { compulsory: true })];
   assert.equal(mark(must, [[2, 9]], redo(6)).final, 9);
   assert.equal(mark(must, [[2, 9]], redo(5)).final, 4, "stays not done");

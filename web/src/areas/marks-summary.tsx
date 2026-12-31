@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Ellipsis, X } from "lucide-react";
+import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatMark } from "../activities/mark.ts";
 import { CARD } from "../activities/page.tsx";
@@ -9,9 +10,11 @@ import { ownMarksQuery } from "../api/queries.ts";
 import type {
   MarkedActivity,
   ResolvedOffering,
+  Revision,
   StudentMarks,
 } from "../api/types.ts";
 import { Problem } from "../problem.tsx";
+import { AskRevision, Revisions } from "./revisions.tsx";
 
 /**
  * A student's year (F55), laid out as the 2026 campus did: the final with what
@@ -28,7 +31,7 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
   const { data, error } = useQuery(ownMarksQuery(offering.offeringId));
   if (error) return <Problem error={error} />;
   if (!data) return <></>;
-  const { student, activities } = data;
+  const { student, activities, revisions } = data;
   if (!student) {
     return (
       <p className={`${CARD} mt-4 text-sm text-ink-muted`}>
@@ -49,6 +52,16 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
             );
             return article && `${offering.path}/home/${article.slug}`;
           }}
+          revisions={revisions}
+          below={(one) => (
+            <AskRevision
+              key={revisions.length}
+              offeringId={offering.offeringId}
+              activity={one}
+              revisions={revisions}
+              studentId={student.id}
+            />
+          )}
           own
         />
         {student.redos.length > 0 && (
@@ -83,6 +96,11 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
             </ul>
           </section>
         )}
+        <Revisions
+          revisions={revisions}
+          activities={activities}
+          studentId={student.id}
+        />
       </div>
     </div>
   );
@@ -247,14 +265,17 @@ function Average({ student }: { student: StudentMarks }) {
               style={{ left: `${n * 10}%` }}
             />
           ))}
-          <div className="absolute inset-x-0 top-2.5 flex h-5 gap-0.5">
+          <div
+            className="absolute top-2.5 left-0 flex h-5 overflow-hidden rounded-full"
+            style={{ width: `${(average ?? 0) * 10}%` }}
+          >
             {legend.map(
               (one) =>
                 !!one.value && (
                   <span
                     key={one.label}
-                    className={`rounded-full ${one.tone}`}
-                    style={{ width: `${one.value * 10}%` }}
+                    className={one.tone}
+                    style={{ flexGrow: one.value }}
                   />
                 ),
             )}
@@ -303,11 +324,16 @@ export function Activities({
   activities,
   student,
   linkOf,
+  revisions,
+  below,
   own = false,
 }: {
   activities: MarkedActivity[];
   student: StudentMarks;
   linkOf: (activity: MarkedActivity) => string | undefined;
+  revisions: Revision[];
+  /** What goes under each one. */
+  below?: (activity: MarkedActivity) => ReactNode;
   /** The student's own page, where one not published has just no mark yet. */
   own?: boolean;
 }) {
@@ -325,7 +351,15 @@ export function Activities({
                 student={student}
                 to={linkOf(one)}
                 own={own}
-              />
+                inRevision={revisions.some(
+                  (revision) =>
+                    revision.runId === one.runId &&
+                    !revision.answeredAt &&
+                    revision.students.includes(student.id),
+                )}
+              >
+                {below?.(one)}
+              </ActivityRow>
             ))}
           </ul>
         </section>
@@ -339,11 +373,15 @@ function ActivityRow({
   student,
   to,
   own,
+  inRevision,
+  children,
 }: {
   activity: MarkedActivity;
   student: StudentMarks;
   to: string | undefined;
   own: boolean;
+  inRevision: boolean;
+  children?: ReactNode;
 }) {
   const mark = student.marks.find((one) => one.runId === activity.runId);
   const value = mark?.value ?? null;
@@ -374,6 +412,11 @@ function ActivityRow({
           {!activity.published && !own && (
             <span className={`${PILL} ${STATE_TONE.Borrador}`}>
               Sin publicar
+            </span>
+          )}
+          {inRevision && (
+            <span className={`${PILL} ${STATE_TONE.Programada}`}>
+              En revisión
             </span>
           )}
           {redo && (
@@ -407,6 +450,7 @@ function ActivityRow({
           {mark.feedback}
         </p>
       )}
+      {children}
     </li>
   );
 }

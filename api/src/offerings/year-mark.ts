@@ -17,8 +17,8 @@ export interface Counted {
 }
 
 export interface YearMark {
-  /** Class activities, the compulsory ones apart. A recuperatorio's is a
-   *  fraction of one. */
+  /** Class activities, the compulsory ones apart, as they were marked: a
+   *  recuperatorio changes the average and not this. */
   done: number;
   total: number;
   /** The average of the marked ones. */
@@ -45,6 +45,7 @@ export function yearMark(
   );
   const numbers: number[] = [];
   const done: number[] = [];
+  let did = 0;
   const compulsory: boolean[] = [];
   for (const { runId, type, ...one } of activities) {
     const redo = redone.get(runId);
@@ -55,7 +56,10 @@ export function yearMark(
     } else if (redo !== undefined || mark !== null || one.published) {
       if (one.compulsory) {
         compulsory.push(redo === undefined ? mark === 1 : redo >= PASS);
-      } else done.push(redo === undefined ? (mark ?? 0) : redo / 10);
+      } else {
+        done.push(redo === undefined ? (mark ?? 0) : redo / 10);
+        if (mark === 1) did += 1;
+      }
     }
   }
 
@@ -78,7 +82,7 @@ export function yearMark(
     numbers.some((value) => value < PASS) || compulsory.includes(false);
 
   return {
-    done: clean(sum(done)),
+    done: did,
     total: done.length,
     marked,
     average,

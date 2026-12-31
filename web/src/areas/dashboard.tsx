@@ -17,6 +17,7 @@ import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
 import { StudentPage } from "./marks-student.tsx";
 import { Marks } from "./marks.tsx";
+import { Inbox } from "./revisions.tsx";
 import { MaterialEditor } from "./material.tsx";
 import { ProgramEditor } from "./program.tsx";
 
@@ -36,7 +37,7 @@ const SUBJECT_TABS = [
   { slug: "notas", label: "Notas", screen: <MarksTab /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
-  { slug: "revisiones", label: "Revisiones" },
+  { slug: "revisiones", label: "Revisiones", screen: <RevisionsTab /> },
   { slug: "pagina", label: "Página", screen: <Page /> },
 ];
 
@@ -123,6 +124,10 @@ function EditArticle() {
 
 function OneStudent() {
   return <StudentPage offerings={useSubjectOfferings()} />;
+}
+
+function RevisionsTab() {
+  return <Inbox offerings={useSubjectOfferings()} />;
 }
 
 function MarksTab() {

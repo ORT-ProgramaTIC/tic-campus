@@ -3,6 +3,8 @@ import { ExternalLink } from "lucide-react";
 import { templatesQuery } from "../api/queries.ts";
 import type { Activity, Grading, RepoResource } from "../api/types.ts";
 import { Toggle } from "../toggle.tsx";
+import { DateField } from "./date-field.tsx";
+import { formatDue, toInstant } from "./dates.ts";
 import { FIELD, SECONDARY } from "./ui.ts";
 
 /** What the wizard and an activity's own page both edit. */
@@ -45,7 +47,12 @@ export function TeamFields({
   );
 }
 
-export const NOT_MARKED: Grading = { type: null, compulsory: false };
+export const NOT_MARKED: Grading = {
+  type: null,
+  compulsory: false,
+  revisions: true,
+  revisionsUntil: "",
+};
 
 const TYPES = [
   { value: "none", label: "Sin nota" },
@@ -56,6 +63,13 @@ const TYPES = [
 export const gradingLabel = ({ type, compulsory }: Grading) =>
   TYPES.find((one) => one.value === (type ?? "none"))!.label +
   (compulsory ? " · Obligatoria" : "");
+
+export const revisionsLabel = ({ revisions, revisionsUntil }: Grading) =>
+  !revisions
+    ? "Sin pedidos de revisión"
+    : revisionsUntil
+      ? `Revisiones hasta: ${formatDue(toInstant(revisionsUntil))}`
+      : "Revisiones sin fecha límite";
 
 export function GradingFields({
   value,
@@ -71,7 +85,11 @@ export function GradingFields({
         options={[...TYPES]}
         value={value.type ?? "none"}
         onChange={(type) =>
-          onChange({ type: type === "none" ? null : type, compulsory: false })
+          onChange({
+            ...value,
+            type: type === "none" ? null : type,
+            compulsory: false,
+          })
         }
       />
       {value.type === "done" && (
@@ -86,6 +104,39 @@ export function GradingFields({
             onChange({ ...value, compulsory: compulsory === "yes" })
           }
         />
+      )}
+      {value.type && (
+        <Toggle
+          label="Pedidos de revisión"
+          options={[
+            { value: "no", label: "No" },
+            { value: "yes", label: "Sí" },
+          ]}
+          value={value.revisions ? "yes" : "no"}
+          onChange={(revisions) =>
+            onChange({
+              ...value,
+              revisions: revisions === "yes",
+              revisionsUntil: "",
+            })
+          }
+        />
+      )}
+      {value.type && value.revisions && (
+        <div>
+          <p className="mb-1.5 text-sm font-medium">
+            Fecha límite para pedir revisión{" "}
+            <span className="text-ink-muted">(opcional)</span>
+          </p>
+          <DateField
+            label="Fecha límite para pedir revisión"
+            edge="end"
+            value={value.revisionsUntil}
+            onChange={(revisionsUntil) =>
+              onChange({ ...value, revisionsUntil })
+            }
+          />
+        </div>
       )}
     </>
   );

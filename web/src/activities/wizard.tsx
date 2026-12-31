@@ -31,6 +31,7 @@ import {
   TeamFields,
   TemplateField,
   gradingLabel,
+  revisionsLabel,
 } from "./fields.tsx";
 import { useInstructions } from "./instructions.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
@@ -196,12 +197,13 @@ function Wizard({
     program,
   );
   const content = draft.content ?? copied.content;
-  const grading =
-    draft.grading ??
-    gradings.find(({ runId }) =>
+  const grading = draft.grading ?? {
+    ...(gradings.find(({ runId }) =>
       draft.from?.runs.some((run) => run.id === runId),
-    ) ??
-    NOT_MARKED;
+    ) ?? NOT_MARKED),
+    // The earlier version's has passed.
+    revisionsUntil: "",
+  };
   /** The ticked courses that use marks. */
   const marked = draft.courses
     .map((one) => one.id)
@@ -803,7 +805,13 @@ function ReviewStep({
       </ul>,
     ],
     ...(grading
-      ? [["Calificación", gradingLabel(grading)] as [string, ReactNode]]
+      ? [
+          [
+            "Calificación",
+            gradingLabel(grading) +
+              (grading.type ? `\n${revisionsLabel(grading)}` : ""),
+          ] as [string, ReactNode],
+        ]
       : []),
   ];
 

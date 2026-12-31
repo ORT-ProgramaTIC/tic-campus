@@ -30,6 +30,7 @@ import {
   TeamFields,
   TemplateField,
   gradingLabel,
+  revisionsLabel,
 } from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { stateOf } from "./versions.ts";
@@ -353,6 +354,11 @@ function Courses({
                   {marks && gradings.data && (
                     <span className="block">
                       {gradingLabel(gradingOf(run.id))}
+                      {gradingOf(run.id).type && (
+                        <span className="block">
+                          {revisionsLabel(gradingOf(run.id))}
+                        </span>
+                      )}
                     </span>
                   )}
                   {state === "Programada" && (
@@ -520,12 +526,7 @@ function CourseForm({
         });
         if (!run) setMade(true);
       }
-      if (
-        usesMarks &&
-        (grading.type !== before.type ||
-          grading.compulsory !== before.compulsory ||
-          (!run && grading.type))
-      ) {
+      if (usesMarks && (grading !== before || (!run && grading.type))) {
         await saveGrading.mutateAsync({
           activityId,
           offeringIds: [run?.offering_id ?? offering!],

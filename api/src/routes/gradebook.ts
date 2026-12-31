@@ -13,6 +13,14 @@ import {
   setMarksWeight,
 } from "../offerings/course-marks.js";
 import {
+  answerRevision,
+  checkRevision,
+  checkRevisionAnswer,
+  fileRevision,
+  teamOf,
+} from "../offerings/run-revisions.js";
+import type { Registry } from "../registry.js";
+import {
   publishRunMarks,
   readRunMarks,
   saveRunMark,
@@ -108,7 +116,11 @@ function uuidFrom(raw: string): string {
   return raw;
 }
 
-export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
+export function createGradebookRoutes(
+  db: Db,
+  yearLock: YearLock,
+  registry: Registry | undefined,
+): Router {
   const router = Router();
 
   function mustManage(req: Request) {
@@ -367,6 +379,74 @@ export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
         res
           .status(200)
           .json(await readOwnMarks(db, home.homeId, offeringId, record.userId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  /** A student asks for a revision (F55), for the team tic-registry says is
+   *  theirs. */
+  router.post("/:offeringId/runs/:run/revisions", (req, res, next) => {
+    void (async () => {
+      try {
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const runId = offeringIdFrom(req.params.run);
+        const home = await activeHome(db, offeringId);
+        if (!home) {
+          throw new ApiError(404, "not_found", "Esa materia no está activada.");
+        }
+        const { userId, claims } = req.session!.record;
+        const can = await capabilitiesFor(
+          db,
+          actorFrom(userId, claims),
+          offeringId,
+          home.subjectId,
+        );
+        if (!can.seeOwnMarks) {
+          throw new ApiError(
+            403,
+            "forbidden",
+            "Esto lo pide quien cursa esta materia.",
+          );
+        }
+        assertUnlocked(home, yearLock);
+        const input = checkRevision(req.body);
+        if (!registry) {
+          throw new ApiError(
+            502,
+            "registry_unavailable",
+            "Las actividades no están disponibles en este momento.",
+          );
+        }
+        const { body } = await registry.call(userId, "GET", "/my/activities");
+        await fileRevision(
+          db,
+          offeringId,
+          runId,
+          teamOf(body, runId, userId),
+          userId,
+          input,
+        );
+        res.status(201).json({ filed: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post("/:offeringId/run-revisions/:rowId/answer", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        await answerRevision(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          uuidFrom(req.params.rowId),
+          req.session!.record.userId,
+          checkRevisionAnswer(req.body),
+        );
+        res.status(200).json({ answered: true });
       } catch (cause) {
         next(cause);
       }

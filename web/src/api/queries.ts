@@ -7,6 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { toInstant, toLocal } from "../activities/dates.ts";
 import type { Typed } from "../year-list.tsx";
 import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
@@ -434,9 +435,16 @@ export const gradingQuery = (subjectId: number) =>
   queryOptions({
     queryKey: ["grading", subjectId],
     queryFn: () =>
-      api<(Grading & { runId: number })[]>(
-        "GET",
-        `/api/subjects/${subjectId}/grading`,
+      api<
+        (Omit<Grading, "revisionsUntil"> & {
+          runId: number;
+          revisionsUntil: string | null;
+        })[]
+      >("GET", `/api/subjects/${subjectId}/grading`).then((all) =>
+        all.map((one) => ({
+          ...one,
+          revisionsUntil: toLocal(one.revisionsUntil),
+        })),
       ),
   });
 
@@ -458,7 +466,11 @@ export function useSaveGrading(subjectId: number) {
         .find((one) => one.id === activityId)!
         .runs.filter((run) => offeringIds.includes(run.offering_id));
       return api("PUT", `/api/subjects/${subjectId}/grading`, {
-        runs: runs.map((run) => ({ ...grading, runId: run.id })),
+        runs: runs.map((run) => ({
+          ...grading,
+          revisionsUntil: toInstant(grading.revisionsUntil),
+          runId: run.id,
+        })),
       });
     },
     onSuccess: () =>
@@ -496,6 +508,33 @@ export const ownMarksQuery = (offeringId: number) =>
     queryKey: ["own-marks", offeringId],
     queryFn: () => api<OwnMarks>("GET", `/api/homes/${offeringId}/marks/mine`),
   });
+
+export function useAskRevision(offeringId: number, runId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string; comment: string }) =>
+      api("POST", `/api/homes/${offeringId}/runs/${runId}/revisions`, body),
+    // Also when refused: a teammate may have just asked.
+    onSettled: () =>
+      client.invalidateQueries({
+        queryKey: ownMarksQuery(offeringId).queryKey,
+      }),
+  });
+}
+
+export function useAnswerRevision(offeringId: number, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: string) =>
+      api("POST", `/api/homes/${offeringId}/run-revisions/${id}/answer`, {
+        answer,
+      }),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: courseMarksQuery(offeringId).queryKey,
+      }),
+  });
+}
 
 /** One change to them: the percentage, or a student's recuperatorio. */
 export function useCourseMarksChange(offeringId: number) {

@@ -169,7 +169,7 @@ function Marking({
 /** Long enough to finish a "10" or a word. */
 const PAUSE_MS = 800;
 
-function MarkRow({
+export function MarkRow({
   run,
   student,
   type,

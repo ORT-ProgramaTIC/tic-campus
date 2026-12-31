@@ -115,9 +115,22 @@ test("a card links to the web and nowhere else", () => {
 });
 
 test("only a done / not done activity can be compulsory", () => {
-  const one = (more) => () =>
-    checkGrading([{ runId: 1, type: "done", compulsory: true, ...more }]);
-  assert.deepEqual(one()(), [{ runId: 1, type: "done", compulsory: true }]);
+  const one = (more) => () => checkGrading([{ ...base, ...more }]);
+  const base = {
+    runId: 1,
+    type: "done",
+    compulsory: true,
+    revisions: true,
+    revisionsUntil: null,
+  };
+  assert.deepEqual(one()(), [base]);
+  const until = "2027-06-30T23:59:00-03:00";
+  assert.deepEqual(
+    one({ revisionsUntil: until })()[0].revisionsUntil,
+    new Date(until),
+  );
+  assert.throws(one({ revisionsUntil: "mañana" }), /fecha/);
+  assert.throws(one({ revisions: undefined }), /fecha/);
   assert.throws(one({ type: "numeric" }), /obligatoria/);
   assert.throws(one({ type: null }), /obligatoria/);
   assert.throws(one({ type: "scale" }), /type/);

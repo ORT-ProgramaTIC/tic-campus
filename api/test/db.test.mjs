@@ -39,6 +39,10 @@ import {
   setMarksWeight,
 } from "../dist/offerings/course-marks.js";
 import {
+  answerRevision,
+  fileRevision,
+} from "../dist/offerings/run-revisions.js";
+import {
   publishRunMarks,
   readRunMarks,
   saveRunMark,
@@ -1008,12 +1012,25 @@ test(
       );
       const grade = (more, subject = ids.subject) =>
         writeGrading(db, subject, [
-          { runId: run.id, type: "done", compulsory: true, ...more },
+          {
+            runId: run.id,
+            type: "done",
+            compulsory: true,
+            revisions: true,
+            revisionsUntil: null,
+            ...more,
+          },
         ]);
       await grade();
       await grade({ type: "numeric", compulsory: false });
       assert.deepEqual(await readGrading(db, ids.subject), [
-        { runId: run.id, type: "numeric", compulsory: false },
+        {
+          runId: run.id,
+          type: "numeric",
+          compulsory: false,
+          revisions: true,
+          revisionsUntil: null,
+        },
       ]);
       await assert.rejects(grade({}, 999999), { code: "not_found" });
       await assert.rejects(grade({ runId: 999999 }), { code: "not_found" });
@@ -1078,6 +1095,43 @@ test(
       assert.equal(
         (await readOwnMarks(db, homeId, ids.current, 999999)).student,
         null,
+      );
+      // Asking for it to be looked at again.
+      const until = (revisionsUntil, revisions = true) =>
+        grade({
+          type: "numeric",
+          compulsory: false,
+          revisions,
+          revisionsUntil,
+        });
+      const ask = (offering = ids.current) =>
+        fileRevision(db, offering, run.id, [ids.student], ids.student, {
+          reason: "Para aprobar",
+          comment: "",
+        });
+      await until(null, false);
+      await assert.rejects(ask(), { code: "revisions_closed" });
+      await until(new Date(Date.now() - 1000));
+      await assert.rejects(ask(), { code: "revisions_closed" });
+      await until(new Date(Date.now() + 60_000));
+      await assert.rejects(ask(999999), { code: "not_found" });
+      const both = await Promise.allSettled([ask(), ask()]);
+      assert.deepEqual(both.map((one) => one.status).sort(), [
+        "fulfilled",
+        "rejected",
+      ]);
+      const asked = async (who) =>
+        (await readOwnMarks(db, homeId, ids.current, who)).revisions;
+      assert.deepEqual(await asked(999999), []);
+      const [{ id: revision }] = await asked(ids.student);
+      const answer = (offering) =>
+        answerRevision(db, offering, revision, ids.teacher, "Va de nuevo");
+      await assert.rejects(answer(999999), { code: "not_found" });
+      await answer(ids.current);
+      await ask();
+      assert.deepEqual(
+        (await asked(ids.student)).map((one) => one.answer),
+        ["Va de nuevo", null],
       );
       await setMarks(db, homeId, false);
       await assert.rejects(own(), { code: "not_found" });
