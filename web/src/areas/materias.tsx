@@ -98,31 +98,28 @@ const local: Handle["local"] = (data, params): Local => {
 };
 
 function Subjects() {
-  const mine = useMyOfferings().data ?? [];
-  const everything = useOfferings().data ?? [];
+  const mine = (useMyOfferings().data ?? []).filter((one) => !isProyecto(one));
+  const everything = (useOfferings().data ?? []).filter(
+    (one) => !isProyecto(one),
+  );
   const [params, setParams] = useSearchParams();
   const me = useMe().data;
   const view = me
-    ? (params.get("ver") ?? (subjectsOf(mine).length ? "mias" : "todas"))
+    ? (params.get("ver") ?? (mine.length ? "mias" : "todas"))
     : "todas";
 
-  // The caller's own course first: a subject opens on it.
   const own = new Set(mine.map((one) => one.offeringId));
-  const all = [
-    ...mine,
-    ...everything.filter((one) => !own.has(one.offeringId)),
-  ];
-  const levels = [...new Set(all.flatMap(levelsOf))].sort();
+  const levels = [...new Set(everything.flatMap(levelsOf))].sort();
   const groups = [
     ...levels.map((level) => ({
       title: levelLabel(level),
-      subjects: subjectsOf(all.filter((one) => levelsOf(one).includes(level))),
+      offerings: everything.filter((one) => levelsOf(one).includes(level)),
     })),
     {
       title: "Otras",
-      subjects: subjectsOf(all.filter((one) => levelsOf(one).length === 0)),
+      offerings: everything.filter((one) => levelsOf(one).length === 0),
     },
-  ].filter((group) => group.subjects.length > 0);
+  ].filter((group) => group.offerings.length > 0);
 
   return (
     <>
@@ -145,33 +142,82 @@ function Subjects() {
         groups.map((group) => (
           <section key={group.title} className="mt-8">
             <h2 className="text-lg font-semibold">{group.title}</h2>
-            <Cards subjects={group.subjects} />
+            <Cards offerings={group.offerings} own={own} />
           </section>
         ))
       ) : (
-        <Cards subjects={subjectsOf(mine)} />
+        <Cards offerings={mine} />
       )}
     </>
   );
 }
 
-function Cards({ subjects }: { subjects: OfferingSummary[] }) {
-  if (subjects.length === 0)
+/** A card per subject, and in it a link per course; `own` ones stand out. */
+function Cards({
+  offerings,
+  own,
+}: {
+  offerings: OfferingSummary[];
+  own?: Set<number>;
+}) {
+  if (offerings.length === 0)
     return <p className="mt-4 text-sm text-ink-muted">No hay materias.</p>;
+  const subjects = Map.groupBy(offerings, (one) => one.subjectId);
+  const chip = (one: OfferingSummary) =>
+    `rounded-lg border px-3 py-1 text-sm font-medium ${
+      own?.has(one.offeringId)
+        ? "border-lilac-300 bg-lilac-100 text-lilac-700"
+        : "border-line bg-canvas text-ink"
+    }`;
   return (
     <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {[...subjects]
-        .sort((a, b) => a.subjectName.localeCompare(b.subjectName, "es"))
-        .map((one) => (
-          <li key={one.subjectId}>
-            <Link
-              to={one.path}
-              className="block h-full rounded-3xl border border-line bg-card p-6 font-semibold wrap-break-word hover:border-lilac-300 hover:bg-lilac-50"
-            >
-              {one.subjectName}
-            </Link>
-          </li>
-        ))}
+      {[...subjects.values()]
+        .sort((a, b) => a[0].subjectName.localeCompare(b[0].subjectName, "es"))
+        .map((courses) => {
+          const [first] = courses;
+          const name = (
+            <span className="block font-semibold wrap-break-word">
+              {first.subjectName}
+            </span>
+          );
+          const card =
+            "block h-full rounded-3xl border border-line bg-card p-6";
+          return (
+            <li key={first.subjectId}>
+              {courses.length === 1 ? (
+                <Link
+                  to={first.path}
+                  className={`${card} hover:border-lilac-300 hover:bg-lilac-50`}
+                >
+                  {name}
+                  <span className={`${chip(first)} mt-3 inline-block`}>
+                    {rotationName(first)}
+                  </span>
+                </Link>
+              ) : (
+                <div className={card}>
+                  {name}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[...courses]
+                      .sort((a, b) =>
+                        rotationName(a).localeCompare(rotationName(b), "es"),
+                      )
+                      .map((one) => (
+                        <Link
+                          key={one.offeringId}
+                          to={one.path}
+                          aria-label={`${one.subjectName} ${rotationName(one)}`}
+                          className={`${chip(one)} hover:border-lilac-300 hover:bg-lilac-300 hover:text-ink`}
+                        >
+                          {rotationName(one)}
+                        </Link>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
     </ul>
   );
 }
