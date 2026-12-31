@@ -356,6 +356,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **"X de Y actividades de clase" counts what was marked done (user, 2026-12-31)**, whatever a
   recuperatorio did to the average.
 - **Of two recuperatorios over the same activity**, the newest counts.
+- **Download (user, 2026-12-31), instead of F27's export for these marks:** Dashboard › Notas
+  gives a course's marks as a CSV, made in the browser: every activity, the recuperatorios and
+  what they add up to. There is no import.
 
 ### F56 · Announcements
 
