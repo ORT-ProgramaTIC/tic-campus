@@ -743,28 +743,35 @@ function ReviewStep({
           </div>
         ))}
       </dl>
-      <Toggle
-        label="Publicación"
-        hint="¿Querés que la actividad esté disponible ahora o más adelante?"
-        options={[
-          { value: "now", label: "Ahora" },
-          { value: "later", label: "Más adelante" },
-        ]}
-        value={draft.publishAt === null ? "now" : "later"}
-        onChange={(value) =>
-          setDraft({ ...draft, publishAt: value === "now" ? null : "" })
-        }
-      />
-      {draft.publishAt !== null && (
-        <DateField
-          label="Fecha de publicación"
-          value={draft.publishAt}
-          onChange={(publishAt) => setDraft({ ...draft, publishAt })}
-          edge="start"
-          required
-          min={today()}
+      <div className="rounded-xl border border-line p-4">
+        <Toggle
+          label="Publicación"
+          hint="¿Querés que la actividad esté disponible ahora o más adelante?"
+          options={[
+            { value: "now", label: "Ahora" },
+            { value: "later", label: "Más adelante" },
+          ]}
+          value={draft.publishAt === null ? "now" : "later"}
+          onChange={(value) =>
+            setDraft({ ...draft, publishAt: value === "now" ? null : "" })
+          }
         />
-      )}
+        {draft.publishAt !== null && (
+          <div className="mt-4 space-y-2.5 border-t border-line pt-4">
+            <p aria-hidden className="text-sm font-medium">
+              Fecha de publicación
+            </p>
+            <DateField
+              label="Fecha de publicación"
+              value={draft.publishAt}
+              onChange={(publishAt) => setDraft({ ...draft, publishAt })}
+              edge="start"
+              required
+              min={today()}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
