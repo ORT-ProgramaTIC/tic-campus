@@ -82,6 +82,8 @@ export async function applyCampusRoles(pool) {
     GRANT SELECT ON directory.project TO campus_app;
     GRANT SELECT ON directory.project_member TO campus_app;
     GRANT SELECT ON directory.offering_time_slot TO campus_app;
+    GRANT SELECT ON directory.activity TO campus_app;
+    GRANT SELECT ON directory.activity_run TO campus_app;
   `);
 }
 

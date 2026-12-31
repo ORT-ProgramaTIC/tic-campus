@@ -21,14 +21,39 @@ import {
   useArticle,
 } from "../dist/offerings/content.js";
 import {
-  archiveArticle,
-  createArticle,
   listLibrary,
-  publishArticle,
+  orderArticles,
   readArticle,
   readVersion,
-  saveDraft,
+  saveArticle,
+  saveInstructions,
+  setArchived,
+  changeCourse,
 } from "../dist/library/articles.js";
+import {
+  checkRedo,
+  deleteRedo,
+  readCourseMarks,
+  readOwnMarks,
+  saveRedo,
+  setMarksWeight,
+} from "../dist/offerings/course-marks.js";
+import {
+  answerRevision,
+  fileRevision,
+} from "../dist/offerings/run-revisions.js";
+import {
+  publishRunMarks,
+  readRunMarks,
+  saveRunMark,
+} from "../dist/offerings/run-marks.js";
+import { readGrading, writeGrading } from "../dist/library/grading.js";
+import {
+  checkMaterial,
+  deleteMaterial,
+  readMaterial,
+  writeMaterial,
+} from "../dist/library/material.js";
 import {
   deleteUnit,
   readProgram,
@@ -37,6 +62,7 @@ import {
 import {
   checkHome,
   DEFAULT_SECTIONS,
+  setSection,
   writeHome,
 } from "../dist/offerings/home.js";
 import {
@@ -374,47 +400,74 @@ test(
     // Ordered before the deactivation below, which archives `ids.current` and
     // is what every subtest above depends on not having happened yet.
 
-    await t.test("a library article is written, then published", async () => {
-      const created = await createArticle(db, ids.subject, "tp-sql", "TP SQL");
-      assert.equal(created.published, false);
-      assert.equal(created.hasUnpublishedDraft, false);
-
-      const draft = await saveDraft(
+    // What `checkArticle` makes of a body with nothing but a title.
+    const save = async (id, input, who = ids.teacher) => {
+      const saved = await saveArticle(
         db,
         ids.subject,
-        "tp-sql",
-        ids.teacher,
-        ":::callout\nOjo con el JOIN\n:::\n",
-        null,
+        id,
+        actor(who, ["teacher"]),
+        {
+          subtitle: "",
+          imageId: null,
+          body: "",
+          unitId: null,
+          baseVersionId: null,
+          publish: false,
+          courses: [],
+          leave: [],
+          versionOf: null,
+          ...input,
+        },
       );
+      return saved.id;
+    };
+    const createArticle = async (title) => ({
+      id: await save(null, { title }),
+    });
+    const bySlug = async (slug) =>
+      (await listLibrary(db, ids.subject)).find((a) => a.slug === slug);
+
+    await t.test("a library article is written, then published", async () => {
+      const id = await save(null, {
+        title: "TP SQL",
+        body: ":::callout\nOjo con el JOIN\n:::\n",
+      });
+      const created = await bySlug("tp-sql");
+      assert.equal(created.id, id);
+      assert.equal(created.year, 2027);
+      assert.equal(created.published, false);
+      assert.equal(created.hasUnpublishedDraft, true);
+      const { draft } = await readArticle(db, ids.subject, id);
+
       // A second author saving against the draft they loaded is fine; saving
       // against the one *before* it is F12's warning, and it names the author.
       await assert.rejects(
-        () => saveDraft(db, ids.subject, "tp-sql", ids.otherTeacher, "x", null),
+        () => save(id, { title: "TP SQL", body: "x" }, ids.otherTeacher),
         /Ana Docente/,
       );
-      const second = await saveDraft(
-        db,
-        ids.subject,
-        "tp-sql",
-        ids.otherTeacher,
-        "# TP SQL\n",
-        draft.id,
-      );
-      assert.notEqual(second.id, draft.id, "every save keeps a revision (F11)");
+      const second = {
+        title: "TP SQL",
+        subtitle: "Consultas",
+        body: "# TP SQL\n",
+      };
+      await save(id, { ...second, baseVersionId: draft.id }, ids.otherTeacher);
 
-      const before = await readArticle(db, ids.subject, "tp-sql");
+      const before = await readArticle(db, ids.subject, id);
+      assert.notEqual(before.draft.id, draft.id, "every save keeps a revision");
       assert.equal(before.hasUnpublishedDraft, true);
       assert.equal(before.versions.length, 2, "the history to restore from");
       assert.equal(before.versions[0].authorName, "Beto Docente");
 
-      await publishArticle(db, ids.subject, "tp-sql");
-      const after = await readArticle(db, ids.subject, "tp-sql");
+      const at = { baseVersionId: before.draft.id };
+      await save(id, { ...second, ...at, publish: true });
+      const after = await readArticle(db, ids.subject, id);
       assert.equal(after.published, true);
       assert.equal(after.hasUnpublishedDraft, false);
+      assert.equal(after.versions.length, 2, "nothing new, no new revision");
 
       // Restoring is reading a revision and saving it again — there is no verb.
-      const old = await readVersion(db, ids.subject, "tp-sql", draft.id);
+      const old = await readVersion(db, ids.subject, id, draft.id);
       assert.match(old.body, /callout/);
     });
 
@@ -426,15 +479,11 @@ test(
       assert.ok(home, "activated above");
       assert.equal(home.subjectId, ids.subject);
 
-      const article = (await listLibrary(db, ids.subject)).find(
-        (a) => a.slug === "tp-sql",
-      );
+      const article = await bySlug("tp-sql");
       // This write is the only thing that proves `campus_app` was granted DML
       // on `offering_article` — the barrel is what earns the grant, and a table
       // missing from it typechecks fine and fails here.
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: unit.id,
-        position: 0,
         publishedAt: null,
         restricted: false,
         ...NOT_GRADED,
@@ -461,15 +510,13 @@ test(
       assert.equal(staffView.articles[0].public, false, "flagged, not hidden");
 
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: unit.id,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: false,
         ...NOT_GRADED,
       });
       const open = await homeContent(db, ids.current, ids.subject, NONE);
       assert.equal(open.articles.length, 1, "idempotent on (home, article)");
-      assert.equal(open.articles[0].unitId, unit.id);
+      assert.equal(open.articles[0].subtitle, "Consultas");
 
       const read = await readableArticle(db, ids.current, "tp-sql", NONE);
       assert.match(
@@ -481,12 +528,8 @@ test(
 
     await t.test("restricted is the enrolled and the staff", async () => {
       const home = await activeHome(db, ids.current);
-      const article = (await listLibrary(db, ids.subject)).find(
-        (a) => a.slug === "tp-sql",
-      );
+      const article = await bySlug("tp-sql");
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: null,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: true,
         ...NOT_GRADED,
@@ -531,16 +574,37 @@ test(
       async () => {
         const [unit] = await readProgram(db, ids.subject);
         const home = await activeHome(db, ids.current);
-        const article = (await listLibrary(db, ids.subject)).find(
-          (a) => a.slug === "tp-sql",
+        const article = await bySlug("tp-sql");
+        const { draft } = await readArticle(db, ids.subject, article.id);
+        await save(article.id, {
+          title: article.title,
+          subtitle: article.subtitle,
+          body: draft.body,
+          baseVersionId: draft.id,
+          unitId: unit.id,
+          courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+        });
+        assert.equal(
+          (await homeContent(db, ids.current, ids.subject, NONE)).articles
+            .length,
+          0,
+          "it was restricted, and a save leaves that alone",
         );
         await useArticle(db, home.homeId, ids.subject, article.id, {
-          programUnitId: unit.id,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
         });
+        const { articles } = await homeContent(
+          db,
+          ids.current,
+          ids.subject,
+          NONE,
+        );
+        assert.deepEqual(
+          articles.map((one) => one.unitId),
+          [unit.id],
+        );
         // A foreign-key violation would be a 500 about nothing the teacher did.
         await assert.rejects(
           () => deleteUnit(db, ids.subject, unit.id),
@@ -566,37 +630,541 @@ test(
       },
     );
 
+    await t.test("a program is one year's, and a past one stays", async () => {
+      const {
+        rows: [old],
+      } = await owner.query(
+        `insert into campus.program_unit (subject_id, year, title, contents, position)
+         values ($1, 2026, 'Archivos', '', 0) returning id`,
+        [ids.subject],
+      );
+      const titles = async (offering) =>
+        (await homeContent(db, offering, ids.subject, NONE)).program.map(
+          (unit) => unit.title,
+        );
+      assert.deepEqual(await titles(ids.pastYear), ["Archivos"]);
+      assert.deepEqual(await titles(ids.current), ["Consultas", "Índices"]);
+      assert.deepEqual(
+        (await readProgram(db, ids.subject)).map((unit) => unit.year),
+        [2027, 2027, 2026],
+      );
+
+      await assert.rejects(
+        writeProgram(db, ids.subject, [
+          { id: old.id, title: "Otro", contents: "" },
+        ]),
+        { status: 400, code: "unknown_unit" },
+      );
+      await assert.rejects(deleteUnit(db, ids.subject, old.id), {
+        status: 404,
+      });
+      const home = await activeHome(db, ids.current);
+      await assert.rejects(
+        writeHome(
+          db,
+          home.homeId,
+          checkHome({ sections: [], links: [], unitOrder: [old.id] }),
+        ),
+        { status: 400, code: "unknown_unit" },
+      );
+      await owner.query("delete from campus.program_unit where id = $1", [
+        old.id,
+      ]);
+    });
+
     await t.test(
       "an archived article stops being served everywhere",
       async () => {
-        await archiveArticle(db, ids.subject, "tp-sql");
+        const { id } = await bySlug("tp-sql");
+        await setArchived(db, ids.subject, id, true);
         assert.equal(
           await readableArticle(db, ids.current, "tp-sql", NONE),
           null,
         );
-        assert.deepEqual(await listLibrary(db, ids.subject), []);
+        assert.ok((await bySlug("tp-sql")).archivedAt);
+        await assert.rejects(() => save(id, { title: "Otro" }), {
+          status: 404,
+        });
 
-        // The slug is not burned: the unique index is total, so creating it again
-        // revives the same row rather than colliding with it forever.
-        const back = await createArticle(
-          db,
-          ids.subject,
-          "tp-sql",
-          "TP SQL (v2)",
+        await setArchived(db, ids.subject, id, false);
+        assert.ok(await readableArticle(db, ids.current, "tp-sql", NONE));
+
+        // A second one by the same title gets an address of its own.
+        const twin = await createArticle("TP SQL");
+        assert.equal((await bySlug("tp-sql-2")).id, twin.id);
+        await setArchived(db, ids.subject, twin.id, true);
+      },
+    );
+
+    await t.test("an article is one year's, copied to the next", async () => {
+      const {
+        rows: [old],
+      } = await owner.query(
+        `insert into campus.article (subject_id, year, slug, title)
+         values ($1, 2026, 'indices', 'Índices') returning id`,
+        [ids.subject],
+      );
+      await assert.rejects(save(old.id, { title: "Otro" }), {
+        code: "past_year",
+      });
+      await assert.rejects(setArchived(db, ids.subject, old.id, true), {
+        status: 404,
+      });
+      const home = await activeHome(db, ids.current);
+      await assert.rejects(
+        useArticle(db, home.homeId, ids.subject, old.id, {
+          publishedAt: PUBLISHED,
+          restricted: false,
+          ...NOT_GRADED,
+        }),
+        { status: 404 },
+      );
+
+      const id = await save(null, {
+        title: "Índices y claves",
+        versionOf: old.id,
+        publish: true,
+        courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+      });
+      const copy = await readArticle(db, ids.subject, id);
+      assert.equal(copy.slug, "indices", "the same address, another year");
+      assert.equal(copy.family, old.id);
+      assert.deepEqual(
+        copy.courses.map((one) => one.offeringId),
+        [ids.current],
+      );
+      await assert.rejects(
+        save(null, { title: "Otra", versionOf: id }),
+        /ya tiene su versión 2027/,
+      );
+
+      const read = () => readableArticle(db, ids.current, "indices", NONE);
+      const base = { baseVersionId: copy.draft.id };
+      assert.equal((await read()).title, "Índices y claves");
+      // Neither the unpublished title nor its text shows.
+      await save(id, { ...base, title: "Índices B", body: "nuevo" });
+      assert.equal((await read()).title, "Índices y claves");
+      assert.equal((await read()).body, "");
+
+      // Refused whole: the second course is not this teacher's.
+      const now = (await readArticle(db, ids.subject, id)).draft.id;
+      await assert.rejects(
+        save(id, {
+          baseVersionId: now,
+          title: "Índices C",
+          publish: true,
+          courses: [{ offeringId: ids.pastYear, publishedAt: null }],
+        }),
+      );
+      assert.equal((await read()).title, "Índices y claves");
+
+      const tp = await bySlug("tp-sql");
+      const order = async () =>
+        (await listLibrary(db, ids.subject))
+          .filter((one) => [id, tp.id].includes(one.id))
+          .map((one) => one.slug);
+      await orderArticles(db, ids.subject, [id, tp.id]);
+      assert.deepEqual(await order(), ["indices", "tp-sql"]);
+      await orderArticles(db, ids.subject, [tp.id, id]);
+      assert.deepEqual(await order(), ["tp-sql", "indices"]);
+
+      await save(id, {
+        baseVersionId: now,
+        title: "Índices B",
+        leave: [ids.current],
+      });
+      assert.equal(await read(), null, "out of the course");
+      await setArchived(db, ids.subject, id, true);
+    });
+
+    await t.test(
+      "Material is a list per year, in the teacher's order",
+      async () => {
+        const card = (title, more = {}) => ({
+          type: "Tutorial",
+          title,
+          description: "",
+          url: "https://example.test/",
+          imageId: null,
+          ...more,
+        });
+        const write = (list) =>
+          writeMaterial(db, ids.subject, checkMaterial(list));
+        const [one, two] = await write([card("Uno"), card("Dos")]);
+        await write([two, { ...one, description: "x" }]);
+        const page = await homeContent(db, ids.current, ids.subject, NONE);
+        assert.deepEqual(
+          page.material.map((m) => [m.title, m.description]),
+          [
+            ["Dos", ""],
+            ["Uno", "x"],
+          ],
         );
-        assert.equal(back.title, "TP SQL (v2)");
+        await write([]);
         assert.equal(
-          back.published,
-          true,
-          "its published version came back too",
+          (await readMaterial(db, ids.subject)).length,
+          2,
+          "a save never deletes",
         );
-        // A live one is still a conflict.
-        await assert.rejects(
-          () => createArticle(db, ids.subject, "tp-sql", "otra vez"),
-          /Ya hay un artículo/,
+
+        // Another year's is only read, and is not on this year's page.
+        const {
+          rows: [{ id: past }],
+        } = await owner.query(
+          `insert into campus.material (subject_id, year, type, title, description, url, position)
+         select subject_id, year - 1, type, title, description, url, 0
+         from campus.material where id = $1 returning id`,
+          [one.id],
+        );
+        await assert.rejects(write([{ ...one, id: past }]), { status: 400 });
+        await assert.rejects(deleteMaterial(db, ids.subject, past), {
+          status: 404,
+        });
+        await assert.rejects(write([card("Tres", { imageId: randomUUID() })]), {
+          status: 400,
+        });
+        for (const { id } of [one, two])
+          await deleteMaterial(db, ids.subject, id);
+        assert.deepEqual(
+          (await homeContent(db, ids.current, ids.subject, NONE)).material,
+          [],
         );
       },
     );
+
+    await t.test("a course's date is changed from the list", async () => {
+      const id = await save(null, {
+        title: "Vistas",
+        body: "uno",
+        courses: [{ offeringId: ids.current, publishedAt: null }],
+      });
+      const { slug, draft } = await readArticle(db, ids.subject, id);
+      const at = (publishedAt) =>
+        changeCourse(
+          db,
+          ids.subject,
+          id,
+          ids.current,
+          actor(ids.teacher, ["teacher"]),
+          { publishedAt },
+        );
+      const read = () => readableArticle(db, ids.current, slug, NONE);
+      assert.equal(await read(), null);
+      await at(PUBLISHED);
+      assert.equal((await read()).body, "uno", "its first text went out too");
+      const marks = async (course) => {
+        await save(id, {
+          title: "Vistas",
+          body: "uno",
+          baseVersionId: draft.id,
+          courses: [
+            { offeringId: ids.current, publishedAt: PUBLISHED, ...course },
+          ],
+        });
+        const { isNew, optional } = await read();
+        return [isNew, optional];
+      };
+      assert.deepEqual(await marks({ isNew: true, optional: true }), [
+        true,
+        true,
+      ]);
+      assert.deepEqual(await marks({ isNew: false }), [false, true]);
+      assert.deepEqual(await marks({}), [false, true], "unnamed: kept");
+      await save(id, {
+        title: "Vistas",
+        body: "dos",
+        baseVersionId: draft.id,
+        courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+      });
+      await at(new Date(Date.now() + 86_400_000));
+      assert.equal(await read(), null, "scheduled: hidden until then");
+      await at(PUBLISHED);
+      assert.equal((await read()).body, "uno", "the draft is still a draft");
+      await at(null);
+      assert.equal(await read(), null);
+      await save(id, {
+        title: "Vistas",
+        body: "dos",
+        baseVersionId: (await readArticle(db, ids.subject, id)).draft.id,
+        leave: [ids.current],
+      });
+      await assert.rejects(at(PUBLISHED), { status: 404 });
+      await setArchived(db, ids.subject, id, true);
+    });
+
+    await t.test("an activity's instructions follow the activity", async () => {
+      const one = async (sql, values) =>
+        (await root.query(sql, values)).rows[0];
+      const activity = await one(
+        `insert into activity (subject_id, title, slug, kind)
+         values ($1, 'TP 1', 'tp1', 'individual') returning id`,
+        [ids.subject],
+      );
+      await root.query(
+        `insert into activity_run (activity_id, subject_id, offering_id, published_at)
+         values ($1, $2, $3, $4)`,
+        [activity.id, ids.subject, ids.current, PUBLISHED],
+      );
+      const program = await writeProgram(
+        db,
+        ids.subject,
+        (await readProgram(db, ids.subject))
+          .filter((unit) => unit.year === 2027)
+          .concat({ title: "Del TP", contents: "" }),
+      );
+      const unit = program.find((one) => one.title === "Del TP");
+      const write = (input, subject = ids.subject) =>
+        saveInstructions(
+          db,
+          subject,
+          activity.id,
+          actor(ids.teacher, ["teacher"]),
+          {
+            subtitle: "",
+            imageId: null,
+            body: "",
+            unitId: unit.id,
+            baseVersionId: null,
+            ...input,
+          },
+        );
+      const listed = async () =>
+        (await listLibrary(db, ids.subject)).find(
+          (row) => row.activityId === activity.id,
+        );
+
+      const first = await write({});
+      await root.query("update activity set title = 'TP uno' where id = $1", [
+        activity.id,
+      ]);
+      const found = await listed();
+      assert.equal(found.title, "TP uno", "tic-registry's, as it is now");
+      assert.equal(found.published, true);
+      const course = { offeringId: ids.current, publishedAt: PUBLISHED };
+      const { runId } = found.courses[0];
+      assert.equal(typeof runId, "number");
+      assert.deepEqual(found.courses, [
+        { ...course, runId, isNew: false, optional: false },
+      ]);
+
+      const flag = (flags, offering = ids.current) =>
+        changeCourse(
+          db,
+          ids.subject,
+          first.id,
+          offering,
+          actor(ids.teacher, ["teacher"]),
+          flags,
+        );
+      await flag({ isNew: true });
+      await flag({ optional: true });
+      await flag({ isNew: false });
+      assert.deepEqual((await listed()).courses, [
+        { ...course, runId, isNew: false, optional: true },
+      ]);
+      await assert.rejects(flag({ isNew: true }, ids.pastYear));
+      await assert.rejects(flag({ publishedAt: null }), { status: 400 });
+
+      // On the course's page for anybody, once its run is out.
+      const shown = async () =>
+        (await homeContent(db, ids.current, ids.subject, NONE)).articles.find(
+          (row) => row.activityId === activity.id,
+        );
+      assert.equal((await shown()).title, "TP uno");
+      assert.equal((await shown()).optional, true);
+      const read = () => readableArticle(db, ids.current, found.slug, NONE);
+      assert.equal((await read()).body, "");
+      await root.query(
+        "update activity_run set published_at = now() + interval '1 day' where activity_id = $1",
+        [activity.id],
+      );
+      assert.equal(await shown(), undefined);
+      assert.equal(await read(), null);
+
+      const second = await write({
+        body: "Hacer",
+        baseVersionId: first.draftId,
+      });
+      assert.equal(second.id, first.id, "one per activity");
+      await assert.rejects(write({ body: "Otra" }), { code: "stale_draft" });
+      await assert.rejects(write({}, 999999), {
+        status: 404,
+      });
+
+      // Its title, courses and archive are not the library's to change.
+      await assert.rejects(
+        save(first.id, { title: "Mío", baseVersionId: second.draftId }),
+        { status: 404 },
+      );
+      await assert.rejects(setArchived(db, ids.subject, first.id, true), {
+        status: 404,
+      });
+
+      await assert.rejects(deleteUnit(db, ids.subject, unit.id), {
+        code: "unit_in_use",
+      });
+      // F55: how its one course marks it.
+      const {
+        rows: [run],
+      } = await root.query(
+        "select id from activity_run where activity_id = $1",
+        [activity.id],
+      );
+      const grade = (more, subject = ids.subject) =>
+        writeGrading(db, subject, [
+          {
+            runId: run.id,
+            type: "done",
+            compulsory: true,
+            revisions: true,
+            revisionsUntil: null,
+            ...more,
+          },
+        ]);
+      await grade();
+      await grade({ type: "numeric", compulsory: false });
+      assert.deepEqual(await readGrading(db, ids.subject), [
+        {
+          runId: run.id,
+          type: "numeric",
+          compulsory: false,
+          revisions: true,
+          revisionsUntil: null,
+        },
+      ]);
+      await assert.rejects(grade({}, 999999), { code: "not_found" });
+      await assert.rejects(grade({ runId: 999999 }), { code: "not_found" });
+      // Its marks: the last one counts, and the type waits for them to go.
+      const mark = (value, who = ids.student, offering = ids.current) =>
+        saveRunMark(db, offering, run.id, who, ids.teacher, {
+          value,
+          feedback: "Bien",
+        });
+      await mark(4);
+      await mark(8.2);
+      await publishRunMarks(db, ids.current, run.id, true);
+      const marked = await readRunMarks(db, ids.current, run.id);
+      assert.ok(marked.publishedAt);
+      assert.deepEqual(marked.marks, [
+        { studentId: ids.student, value: 8.2, feedback: "Bien" },
+      ]);
+      await assert.rejects(mark(7, 999999), { code: "not_found" });
+      await assert.rejects(mark(7, ids.student, 999999), { code: "not_found" });
+      await assert.rejects(grade(), { code: "has_marks" });
+
+      // The course's: that mark, and then the recuperatorio over it.
+      const { homeId } = await activeHome(db, ids.current);
+      const mine = async () => {
+        const course = await readCourseMarks(db, homeId, ids.current);
+        return course.students.find((one) => one.id === ids.student);
+      };
+      assert.equal((await mine()).year.final, 8);
+      const redo = (id, more) =>
+        saveRedo(
+          db,
+          homeId,
+          ids.current,
+          ids.student,
+          id,
+          ids.teacher,
+          checkRedo({
+            title: "Recu",
+            value: 5.5,
+            feedback: "",
+            covers: [run.id],
+            ...more,
+          }),
+        );
+      await redo(null);
+      const again = await mine();
+      assert.deepEqual([again.redos.length, again.year.final], [1, 4]);
+      await publishRunMarks(db, ids.current, run.id, false);
+      // Nothing is out now, so neither the mark nor its recuperatorio is theirs.
+      const own = async () =>
+        (await readOwnMarks(db, homeId, ids.current, ids.student)).student;
+      await setSection(db, homeId, "marks", true);
+      assert.deepEqual(
+        [(await own()).marks, (await own()).redos, (await own()).year.final],
+        [[], [], null],
+      );
+      await publishRunMarks(db, ids.current, run.id, true);
+      assert.deepEqual(
+        [(await own()).redos.length, (await own()).year.final],
+        [1, 4],
+      );
+      assert.equal(
+        (await readOwnMarks(db, homeId, ids.current, 999999)).student,
+        null,
+      );
+      // Asking for it to be looked at again.
+      const until = (revisionsUntil, revisions = true) =>
+        grade({
+          type: "numeric",
+          compulsory: false,
+          revisions,
+          revisionsUntil,
+        });
+      const ask = (offering = ids.current) =>
+        fileRevision(db, offering, run.id, [ids.student], ids.student, {
+          reason: "Para aprobar",
+          comment: "",
+        });
+      await until(null, false);
+      await assert.rejects(ask(), { code: "revisions_closed" });
+      await until(new Date(Date.now() - 1000));
+      await assert.rejects(ask(), { code: "revisions_closed" });
+      await until(new Date(Date.now() + 60_000));
+      await assert.rejects(ask(999999), { code: "not_found" });
+      const both = await Promise.allSettled([ask(), ask()]);
+      assert.deepEqual(both.map((one) => one.status).sort(), [
+        "fulfilled",
+        "rejected",
+      ]);
+      const asked = async (who) =>
+        (await readOwnMarks(db, homeId, ids.current, who)).revisions;
+      assert.deepEqual(await asked(999999), []);
+      const [{ id: revision }] = await asked(ids.student);
+      const answer = (offering) =>
+        answerRevision(db, offering, revision, ids.teacher, "Va de nuevo");
+      await assert.rejects(answer(999999), { code: "not_found" });
+      const waiting = async () =>
+        (await listMine(db, actor(ids.teacher, ["teacher"]), 2027)).find(
+          (one) => one.offeringId === ids.current,
+        ).openRevisions;
+      assert.equal(await waiting(), 1);
+      await answer(ids.current);
+      assert.equal(await waiting(), 0);
+      await ask();
+      assert.deepEqual(
+        (await asked(ids.student)).map((one) => one.answer),
+        ["Va de nuevo", null],
+      );
+      await setSection(db, homeId, "marks", false);
+      await assert.rejects(own(), { code: "not_found" });
+      await redo(again.redos[0].id, { value: 9 });
+      assert.equal((await mine()).year.final, 9);
+      await assert.rejects(redo(null, { covers: [999999] }), {
+        code: "invalid_body",
+      });
+      await assert.rejects(redo(randomUUID()), { code: "not_found" });
+      await assert.rejects(
+        deleteRedo(db, homeId, ids.teacher, again.redos[0].id),
+        { code: "not_found" },
+      );
+      await deleteRedo(db, homeId, ids.student, again.redos[0].id);
+      assert.equal((await mine()).year.final, 8);
+      await setMarksWeight(db, homeId, 100);
+      await assert.rejects(setMarksWeight(db, homeId, 101), /porcentaje/);
+      await mark(null);
+      await grade({ type: null, compulsory: false });
+      assert.deepEqual(await readGrading(db, ids.subject), []);
+      await root.query("delete from activity_run where activity_id = $1", [
+        activity.id,
+      ]);
+      await root.query("delete from activity where id = $1", [activity.id]);
+      assert.equal(await listed(), undefined, "gone with it");
+      await deleteUnit(db, ids.subject, unit.id);
+    });
 
     // F9. The only place the new table's GRANT is exercised at all: every call
     // below goes through `campus_svc`, and a table missing from the schema
@@ -746,17 +1314,13 @@ test(
       "an activity is an article with grading metadata",
       async () => {
         const { home, setup } = await setupNow();
-        const article = (await listLibrary(db, ids.subject)).find(
-          (a) => a.slug === "tp-sql",
-        );
+        const article = await bySlug("tp-sql");
 
         // A theory note is an article without the metadata (F18), so a half-filled
         // row is refused rather than stored as a third thing.
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, article.id, {
-              programUnitId: null,
-              position: 0,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -768,8 +1332,6 @@ test(
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, article.id, {
-              programUnitId: null,
-              position: 0,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -781,8 +1343,6 @@ test(
         );
 
         await useArticle(db, home.homeId, ids.subject, article.id, {
-          programUnitId: null,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
@@ -971,17 +1531,10 @@ test(
         const scale = setup.scales[0];
         const term = setup.terms[0];
 
-        const asistencia = await createArticle(
-          db,
-          ids.subject,
-          "clase-3",
-          "Clase 3",
-        );
-        const oral = await createArticle(db, ids.subject, "oral", "Oral");
+        const asistencia = await createArticle("Clase 3");
+        const oral = await createArticle("Oral");
         const use = (articleId, extra) =>
           useArticle(db, home.homeId, ids.subject, articleId, {
-            programUnitId: null,
-            position: 1,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1092,8 +1645,6 @@ test(
 
       const publish = (resultsPublishedAt) =>
         useArticle(db, home.homeId, ids.subject, tp.articleId, {
-          programUnitId: null,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
@@ -1126,8 +1677,6 @@ test(
       // Hiding the statement again does not take back the marks (F24). A
       // student watching them vanish could not tell that from a mistake.
       await useArticle(db, home.homeId, ids.subject, tp.articleId, {
-        programUnitId: null,
-        position: 0,
         publishedAt: null,
         restricted: false,
         ...NOT_GRADED,
@@ -1154,8 +1703,6 @@ test(
         await gradebook(db, home.homeId, ids.current)
       ).activities.find((a) => a.slug === "tp-sql");
       const theoryNote = {
-        programUnitId: null,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: false,
         ...NOT_GRADED,
@@ -1339,9 +1886,11 @@ test(
 
       // Nothing was stored (F40). The mark is gone the moment nobody computes
       // it, which is what keeps a publish from having to invalidate anything.
+      // `marks_weight` is a setting (F55), not a mark.
       const columns = await svc.query(
         `select column_name from information_schema.columns
-         where table_schema = 'campus' and column_name like '%mark%'`,
+         where table_schema = 'campus' and column_name like '%mark%'
+           and column_name <> 'marks_weight'`,
       );
       assert.deepEqual(columns.rows, [], "no hay columna de nota calculada");
     });
@@ -1355,8 +1904,6 @@ test(
         ).activities.find((a) => a.slug === "tp-sql");
         const publish = (resultsPublishedAt) =>
           useArticle(db, home.homeId, ids.subject, tp.articleId, {
-            programUnitId: null,
-            position: 0,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1686,16 +2233,9 @@ test(
         };
         assert.equal((await marks()).all.value, 9, "el punto de partida");
 
-        const recu = await createArticle(
-          db,
-          ids.subject,
-          "recuperatorio-sql",
-          "Recuperatorio TP SQL",
-        );
+        const recu = await createArticle("Recuperatorio SQL");
         const useRedo = (extra) =>
           useArticle(db, home.homeId, ids.subject, recu.id, {
-            programUnitId: null,
-            position: 9,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1721,8 +2261,6 @@ test(
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, recu.id, {
-              programUnitId: null,
-              position: 9,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -1792,17 +2330,10 @@ test(
         );
 
         // A redo of a redo is refused, which is what keeps resolution one pass.
-        const second = await createArticle(
-          db,
-          ids.subject,
-          "recuperatorio-2",
-          "Segundo recuperatorio",
-        );
+        const second = await createArticle("Segundo recuperatorio");
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, second.id, {
-              programUnitId: null,
-              position: 10,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -2142,8 +2673,6 @@ test(
         ).rows;
         const useOral = (grading) =>
           useArticle(db, home.homeId, ids.subject, oralArticle, {
-            programUnitId: null,
-            position: 1,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -2226,7 +2755,6 @@ test(
         await writeHome(
           db,
           home.homeId,
-          ids.subject,
           checkHome({
             sections: ["links", "program"],
             links: [{ title: "Grupo", url: "https://chat.whatsapp.com/x" }],
@@ -2269,7 +2797,6 @@ test(
           writeHome(
             db,
             home.homeId,
-            ids.subject,
             checkHome({ sections: [], links: [], unitOrder: [randomUUID()] }),
           ),
           { status: 400, code: "unknown_unit" },
@@ -2280,11 +2807,30 @@ test(
         const after = await homeContent(db, ids.current, ids.subject, NONE);
         assert.ok(!after.program.some((unit) => unit.id === added.id));
 
+        // Marks are opted into (F55), and nothing else moves.
+        const uses = async () =>
+          (await listMine(db, actor(ids.teacher, ["teacher"]), 2027))[0].marks;
+        const sections = async () =>
+          (await homeContent(db, ids.current, ids.subject, NONE)).sections;
+        assert.equal(await uses(), false);
+        await setSection(db, home.homeId, "marks", true);
+        await setSection(db, home.homeId, "marks", true);
+        assert.equal(await uses(), true);
+        assert.deepEqual(await sections(), ["links", "program", "marks"]);
+        await setSection(db, home.homeId, "marks", false);
+        assert.equal(await uses(), false);
+        assert.deepEqual(await sections(), ["links", "program"]);
+
+        // A page tab, off and on, with the marks left alone.
+        await setSection(db, home.homeId, "program", false);
+        assert.deepEqual(await sections(), ["links"]);
+        await setSection(db, home.homeId, "program", true);
+        assert.deepEqual(await sections(), ["links", "program"]);
+
         // Put back what the subtest after this one found.
         await writeHome(
           db,
           home.homeId,
-          ids.subject,
           checkHome({ sections: [...DEFAULT_SECTIONS], links: [] }),
         );
       },

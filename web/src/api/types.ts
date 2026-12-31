@@ -41,6 +41,100 @@ export interface OfferingSummary {
 export interface MyOffering extends OfferingSummary {
   roles: ("student" | "teacher")[];
   openRevisions: number;
+  /** Whether it uses marks (F55). */
+  marks: boolean;
+}
+
+/** `GET /api/subjects/:id/program`: every year's units, in order. */
+export interface Unit {
+  id: string;
+  year: number;
+  title: string;
+  /** Markdown. */
+  contents: string;
+}
+
+/** `GET /api/subjects/:id/material`: every year's, in order. */
+export interface Material {
+  id: string;
+  year: number;
+  type: "Tutorial" | "Herramienta" | "Demo" | "Bibliografía" | "Extra";
+  title: string;
+  description: string;
+  url: string;
+  imageId: string | null;
+}
+
+/** `GET /api/subjects/:id/articles`: every year's, in order. */
+export interface Article {
+  id: string;
+  slug: string;
+  year: number;
+  /** What every version of one article shares. */
+  family: string;
+  /** Set on an activity's instructions: its title and courses are that one's. */
+  activityId: number | null;
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  published: boolean;
+  hasUnpublishedDraft: boolean;
+  archivedAt: string | null;
+  courses: ArticleCourse[];
+}
+
+/** One course that shows an article, and what it is marked as there. */
+export interface ArticleCourse {
+  offeringId: number;
+  publishedAt: string | null;
+  /** On an activity's: tic-registry's run, where its date is changed. */
+  runId: number | null;
+  isNew: boolean;
+  optional: boolean;
+}
+
+/** An article on a course's page. */
+export interface HomeArticle {
+  slug: string;
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  publishedAt: string | null;
+  /** False when only staff see it here. */
+  public: boolean;
+  /** Set on an activity's instructions; `dueAt` is its deadline. */
+  activityId: number | null;
+  dueAt: string | null;
+  isNew: boolean;
+  optional: boolean;
+}
+
+/** `GET /api/offerings/:year/:subject/:offering/:article`. */
+export interface ReadableArticle extends HomeArticle {
+  body: string;
+}
+
+export interface ArticleDetail extends Article {
+  draft: { id: string; body: string } | null;
+}
+
+/** What a save sends: the article whole, and the caller's courses. */
+export interface ArticleBody {
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  body: string;
+  unitId: string | null;
+  baseVersionId: string | null;
+  publish: boolean;
+  courses: Pick<
+    ArticleCourse,
+    "offeringId" | "publishedAt" | "isNew" | "optional"
+  >[];
+  leave: number[];
+  versionOf: string | null;
 }
 
 export interface Capabilities {
@@ -54,15 +148,16 @@ export interface Capabilities {
 export type Section =
   "program" | "articles" | "links" | "marks" | "presentations";
 
-/** `GET /api/offerings/:year/:subject/:offering`. `program` and `articles`
- *  are the home's content, which no presentations screen reads; typed loosely
- *  until a screen does. */
+/** `GET /api/offerings/:year/:subject/:offering`. `articles` is typed
+ *  loosely until a screen reads it. */
 export interface ResolvedOffering extends OfferingSummary {
   can: Capabilities;
   sections: Section[];
   links: { title: string; url: string }[];
-  program: unknown[];
-  articles: unknown[];
+  /** In this offering's order. Hidden ones come only to staff. */
+  program: (Unit & { hidden: boolean })[];
+  material: Material[];
+  articles: HomeArticle[];
 }
 
 /* ── Presentations (`api/src/offerings/presentations.ts`, F45) ────────────── */
@@ -274,4 +369,196 @@ export interface IntensificationBody {
   teacherIds: number[];
   ambito: string | null;
   note: string | null;
+}
+
+/* ── Activities: tic-registry's rows, relayed by `/api/registry` (F52) ──── */
+
+export interface ActivityGroup {
+  id: number;
+  label: string | null;
+  slug: string;
+  accepted_at: string | null;
+  setup_done_at: string | null;
+  setup_error: string | null;
+  repo_url: string | null;
+  members: { user_id: number }[];
+}
+
+/** `GET /api/registry/activity-runs/:id/students`. */
+export interface RunStudent {
+  id: number;
+  name: string | null;
+  surname: string | null;
+  /** False for one still in a team who left the subject. */
+  enrolled: boolean;
+}
+
+/** A group as its students are sent it: without why its set-up failed. */
+export interface MyGroup extends Omit<
+  ActivityGroup,
+  "setup_error" | "members"
+> {
+  members: { user_id: number; name: string | null; surname: string | null }[];
+}
+
+/** `GET /api/registry/my/activities`. */
+export interface MyActivity extends Omit<Activity, "runs"> {
+  runs: ActivityRun<MyGroup>[];
+}
+
+export interface ActivityRun<Group = ActivityGroup> {
+  id: number;
+  offering_id: number;
+  due_at: string | null;
+  /** Null is a draft, a future date is scheduled. */
+  published_at: string | null;
+  ended_at: string | null;
+  groups: Group[];
+}
+
+/** `GET /api/subjects/:id/grading` (F55): a run not listed is not marked. */
+export interface Grading {
+  /** Done or not done, or a mark from 1 to 10. Null is not marked. */
+  type: "done" | "numeric" | null;
+  /** Only a `done` one can be. */
+  compulsory: boolean;
+  /** Whether students can ask for a revision. */
+  revisions: boolean;
+  /** Until when, as the form holds it; empty is always. */
+  revisionsUntil: string;
+}
+
+/** One student's, in one course's activity. */
+export interface RunMark {
+  studentId: number;
+  /** 1 done and 0 not done, when that is how it is marked. Null is unmarked. */
+  value: number | null;
+  feedback: string;
+}
+
+/** `GET /api/homes/:oferta/runs/:run/marks` (F55). */
+export interface RunMarks {
+  type: "done" | "numeric";
+  /** Null while students do not see them. */
+  publishedAt: string | null;
+  marks: RunMark[];
+}
+
+/** A recuperatorio: its mark replaces what the student got in what it covers. */
+export interface Redo {
+  id: string;
+  title: string;
+  value: number;
+  feedback: string;
+  /** Runs. */
+  covers: number[];
+}
+
+export interface MarkedActivity {
+  runId: number;
+  activityId: number;
+  title: string;
+  type: "done" | "numeric";
+  compulsory: boolean;
+  published: boolean;
+  revisions: boolean;
+  revisionsUntil: string | null;
+}
+
+/** A student's or their team's, about one activity. */
+export interface Revision {
+  id: string;
+  runId: number;
+  students: number[];
+  requestedBy: number;
+  requestedByName: string;
+  reason: string;
+  comment: string;
+  requestedAt: string;
+  /** Null while nobody answered. */
+  answer: string | null;
+  answeredAt: string | null;
+}
+
+export interface StudentMarks extends RunStudent {
+  marks: { runId: number; value: number | null; feedback: string }[];
+  /** Oldest first. */
+  redos: Redo[];
+  /** As `api/src/offerings/year-mark.ts` counts it. */
+  year: {
+    done: number;
+    total: number;
+    marked: number | null;
+    average: number | null;
+    /** What each kind puts into it. */
+    parts: { marked: number | null; done: number | null };
+    passed: { done: number; total: number };
+    compulsory: { done: number; total: number };
+    final: number | null;
+  };
+}
+
+/** `GET /api/homes/:oferta/marks` (F55). */
+export interface CourseMarks {
+  /** The marked activities' percentage. */
+  weight: number;
+  activities: MarkedActivity[];
+  students: StudentMarks[];
+  /** Oldest first. */
+  revisions: Revision[];
+}
+
+/** `GET /api/homes/:oferta/marks/mine`: published marks only. */
+export type OwnMarks = Omit<CourseMarks, "students"> & {
+  /** Null for staff, who are not in the course. */
+  student: StudentMarks | null;
+};
+
+export interface RepoResource {
+  kind: "repo";
+  template: string | null;
+}
+
+/** `GET /api/registry/subjects/:id/templates`. */
+export interface Templates {
+  /** giTIC's form for a new one; null when the subject has no org there. */
+  new_url: string | null;
+  templates: { name: string; private: boolean; url: string }[];
+}
+
+/** `POST /api/registry/activities`: all of it is saved, or none. */
+export interface NewActivity {
+  subject_id: number;
+  title: string;
+  slug: string;
+  kind: "team" | "individual";
+  resources: RepoResource[];
+  students_form_teams: boolean;
+  max_team_size: number | null;
+  version: string;
+  version_of: number | null;
+  runs: {
+    offering_id: number;
+    due_at: string | null;
+    published_at: string | null;
+  }[];
+}
+
+export interface Activity {
+  id: number;
+  subject_id: number;
+  title: string;
+  /** BurocraTIC's; here the instructions took its place. */
+  description: string;
+  slug: string;
+  kind: "team" | "individual";
+  /** `template` null is an empty repo; no entry, no repo. */
+  resources: RepoResource[];
+  students_form_teams: boolean;
+  max_team_size: number | null;
+  version: string;
+  /** The first version, on every later one. */
+  version_of: number | null;
+  archived_at: string | null;
+  runs: ActivityRun[];
 }

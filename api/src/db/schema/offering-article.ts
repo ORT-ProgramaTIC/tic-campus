@@ -1,7 +1,5 @@
 import {
   boolean,
-  index,
-  integer,
   text,
   timestamp,
   uniqueIndex,
@@ -10,7 +8,6 @@ import {
 import { article } from "./article.js";
 import { offeringGroup, offeringScale, offeringTerm } from "./gradebook.js";
 import { offeringHome } from "./offering-home.js";
-import { programUnit } from "./program-unit.js";
 import { campus } from "./_schema.js";
 
 /**
@@ -18,10 +15,7 @@ import { campus } from "./_schema.js";
  *
  * The article itself belongs to a subject and outlives every offering that
  * shows it; this row is one offering's decision to show it, and carries the
- * facts that differ between offerings: where it sits, when it appears, and who
- * may read it. Next year's offering inserts its own row against the same
- * `articleId`, which is what makes a fix reach every year instead of the one
- * whose copy somebody remembered.
+ * facts that differ between offerings: when it appears, and who may read it.
  *
  * **The title is not here.** It lives on `article` (F37), because an offering
  * renaming a library article would be a second, invisible copy of it.
@@ -29,11 +23,7 @@ import { campus } from "./_schema.js";
  * **The grading fields arrived with slice 7.** F18's group, term, type, scale
  * and due date are below, and they are on the *use* rather than on the library
  * article for the same reason the rest of this row is: the same TP is graded in
- * one offering and practice-only in another. Articles group by `programUnitId`
- * — the subject's own units, straight from the library (F13) — and there is no
- * per-offering copy of them to point at instead: an offering's order and hiding
- * of units (F15) are arrays of these same ids on `offering_home` (slice 13), so
- * a fix to a unit still reaches every offering.
+ * one offering and practice-only in another.
  *
  * **Every grading column is nullable, and that is F18's "a theory note is an
  * article without the metadata" spelled as a schema.** `valueType is not null`
@@ -41,8 +31,7 @@ import { campus } from "./_schema.js";
  * asks to find an offering's activities.
  *
  * **This row is written whole.** `useArticle`'s upsert sets every column from
- * its input, so a client that sends half a row saves half a row — `position`
- * has reset to 0 that way since slice 5. The one place that stopped being
+ * its input, so a client that sends half a row saves half a row. The one place that stopped being
  * survivable is un-grading an activity that already has marks, which would
  * leave live `result` rows pointing at something that is no longer an activity,
  * with no version history to recover from (unlike F11). `useArticle` refuses
@@ -58,13 +47,6 @@ export const offeringArticle = campus.table(
     articleId: uuid("article_id")
       .notNull()
       .references(() => article.id),
-    /** Null is "no unit yet", which is where an article lands before a teacher
-     *  files it — not an error, and the home renders them after the units. */
-    programUnitId: uuid("program_unit_id").references(() => programUnit.id),
-    /** No unique constraint, for the reason `program_unit.position` gives: two
-     *  articles claiming position 3 sort next to each other, which is what a
-     *  teacher who dragged one there meant. */
-    position: integer("position").notNull(),
     /** Null, or in the future, means staff-only. An article is written before
      *  the class that needs it, and this is what keeps it out of sight until
      *  then — the library article can be published while this use is not. */
@@ -146,10 +128,6 @@ export const offeringArticle = campus.table(
     uniqueIndex("offering_article_home_article_idx").on(
       t.offeringHomeId,
       t.articleId,
-    ),
-    index("offering_article_home_position_idx").on(
-      t.offeringHomeId,
-      t.position,
     ),
   ],
 );

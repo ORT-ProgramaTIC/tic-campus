@@ -1,16 +1,28 @@
 import {
   keepPreviousData,
   QueryClient,
+  type QueryKey,
   queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, rememberCsrf } from "./client.ts";
+import { toInstant, toLocal } from "../activities/dates.ts";
+import type { Typed } from "../year-list.tsx";
+import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
+  Activity,
+  Article,
+  ArticleBody,
+  ArticleDetail,
   IntensificationBody,
   IntensificationPayload,
   Me,
+  CourseMarks,
+  Grading,
+  Material,
+  ActivityRun,
+  MyActivity,
   MyOffering,
   MyProjectGrade,
   OfferingSummary,
@@ -20,7 +32,17 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  OwnMarks,
+  Redo,
+  RunMark,
+  RunMarks,
+  RunStudent,
+  NewActivity,
+  ReadableArticle,
   ScheduleBody,
+  Section,
+  Templates,
+  Unit,
 } from "./types.ts";
 
 /**
@@ -41,19 +63,42 @@ export const queryClient = new QueryClient({
 
 /* ── Reads ──────────────────────────────────────────────────────────────── */
 
+/** Null is nobody signed in: subjects are public (F4). */
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: async () => {
-    const me = await api<Me>("GET", "/api/me");
-    rememberCsrf(me.csrf_token);
-    return me;
+    try {
+      const me = await api<Me>("GET", "/api/me", undefined, {
+        mayBeAnonymous: true,
+      });
+      rememberCsrf(me.csrf_token);
+      return me;
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) return null;
+      throw cause;
+    }
   },
   staleTime: Infinity,
 });
 
+/** For the loader of a page that needs somebody: off to the login if nobody. */
+export async function signedIn(): Promise<Me> {
+  const me = await queryClient.ensureQueryData(meQuery);
+  if (me) return me;
+  try {
+    login();
+  } catch {
+    // Never settle, so nothing renders an error while the page is leaving.
+    return new Promise<never>(() => {});
+  }
+}
+
 export const myOfferingsQuery = queryOptions({
   queryKey: ["offerings", "mine"],
-  queryFn: () => api<MyOffering[]>("GET", "/api/offerings/mine"),
+  queryFn: async () =>
+    (await queryClient.ensureQueryData(meQuery))
+      ? api<MyOffering[]>("GET", "/api/offerings/mine")
+      : [],
 });
 
 /** Every activated offering of the current year (F6). */
@@ -73,6 +118,17 @@ export const offeringQuery = (
       api<ResolvedOffering>(
         "GET",
         `/api/offerings/${encodeURIComponent(year)}/${encodeURIComponent(subject)}/${encodeURIComponent(offering)}`,
+      ),
+  });
+
+/** `path` is the offering's. */
+export const readableArticleQuery = (path: string, slug: string) =>
+  queryOptions({
+    queryKey: ["readable-article", path, slug],
+    queryFn: () =>
+      api<ReadableArticle>(
+        "GET",
+        `/api/offerings${path}/${encodeURIComponent(slug)}`,
       ),
   });
 
@@ -116,6 +172,53 @@ export const intensificationQuery = queryOptions({
   queryKey: ["intensificacion"],
   queryFn: () => api<IntensificationPayload>("GET", "/api/intensificacion"),
 });
+
+/** Every activity of the subjects the caller teaches, any year (F52). */
+export const activitiesQuery = queryOptions({
+  queryKey: ["activities"],
+  queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),
+});
+
+/** The published activities of the courses the caller is a student of. */
+export const myActivitiesQuery = queryOptions({
+  queryKey: ["my-activities"],
+  queryFn: () => api<MyActivity[]>("GET", "/api/registry/my/activities"),
+});
+
+/** Under the activities' key, so a change to a team reads it again too. */
+export const runStudentsQuery = (runId: number) =>
+  queryOptions({
+    queryKey: [...activitiesQuery.queryKey, "students", runId],
+    queryFn: () =>
+      api<RunStudent[]>("GET", `/api/registry/activity-runs/${runId}/students`),
+  });
+
+/** Refetched on coming back to the tab: that is where one was just made. */
+export const templatesQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["templates", subjectId],
+    queryFn: () =>
+      api<Templates>("GET", `/api/registry/subjects/${subjectId}/templates`),
+    refetchOnWindowFocus: true,
+  });
+
+/** A subject's articles, every year's (F8). */
+export const articlesQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["articles", subjectId],
+    queryFn: () => api<Article[]>("GET", `/api/subjects/${subjectId}/articles`),
+  });
+
+/** Never from the cache: the editor starts from it, and a save against an old
+ *  draft is refused (F12). */
+export const articleQuery = (subjectId: number, id: string) =>
+  queryOptions({
+    queryKey: ["article", subjectId, id],
+    queryFn: () =>
+      api<ArticleDetail>("GET", `/api/subjects/${subjectId}/articles/${id}`),
+    gcTime: 0,
+    staleTime: Infinity,
+  });
 
 export const useMe = () => useQuery(meQuery);
 export const useIntensification = () => useQuery(intensificationQuery);
@@ -272,6 +375,397 @@ export function useSaveIntensification() {
           : api("DELETE", `/api/intensificacion/${change.id}`),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: intensificationQuery.queryKey }),
+  });
+}
+
+/** And the articles, which list an activity's instructions with its dates. */
+const readActivitiesAgain = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+    client.invalidateQueries({ queryKey: ["articles"] }),
+    client.invalidateQueries({ queryKey: ["offering"] }),
+  ]);
+
+export function useCreateActivity() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewActivity) =>
+      api<{ id: number }>("POST", "/api/registry/activities", body),
+    onSuccess: () => readActivitiesAgain(client),
+  });
+}
+
+/** One change to an activity or a run of it: `path` is tic-registry's, under
+ *  `/campus`. Settles once the list is read again. */
+export function useActivityChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method = "POST",
+      path,
+      body,
+    }: {
+      method?: "POST" | "PATCH" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/registry${path}`, body),
+    onSuccess: () => readActivitiesAgain(client),
+  });
+}
+
+/** What a student does in a run of theirs (F53): their team, or accepting. */
+export function useMyTeamChange(runId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/registry/my/runs/${runId}/${path}`, body),
+    // Also when refused: somebody took the last place, or accepted first.
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: myActivitiesQuery.queryKey }),
+  });
+}
+
+/** How a subject's activities are marked, by run (F55). */
+export const gradingQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["grading", subjectId],
+    queryFn: () =>
+      api<
+        (Omit<Grading, "revisionsUntil"> & {
+          runId: number;
+          revisionsUntil: string | null;
+        })[]
+      >("GET", `/api/subjects/${subjectId}/grading`).then((all) =>
+        all.map((one) => ({
+          ...one,
+          revisionsUntil: toLocal(one.revisionsUntil),
+        })),
+      ),
+  });
+
+export function useSaveGrading(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      activityId,
+      offeringIds,
+      grading,
+    }: {
+      activityId: number;
+      offeringIds: number[];
+      grading: Grading;
+    }) => {
+      // Creating an activity answers without its runs.
+      const activities = await client.fetchQuery(activitiesQuery);
+      const runs = activities
+        .find((one) => one.id === activityId)!
+        .runs.filter((run) => offeringIds.includes(run.offering_id));
+      return api("PUT", `/api/subjects/${subjectId}/grading`, {
+        runs: runs.map((run) => ({
+          ...grading,
+          revisionsUntil: toInstant(grading.revisionsUntil),
+          runId: run.id,
+        })),
+      });
+    },
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: gradingQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
+  });
+}
+
+/** Turns an offering's marks on or off. */
+export function useSetSection(offeringId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ section, on }: { section: Section; on: boolean }) =>
+      api("PUT", `/api/homes/${offeringId}/sections/${section}`, { on }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["offerings"] }),
+        // Its page's tabs.
+        client.invalidateQueries({ queryKey: ["offering"] }),
+      ]),
+  });
+}
+
+const COURSE_MARKS = ["course-marks"];
+
+/** A course's marks, and what they add up to (F55). */
+export const courseMarksQuery = (offeringId: number) =>
+  queryOptions({
+    queryKey: [...COURSE_MARKS, offeringId],
+    queryFn: () => api<CourseMarks>("GET", `/api/homes/${offeringId}/marks`),
+  });
+
+export const ownMarksQuery = (offeringId: number) =>
+  queryOptions({
+    queryKey: ["own-marks", offeringId],
+    queryFn: () => api<OwnMarks>("GET", `/api/homes/${offeringId}/marks/mine`),
+  });
+
+export function useAskRevision(offeringId: number, runId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string; comment: string }) =>
+      api("POST", `/api/homes/${offeringId}/runs/${runId}/revisions`, body),
+    // Also when refused: a teammate may have just asked.
+    onSettled: () =>
+      client.invalidateQueries({
+        queryKey: ownMarksQuery(offeringId).queryKey,
+      }),
+  });
+}
+
+export function useAnswerRevision(offeringId: number, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: string) =>
+      api("POST", `/api/homes/${offeringId}/run-revisions/${id}/answer`, {
+        answer,
+      }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: courseMarksQuery(offeringId).queryKey,
+        }),
+        // How many are waiting.
+        client.invalidateQueries({ queryKey: myOfferingsQuery.queryKey }),
+      ]),
+  });
+}
+
+/** One change to them: the percentage, or a student's recuperatorio. */
+export function useCourseMarksChange(offeringId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: { weight: number } | Omit<Redo, "id">;
+    }) => api(method, `/api/homes/${offeringId}/${path}`, body),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: courseMarksQuery(offeringId).queryKey,
+      }),
+  });
+}
+
+const runPath = (run: ActivityRun) =>
+  `/api/homes/${run.offering_id}/runs/${run.id}`;
+
+/** One activity's marks in one course (F55). */
+export const runMarksQuery = (run: ActivityRun) =>
+  queryOptions({
+    queryKey: ["run-marks", run.id],
+    queryFn: () => api<RunMarks>("GET", `${runPath(run)}/marks`),
+    // The page's fields start from it, so a visit never starts from an old one.
+    gcTime: 0,
+  });
+
+export function useSaveRunMark(run: ActivityRun, studentId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    // One at a time, so an older one never lands last.
+    scope: { id: `mark-${run.id}-${studentId}` },
+    mutationFn: (mark: Omit<RunMark, "studentId">) =>
+      api("PUT", `${runPath(run)}/marks/${studentId}`, mark),
+    onSuccess: (_saved, mark) => {
+      void client.invalidateQueries({ queryKey: COURSE_MARKS });
+      client.setQueryData(
+        runMarksQuery(run).queryKey,
+        (now) =>
+          now && {
+            ...now,
+            marks: [
+              ...now.marks.filter((one) => one.studentId !== studentId),
+              { ...mark, studentId },
+            ],
+          },
+      );
+    },
+  });
+}
+
+export function usePublishRunMarks(run: ActivityRun) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (published: boolean) =>
+      api("PUT", `${runPath(run)}/published`, { published }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: runMarksQuery(run).queryKey }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
+  });
+}
+
+/** An activity's instructions (F52), created by the first save. */
+export function useSaveInstructions(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      activityId,
+      body,
+    }: {
+      activityId: number;
+      body: Pick<
+        ArticleBody,
+        "subtitle" | "imageId" | "unitId" | "body" | "baseVersionId"
+      >;
+    }) =>
+      api<{ id: string; draftId: string }>(
+        "PUT",
+        `/api/subjects/${subjectId}/activities/${activityId}/instructions`,
+        body,
+      ),
+    onSuccess: ({ id }) =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: articlesQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({
+          queryKey: articleQuery(subjectId, id).queryKey,
+        }),
+      ]),
+  });
+}
+
+/**
+ * Saves a subject's list for a school year whole, which is how the api takes
+ * it. From a fresh read, so a colleague's edit since is kept.
+ */
+function useSaveYear<T extends { year: number }, New>(
+  query: { queryKey: QueryKey; queryFn: () => Promise<T[]> },
+  year: number,
+  send: (list: (T | New)[]) => Promise<unknown>,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: (now: T[]) => (T | New)[]) => {
+      const all = await query.queryFn();
+      return send(change(all.filter((one) => one.year === year)));
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: query.queryKey }),
+  });
+}
+
+const programOf = (subjectId: number) => ({
+  queryKey: ["program", subjectId],
+  queryFn: () => api<Unit[]>("GET", `/api/subjects/${subjectId}/program`),
+});
+
+/** A subject's program, every year's (F15). */
+export const programQuery = (subjectId: number) =>
+  queryOptions(programOf(subjectId));
+
+export const useSaveProgram = (subjectId: number, year: number) =>
+  useSaveYear<Unit, Typed<Unit>>(programOf(subjectId), year, (units) =>
+    api("PUT", `/api/subjects/${subjectId}/program`, { units }),
+  );
+
+const materialOf = (subjectId: number) => ({
+  queryKey: ["material", subjectId],
+  queryFn: () => api<Material[]>("GET", `/api/subjects/${subjectId}/material`),
+});
+
+/** A subject's Material, every year's. */
+export const materialQuery = (subjectId: number) =>
+  queryOptions(materialOf(subjectId));
+
+export const useSaveMaterial = (subjectId: number, year: number) =>
+  useSaveYear<Material, Typed<Material>>(
+    materialOf(subjectId),
+    year,
+    (material) =>
+      api("PUT", `/api/subjects/${subjectId}/material`, { material }),
+  );
+
+export function useDeleteMaterial(subjectId: number) {
+  const client = useQueryClient();
+  const { queryKey } = materialOf(subjectId);
+  return useMutation({
+    mutationFn: (id: string) =>
+      api("DELETE", `/api/subjects/${subjectId}/material/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey }),
+  });
+}
+
+export function useDeleteUnit(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api("DELETE", `/api/subjects/${subjectId}/program/${id}`),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: programQuery(subjectId).queryKey }),
+  });
+}
+
+/** `id` null creates it. */
+export function useSaveArticle(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: ArticleBody }) =>
+      api<{ id: string; draftId: string }>(
+        id ? "PUT" : "POST",
+        `/api/subjects/${subjectId}/articles${id ? `/${id}` : ""}`,
+        body,
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: articlesQuery(subjectId).queryKey }),
+  });
+}
+
+/** Order, archive, restore or mark in a course: `path` goes under the subject's articles. */
+export function useArticlesChange(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "PATCH" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/subjects/${subjectId}/articles/${path}`, body),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: articlesQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({ queryKey: ["offering"] }),
+      ]),
+  });
+}
+
+/** A file of the subject's (F9), served at `/api/uploads/:id`. */
+export function useUpload(subjectId: number) {
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return api<{ id: string }>(
+        "POST",
+        `/api/subjects/${subjectId}/uploads`,
+        form,
+      );
+    },
   });
 }
 

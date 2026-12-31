@@ -4,7 +4,7 @@ import { useMe } from "../api/queries.ts";
 import { Bell } from "./bell.tsx";
 import { Drawer, openDrawer } from "./drawer.tsx";
 import { isStaff, useShell, type Area, type Local } from "./nav.ts";
-import { Profile } from "./profile.tsx";
+import { Profile, SignIn } from "./profile.tsx";
 import { Switcher } from "./switcher.tsx";
 
 export const GLOBAL: { area: Area; label: string; to: string }[] = [
@@ -14,10 +14,15 @@ export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "dashboard", label: "Dashboard", to: "/dashboard" },
 ];
 
-/** The global items this user sees: Dashboard only for staff. */
+/** The global items this user sees: Dashboard only for staff, and Inicio
+ *  only for somebody signed in. */
 export function useGlobal() {
-  const staff = isStaff(useMe().data!.me);
-  return GLOBAL.filter((item) => item.area !== "dashboard" || staff);
+  const me = useMe().data?.me;
+  return GLOBAL.filter((item) =>
+    item.area === "dashboard"
+      ? me && isStaff(me)
+      : item.area !== "inicio" || me,
+  );
 }
 
 /**
@@ -28,6 +33,7 @@ export function useGlobal() {
 export function Shell() {
   const { area, local } = useShell();
   const global = useGlobal();
+  const me = useMe().data;
   const title = global.find((item) => item.area === area)?.label;
 
   return (
@@ -71,10 +77,16 @@ export function Shell() {
             )}
           </div>
           <div className="ml-auto flex items-center gap-1">
-            <Bell />
-            <div className="hidden sm:block">
-              <Profile />
-            </div>
+            {me ? (
+              <>
+                <Bell />
+                <div className="hidden sm:block">
+                  <Profile />
+                </div>
+              </>
+            ) : (
+              <SignIn />
+            )}
           </div>
         </div>
         {local && <LocalBar local={local} />}
@@ -108,6 +120,7 @@ function LocalBar({ local }: { local: Local }) {
             }
           >
             {tab.label}
+            {tab.badge}
           </NavLink>
         ))}
       </nav>

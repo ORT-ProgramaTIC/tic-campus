@@ -3,8 +3,7 @@ import { NavLink } from "react-router";
 import type { Local } from "./nav.ts";
 
 /**
- * The title left of the tabs, and the menu of its siblings (my subjects, my
- * offerings). A native popover anchored with CSS anchor positioning, so it
+ * The title left of the tabs, and the menu of its siblings (my subjects). A native popover anchored with CSS anchor positioning, so it
  * closes on an outside click or Escape by itself. `id` because the desktop
  * bar and the mobile row each draw one.
  */
@@ -25,7 +24,7 @@ export function Switcher({
         type="button"
         popoverTarget={id}
         style={{ anchorName: anchor }}
-        className="flex max-w-full items-center gap-1 font-semibold"
+        className="flex max-w-full items-center gap-1.5 rounded-lg border border-lilac-300 bg-lilac-100 px-2.5 py-1 text-sm font-semibold text-lilac-700 transition-colors hover:bg-lilac-300 hover:text-ink"
       >
         <span className="truncate">{switcher.label}</span>
         <ChevronDown className="size-4 shrink-0" aria-hidden />

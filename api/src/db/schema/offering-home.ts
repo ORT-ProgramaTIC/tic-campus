@@ -105,6 +105,9 @@ export const offeringHome = campus.table(
      * `CHECK` (F18); `checkHome` is the checker.
      */
     sections: text("sections").array(),
+    /** What the marked activities weigh in the year's mark (F55), in percent;
+     *  the class ones weigh the rest. */
+    marksWeight: integer("marks_weight").notNull().default(70),
     /** F14's links, whole list, in order. Removing one is saving without it. */
     links: jsonb("links").$type<HomeLink[]>().notNull().default([]),
     /** F15's per-offering half: library unit ids in this offering's order.

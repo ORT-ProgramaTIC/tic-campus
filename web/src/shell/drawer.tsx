@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { useEffect } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { useLogout } from "../api/queries.ts";
+import { useLogout, useMe } from "../api/queries.ts";
 import type { Area, Local } from "./nav.ts";
 import { useName } from "./profile.tsx";
 import { useGlobal } from "./shell.tsx";
@@ -17,8 +17,7 @@ export const openDrawer = () => dialog()?.showModal();
  */
 export function Drawer({ local, area }: { local?: Local; area?: Area }) {
   const global = useGlobal();
-  const { name, initials } = useName();
-  const logout = useLogout();
+  const me = useMe().data;
   const { pathname } = useLocation();
   // Any navigation closes it, whichever link did it.
   useEffect(() => dialog()?.close(), [pathname]);
@@ -46,6 +45,7 @@ export function Drawer({ local, area }: { local?: Local; area?: Area }) {
               {local.tabs.map((tab) => (
                 <NavLink key={tab.to} to={tab.to} className={item}>
                   {tab.label}
+                  {tab.badge}
                 </NavLink>
               ))}
             </nav>
@@ -64,23 +64,33 @@ export function Drawer({ local, area }: { local?: Local; area?: Area }) {
             </Link>
           ))}
         </nav>
-        <hr className="mt-auto border-line" />
-        <div className="flex items-center gap-3 px-3 py-2">
-          <span className="grid size-8 place-items-center rounded-full bg-lilac-100 text-xs font-semibold text-lilac-700">
-            {initials}
-          </span>
-          <span className="truncate text-sm font-medium">{name}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => logout.mutate()}
-          disabled={logout.isPending}
-          className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-lilac-50"
-        >
-          <LogOut className="size-4" aria-hidden />
-          Cerrar sesión
-        </button>
+        {me && <Account />}
       </div>
     </dialog>
+  );
+}
+
+function Account() {
+  const { name, initials } = useName();
+  const logout = useLogout();
+  return (
+    <>
+      <hr className="mt-auto border-line" />
+      <div className="flex items-center gap-3 px-3 py-2">
+        <span className="grid size-8 place-items-center rounded-full bg-lilac-100 text-xs font-semibold text-lilac-700">
+          {initials}
+        </span>
+        <span className="truncate text-sm font-medium">{name}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+        className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-lilac-50"
+      >
+        <LogOut className="size-4" aria-hidden />
+        Cerrar sesión
+      </button>
+    </>
   );
 }

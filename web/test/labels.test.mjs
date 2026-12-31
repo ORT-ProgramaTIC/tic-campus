@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { surnames } from "../src/labels.ts";
+import { levelsOf, surnames } from "../src/labels.ts";
 
 const m = (name, surname) => ({ name, surname, track: "backend" });
 
@@ -23,4 +23,11 @@ test("no members, no surname, no team", () => {
     "Ana",
   );
   assert.equal(surnames(undefined), "Grupo eliminado");
+});
+
+test("an offering's years come from its courses, each once", () => {
+  const years = (...courseNames) => levelsOf({ courseNames });
+  assert.deepEqual(years("NR4A", "NR4C"), [4]);
+  assert.deepEqual(years("NR3A", "NR4A"), [3, 4]);
+  assert.deepEqual(years("Taller"), []);
 });

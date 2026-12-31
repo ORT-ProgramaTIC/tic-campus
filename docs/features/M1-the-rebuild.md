@@ -219,6 +219,12 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   component set are the renderer's, because the alternative is a server that owns how
   content looks (F44). `article_version.body` in, the same bytes out.
 
+  **Renderer built 2026-12-31** (`web/src/markdown.tsx`). One directive, `:::importante`
+  with an optional `[Título]`; any other, and the `:mañana` of `hoy:mañana`, stays the text
+  typed. A download is an ordinary link to `/api/uploads/`, drawn as a button, so it needs
+  no syntax of its own. A ` ```mermaid ` block is a diagram (user, 2026-12-31), in a chunk only
+  such a page loads; one that does not parse shows its source. The image button is left out.
+
 ### F8 · Subject library, used by offerings
 
 - [x] **Status:** built (slice 5)
@@ -230,6 +236,19 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   **One published version:** publishing a library article updates it everywhere it is used,
   past years included. Pinning a version per offering was rejected: propagation is the
   reason the library exists.
+
+  **Changed 2026-12-31 (user): articles are per school year too**, so a fix no longer
+  reaches past years. `article.year` is the directory's; only the current year's are
+  written, and an offering uses its own year's. The next year's is a copy, a version of
+  the old one (`version_of`, one per year), at the same slug. An article has a subtitle and
+  an optional image, versioned with the text, so a draft's title does not show before it is
+  published. Its unit and its place are the article's, no longer each use's. One save
+  carries the text, the unit and the courses with their dates, in one transaction.
+  Articles written before the change took the year they were created in.
+  **`nuevo` and `opcional` are per course** (user, 2026-12-31): `article_flag`, by hand on and
+  off, for activities' instructions too. They sit in each course's menu in
+  Dashboard › Artículos, which also publishes there, schedules, or goes back to draft, and in
+  the article's editor. Changes to a published text go live at once, never by date.
 
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes
@@ -356,8 +375,13 @@ directly. See F15 for why there is no per-offering copy of the units yet.
     (`tic-auth/docs/CONSISTENCY.md`).
   - **Calendar** (F16).
 
-  Downloadable material is an article, or uploads inside one, so there is no separate
-  "Material" list.
+  Downloadable material is an article, or uploads inside one.
+
+  **Material (user, 2026-12-31)** is the previous campus's list of link cards: type
+  (Tutorial, Herramienta, Demo, Bibliografía, Extra), title, link, and an optional description
+  and image. It is the **subject's**, one list per school year in the teachers' own order
+  (`campus.material`), written like the program (F15) in Dashboard › Material and copied from
+  the year before. It takes the place of each offering's `links`, whose section turns its tab on.
 
   **Built 2026-09-21 (slice 13), with the list above amended.**
 
@@ -372,7 +396,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 /api/homes/:offeringId/home` through `manageableHome`. F35's lock (slice 14) does **not** cover it — marks only. No
     table, because nothing points at any of them.
-  - **`sections` null is "never configured"** and reads as all four, in that order, so
+  - **`sections` null is "never configured"** and reads as all four (without `marks` since
+    2026-12-31: an offering opts into them, F55), in that order, so
     an offering nobody touched picks up a section added later.
   - **Sections are presentation, not access.** A section switched off still ships its
     data — articles stay readable at their URLs, marks at `/results/mine`. Hiding
@@ -445,6 +470,15 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   history to recover from, unlike an article (F11). Removing a unit is its own `DELETE`,
   which refuses with a `409` while any offering still files articles under it.
 
+  **Changed 2026-12-31 (user): a program is one school year's.** A change must not rewrite
+  what past years were taught, so "a fix reaches every year's offerings" no longer holds:
+  it reaches every offering of the same year. `program_unit.year` is the directory's year;
+  offerings show, and file articles under, their own year's units only. Writing is for the
+  current year (`is_current`); past years are read-only. A new year starts empty, and
+  Dashboard › Programa offers to copy the last one. Units written before the change took
+  the year they were created in. Rejected: one program frozen at the year's end (something
+  has to freeze it on the right date), and a full history.
+
 ### F17 · No special page types
 
 > **Amended by F54** · Proyecto is its own global section, hung from the project
@@ -516,6 +550,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 
 ### F20 · The mark formula
 
+> **Amended by F55** · One fixed rule for every subject, no formulas for now
+
 - [x] **Status:** built (slice 8)
 - **Decision:** Each offering has a formula over **named groups**, built from aggregate
   helpers: `avg`, `done_ratio`, `drop_lowest`, `min`, `max`, `round`, `if`. For example
@@ -576,6 +612,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   no activity list behind it; the error says so.
 
 ### F21 · Terms and the final
+
+> **Amended by F55** · One running mark for the year
 
 - [x] **Status:** built (slice 7), except the dates; the formula is slice 8's
 - **Decision:** Every activity belongs to a term. The formula (F20) runs per term, and the
@@ -648,6 +686,8 @@ observation, suggestion)` plus `recorded_by`/`recorded_at`, ~~unique on the firs
   the same two, so what a teacher can write and what the grid shows them cannot disagree.
 
 ### F23 · Redos
+
+> **Amended by F55** · A recuperatorio always replaces
 
 - [x] **Status:** built (slice 10)
 - **Decision:** A redo is an activity that **covers N others**, and its result replaces
@@ -809,6 +849,8 @@ import_invalid` that carries the same diff next to the error. A clean file goes 
 ## Group G — Revisions and notifications
 
 ### F29 · Revision requests
+
+> **Amended by F55** · Asked from an activity that takes them, one request per team
 
 - [x] **Status:** built (slice 11)
 - **Prior art:** the old `RevisionRequest` model (reason, bonus tasks, comment, reviewed).

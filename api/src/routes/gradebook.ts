@@ -4,6 +4,27 @@ import type { Db } from "../db/client.js";
 import { contentDisposition } from "../library/uploads.js";
 import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
+import {
+  checkRedo,
+  deleteRedo,
+  readCourseMarks,
+  readOwnMarks,
+  saveRedo,
+  setMarksWeight,
+} from "../offerings/course-marks.js";
+import {
+  answerRevision,
+  checkRevision,
+  checkRevisionAnswer,
+  fileRevision,
+  teamOf,
+} from "../offerings/run-revisions.js";
+import type { Registry } from "../registry.js";
+import {
+  publishRunMarks,
+  readRunMarks,
+  saveRunMark,
+} from "../offerings/run-marks.js";
 import { actorFrom, capabilitiesFor } from "../offerings/access.js";
 import {
   activeHome,
@@ -95,7 +116,11 @@ function uuidFrom(raw: string): string {
   return raw;
 }
 
-export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
+export function createGradebookRoutes(
+  db: Db,
+  yearLock: YearLock,
+  registry: Registry | undefined,
+): Router {
   const router = Router();
 
   function mustManage(req: Request) {
@@ -312,6 +337,253 @@ export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
    * out loud, because the alternative is a falsy check that eats a legitimate
    * *not done* and a legitimate zero.
    */
+  /** The whole course's marks, and what they add up to (F55). */
+  router.get("/:offeringId/marks", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustManage(req);
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        res.setHeader("Cache-Control", "no-store");
+        res.status(200).json(await readCourseMarks(db, homeId, offeringId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  /** The caller's own, as `/results/mine`: only what is published. Staff who
+   *  are not in the course get it with no student. */
+  router.get("/:offeringId/marks/mine", (req, res, next) => {
+    void (async () => {
+      try {
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const home = await activeHome(db, offeringId);
+        if (!home) {
+          throw new ApiError(404, "not_found", "Esa materia no está activada.");
+        }
+        const { record } = req.session!;
+        const can = await capabilitiesFor(
+          db,
+          actorFrom(record.userId, record.claims),
+          offeringId,
+          home.subjectId,
+        );
+        if (!can.seeOwnMarks && !can.manageOffering) {
+          throw new ApiError(
+            403,
+            "forbidden",
+            "Estas son las notas de quien cursa esta materia.",
+          );
+        }
+        res.setHeader("Cache-Control", "no-store");
+        res
+          .status(200)
+          .json(await readOwnMarks(db, home.homeId, offeringId, record.userId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  /** A student asks for a revision (F55), for the team tic-registry says is
+   *  theirs. */
+  router.post("/:offeringId/runs/:run/revisions", (req, res, next) => {
+    void (async () => {
+      try {
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const runId = offeringIdFrom(req.params.run);
+        const home = await activeHome(db, offeringId);
+        if (!home) {
+          throw new ApiError(404, "not_found", "Esa materia no está activada.");
+        }
+        const { userId, claims } = req.session!.record;
+        const can = await capabilitiesFor(
+          db,
+          actorFrom(userId, claims),
+          offeringId,
+          home.subjectId,
+        );
+        if (!can.seeOwnMarks) {
+          throw new ApiError(
+            403,
+            "forbidden",
+            "Esto lo pide quien cursa esta materia.",
+          );
+        }
+        assertUnlocked(home, yearLock);
+        const input = checkRevision(req.body);
+        if (!registry) {
+          throw new ApiError(
+            502,
+            "registry_unavailable",
+            "Las actividades no están disponibles en este momento.",
+          );
+        }
+        const { body } = await registry.call(userId, "GET", "/my/activities");
+        await fileRevision(
+          db,
+          offeringId,
+          runId,
+          teamOf(body, runId, userId),
+          userId,
+          input,
+        );
+        res.status(201).json({ filed: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post("/:offeringId/run-revisions/:rowId/answer", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        await answerRevision(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          uuidFrom(req.params.rowId),
+          req.session!.record.userId,
+          checkRevisionAnswer(req.body),
+        );
+        res.status(200).json({ answered: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/marks-weight", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustWrite(req);
+        const { weight } = (req.body ?? {}) as { weight?: unknown };
+        await setMarksWeight(db, homeId, weight);
+        res.status(200).json({ weight });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post("/:offeringId/students/:studentId/redos", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustWrite(req);
+        await saveRedo(
+          db,
+          homeId,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.studentId),
+          null,
+          req.session!.record.userId,
+          checkRedo(req.body),
+        );
+        res.status(200).json({ saved: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(
+    "/:offeringId/students/:studentId/redos/:redoId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const { homeId } = await mustWrite(req);
+          await saveRedo(
+            db,
+            homeId,
+            offeringIdFrom(req.params.offeringId),
+            offeringIdFrom(req.params.studentId),
+            uuidFrom(req.params.redoId),
+            req.session!.record.userId,
+            checkRedo(req.body),
+          );
+          res.status(200).json({ saved: true });
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  router.delete(
+    "/:offeringId/students/:studentId/redos/:redoId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const { homeId } = await mustWrite(req);
+          await deleteRedo(
+            db,
+            homeId,
+            offeringIdFrom(req.params.studentId),
+            uuidFrom(req.params.redoId),
+          );
+          res.status(200).json({ deleted: true });
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  /** One activity's marks in this course (F55), by tic-registry's run. */
+  router.get("/:offeringId/runs/:runId/marks", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustManage(req);
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const runId = offeringIdFrom(req.params.runId);
+        res.setHeader("Cache-Control", "no-store");
+        res.status(200).json(await readRunMarks(db, offeringId, runId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/runs/:runId/marks/:studentId", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        await saveRunMark(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.runId),
+          offeringIdFrom(req.params.studentId),
+          req.session!.record.userId,
+          req.body,
+        );
+        res.status(200).json({ saved: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/runs/:runId/published", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        const { published } = (req.body ?? {}) as { published?: unknown };
+        if (typeof published !== "boolean") {
+          throw new ApiError(400, "invalid_body", "`published` no es válido.");
+        }
+        await publishRunMarks(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.runId),
+          published,
+        );
+        res.status(200).json({ published });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
   router.put("/:offeringId/results", (req, res, next) => {
     void (async () => {
       try {

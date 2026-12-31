@@ -134,6 +134,69 @@
       "when": 1796827332713,
       "tag": "0018_the_intensification",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798702136256,
+      "tag": "0019_the_program_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798726959705,
+      "tag": "0020_the_article_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798728691957,
+      "tag": "0021_the_activity_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798730007467,
+      "tag": "0022_the_article_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798731933509,
+      "tag": "0023_the_material",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798734724798,
+      "tag": "0024_run_grading",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798735731265,
+      "tag": "0025_run_result",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798737727602,
+      "tag": "0026_year_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798739782646,
+      "tag": "0027_run_revision",
+      "breakpoints": true
     }
   ]
 }

@@ -855,7 +855,8 @@ export function checkMark(raw: unknown): number {
   if (raw < 1 || raw > 10) {
     throw new ApiError(400, "invalid_body", "La nota va de 1 a 10.");
   }
-  if (Math.round(raw * 100) !== raw * 100) {
+  // Not `raw * 100`: 8.2 * 100 is 819.9999999999999.
+  if (Number(raw.toFixed(2)) !== raw) {
     throw new ApiError(
       400,
       "invalid_body",

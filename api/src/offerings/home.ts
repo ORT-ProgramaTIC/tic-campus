@@ -1,8 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
-import { programUnit } from "../db/schema/program-unit.js";
-import { isUuid, type Unit } from "../library/program.js";
+import { isUuid, unitsOfHome, type Unit } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
 
 /**
@@ -31,10 +30,10 @@ export const SECTIONS = [
 export type Section = (typeof SECTIONS)[number];
 
 /** What an offering nobody configured shows — `sections` null reads as this.
- *  Everything but F45's `presentations`, which only an offering that runs a
- *  presentation schedule wants, so a teacher turns it on. */
+ *  Everything but what a teacher turns on: F45's `presentations`, and the marks
+ *  (F55), which an offering opts into. */
 export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter(
-  (section) => section !== "presentations",
+  (section) => section !== "presentations" && section !== "marks",
 );
 
 export interface HomeConfig {
@@ -126,7 +125,7 @@ export function checkHome(raw: unknown): HomeConfig {
 
 /**
  * Save the whole configuration. The unit ids come from the body, so they are
- * checked against *this* subject's program, the way `writeProgram` checks its
+ * checked against *this* offering's program, the way `writeProgram` checks its
  * own — an id from another subject would otherwise sit in the array forever
  * doing nothing, which is harmless but is also a client bug worth hearing
  * about.
@@ -134,30 +133,45 @@ export function checkHome(raw: unknown): HomeConfig {
 export async function writeHome(
   db: Db,
   homeId: string,
-  subjectId: number,
   config: HomeConfig,
 ): Promise<HomeConfig> {
   const given = [...new Set([...config.unitOrder, ...config.hiddenUnits])];
   if (given.length > 0) {
-    const mine = await db
-      .select({ id: programUnit.id })
-      .from(programUnit)
-      .where(
-        and(
-          eq(programUnit.subjectId, subjectId),
-          inArray(programUnit.id, given),
-        ),
-      );
+    const mine = await unitsOfHome(db, homeId, given);
     if (mine.length !== given.length) {
       throw new ApiError(
         400,
         "unknown_unit",
-        "Alguna de las unidades no es de esta materia. Recargá el programa.",
+        "Alguna de las unidades no es del programa de esta materia. Recargá el programa.",
       );
     }
   }
   await db.update(offeringHome).set(config).where(eq(offeringHome.id, homeId));
   return config;
+}
+
+/** Turn one section on or off, the rest as they are. Nothing is lost by turning
+ *  one off: an offering's marks (F55) are kept too. */
+export async function setSection(
+  db: Db,
+  homeId: string,
+  section: Section,
+  on: boolean,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [home] = await tx
+      .select({ sections: offeringHome.sections })
+      .from(offeringHome)
+      .where(eq(offeringHome.id, homeId))
+      .for("update");
+    const rest = (home!.sections ?? [...DEFAULT_SECTIONS]).filter(
+      (one) => one !== section,
+    );
+    await tx
+      .update(offeringHome)
+      .set({ sections: on ? [...rest, section] : rest })
+      .where(eq(offeringHome.id, homeId));
+  });
 }
 
 function unitIdsFrom(raw: unknown, field: string): string[] {
@@ -170,7 +184,7 @@ function unitIdsFrom(raw: unknown, field: string): string[] {
   return [...new Set(raw.map((id) => id.toLowerCase()))];
 }
 
-function isWebUrl(raw: string): boolean {
+export function isWebUrl(raw: string): boolean {
   try {
     const { protocol } = new URL(raw);
     return protocol === "http:" || protocol === "https:";

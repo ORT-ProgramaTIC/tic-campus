@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-18T04:30:24+00:00",
+  "generatedAt": "2026-12-31T14:51:29+00:00",
   "upstreamRepo": "/home/julianzylber/Documents/ORT/VM/tic-registry",
-  "upstreamRevision": "836bfa25f65e65613de081b9cef478b3d9cab3a3",
+  "upstreamRevision": "617206de6909ba79854e7cbfddf697cdf6c99638",
   "views": [
     "user",
     "course",
@@ -12,17 +12,21 @@
     "project_member",
     "teacher_offering",
     "offering_course",
-    "offering_time_slot"
+    "offering_time_slot",
+    "activity",
+    "activity_run"
   ],
   "baseTables": [
     "academic_year",
     "subject",
     "user",
+    "activity",
     "course",
     "term",
     "offering",
     "project",
     "student_course",
+    "activity_run",
     "offering_course",
     "offering_time_slot",
     "project_offering",
@@ -31,12 +35,13 @@
     "student_offering"
   ],
   "sourceHashes": {
-    "tic_directory/models/contract.py": "e497956f50047fe6863fb493ca3e9e57176182e3addafe045960aa41ff85f4b0",
-    "tic_directory/models/directory.py": "90aead211e1cfee2a290c0c9ec9c87cde54df205b4094b74a309b362b4365ed4",
+    "tic_directory/models/contract.py": "652138da25b25f3e754eaddcd4792cbb06e8bcd5c67697f3cba3bb5069320466",
+    "tic_directory/models/directory.py": "82da8260c4b08bebadf33548ceb065ff555106eec0413ea1efdc2cce53782ab9",
     "tic_directory/models/identity.py": "e6216374fff2d01165f944a410d971403bf0060fd55cd6ccc7bb28fef40c07da",
     "tic_directory/models/base.py": "4743eaad8781210e3911fcf92f94517481197c31efc2cf173b9f486855813e34",
-    "tic_directory/models/enums.py": "f7d71cd0d217c88057221b462cfb3e6b6671938c7c256d5f1e7ef64290c87f3d",
+    "tic_directory/models/enums.py": "3c9053376c80fb0fb3bccb9f7114eb93fb99396b29a929f03752cb63de34d702",
     "tic_directory/models/project.py": "490161c37ea680473a0e88b08e876d0a76a9a75ca245c47dc807f91c241a83a0",
-    "tic_directory/settings_db.py": "f3d03402cc62c406570319847ee1296c2fd035099ba78c9cac6079756c42efb4"
+    "tic_directory/models/activity.py": "15049065de29d112ffead373ef4e4d1615504f7cb48b656a0dad264ca186ffcd",
+    "tic_directory/settings_db.py": "2d0d2da540b63db61922be6fd1c630467d5b0071f5889cf7f596e427f0db3170"
   }
 }

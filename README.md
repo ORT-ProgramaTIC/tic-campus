@@ -61,9 +61,9 @@ the host by `make migrate` and never enters a container.
 of the secrets: it sets no `USER`, so root is the uid that opens them. Adding one means
 chowning both in the same commit (`../DEPLOY-CONVENTIONS.md` §4).
 
-Campus owns eighteen tables so far — the article library, the program units, the two the
+Campus owns twenty-eight tables so far — the article library, the program units, the two the
 login needs, `offering_home` and `offering_article`, the gradebook's four, `result`,
-`official_grade`, `redo_covers`, `revision_request` and F45's `presentation_block` and
+`official_grade`, `redo_covers`, `run_grading`, `run_result`, `run_revision`, `student_redo`, `revision_request` and F45's `presentation_block` and
 `presentation` (`api/src/db/schema/`, `docs/FEATURES.md` F37, F45). The barrel `api/src/db/schema/index.ts` is the list: a table
 missing from it is one nothing creates and nothing grants. Schema changes are Drizzle
 migrations:
@@ -107,13 +107,14 @@ docker compose exec -T app python -m scripts.manage_clients register \
   --audience tic-campus --audience tic-directory \
   --confidential \
   --redirect-uri https://tic-campus.ort.edu.ar/api/auth/callback \
-  --grant authorization_code --grant refresh_token \
+  --grant authorization_code --grant refresh_token --grant client_credentials \
+  --scope activities:act \
   --home-uri https://tic-campus.ort.edu.ar/
 docker compose exec -T app python -m scripts.manage_clients check-redirect \
   --client-id tic-campus --uri 'https://tic-campus.ort.edu.ar/api/auth/callback'
 umask 077
 docker compose exec -T app python -m scripts.manage_clients issue-secret \
-  --client-id tic-campus --name 'campus api' --days 365 --quiet \
+  --client-id tic-campus --name 'campus api' --scope activities:act --days 365 --quiet \
   > /opt/tic-campus/secrets/tic_auth_client_secret
 chmod 600 /opt/tic-campus/secrets/tic_auth_client_secret
 test -s /opt/tic-campus/secrets/tic_auth_client_secret \
@@ -134,9 +135,10 @@ a browser doing its own exchange, which is the design `CLIENTS.md` retires.
 `--grant refresh_token` is **opt-in and never implied** by `authorization_code` — without it
 campus gets a fifteen-minute token and nothing to renew it with, and signs everyone out
 every fifteen minutes. The first `--audience` is the default a request naming none gets, so
-the order is meaning. `--home-uri` needs its trailing slash. No `--scope` at all: campus
-reads the directory over SQL, and `narrow_scopes` refuses a scope the client is not
-registered for rather than dropping it quietly.
+the order is meaning. `--home-uri` needs its trailing slash. `client_credentials` with
+`activities:act`, and nothing more, is how campus calls tic-registry for whoever is signed
+in (F52): everything else it reads from the directory is over SQL. The secret carries the
+scope too, since tic-auth grants what the client and the secret both have.
 
 The redirect URI is matched **byte for byte**, at `/authorize` and again at `/token`, which
 is why it is static configuration and never derived from a request: nginx is `listen 80`
@@ -308,34 +310,38 @@ a deploy that dies in a container log. Regenerating it (`db:stubs:generate`) nee
 
 ## Los artículos
 
-An article belongs to a **subject's library**, not to a course and not to a year (F8). An
-offering _uses_ it, and the use carries what differs between offerings: where it sits, when
-it appears and who may read it. Next year's offering uses the same row, which is what makes
-a fix reach every year instead of the one whose copy somebody remembered.
+An article belongs to a **subject and a school year**, not to a course (F8). An offering of
+that year _uses_ it, and the use carries what differs between courses: when it appears and
+who may read it. The next year's article is a copy, a version of this one.
 
 ```
-GET    /api/subjects/:id/articles                      staff     el índice de la biblioteca (F8)
-POST   /api/subjects/:id/articles                      staff     crear: slug y título (F8, F32)
-GET    /api/subjects/:id/articles/:slug                staff     borrador, publicada, historial (F11)
-GET    /api/subjects/:id/articles/:slug/versions/:vid  staff     el cuerpo de una revisión (F11)
-PUT    /api/subjects/:id/articles/:slug/draft          staff     guardar borrador (F11, F12)
-POST   /api/subjects/:id/articles/:slug/publish        staff     mover el puntero (F8, F11)
-DELETE /api/subjects/:id/articles/:slug                staff     archivar (F36)
-GET    /api/subjects/:id/program                       staff     las unidades (F15)
-PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar (F15)
+GET    /api/subjects/:id/articles                      staff     los de todos los años, con sus cursos (F8)
+POST   /api/subjects/:id/articles                      staff     crear, con texto y cursos (F8, F32)
+PUT    /api/subjects/:id/articles/order                staff     ordenar los del año en curso
+GET    /api/subjects/:id/articles/:aid                 staff     borrador e historial (F11)
+PUT    /api/subjects/:id/articles/:aid                 staff     guardar o publicar, con sus cursos (F11, F12)
+GET    /api/subjects/:id/articles/:aid/versions/:vid   staff     el cuerpo de una revisión (F11)
+PATCH  /api/subjects/:id/articles/:aid/courses/:n      staff     nuevo, opcional o la fecha en un curso
+DELETE /api/subjects/:id/articles/:aid                 staff     archivar (F36)
+POST   /api/subjects/:id/articles/:aid/restore         staff     sacar del archivo
+PUT    /api/subjects/:id/activities/:n/instructions    staff     las instrucciones de una actividad (F52)
+GET    /api/subjects/:id/program                       staff     las unidades, de todos los años (F15)
+PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar, las del año en curso (F15)
 DELETE /api/subjects/:id/program/:unitId               staff     borrar una unidad (409 si está en uso)
+GET    /api/subjects/:id/material                      staff     las tarjetas de Material, de todos los años (F14)
+PUT    /api/subjects/:id/material                      staff     crear/editar/reordenar, las del año en curso
+DELETE /api/subjects/:id/material/:n                   staff     borrar una tarjeta
 POST   /api/subjects/:id/uploads                       staff     subir un archivo: multipart, campo «file» (F9)
 GET    /api/subjects/:id/uploads                       staff     los archivos de la materia, del último al primero
 GET    /api/uploads/:id                                público   los bytes (F9)
-PUT    /api/homes/:oferta/articles/:articleId          staff     usarlo: unidad, orden, fecha, visibilidad, notas y qué recupera (F4, F8, F18, F23)
+PUT    /api/homes/:oferta/articles/:articleId          staff     usarlo: fecha, visibilidad, notas y qué recupera (F4, F8, F18, F23)
 DELETE /api/homes/:oferta/articles/:articleId          staff     dejar de usarlo
 GET    /api/offerings/:año/:materia/:oferta            público   ahora con programa y artículos (F13, F15)
 GET    /api/offerings/:año/:materia/:oferta/:artículo  público   leer un artículo publicado (F4, F32)
 ```
 
 `staff` is **not one gate**. The library is `editLibrary` — teaching _any_ offering of that
-subject, in _any_ year — so a teacher fixing a typo in a 2026 article does not have to still
-be teaching 2026. What an offering does with an article is `manageOffering`, which is
+subject, in _any_ year — and writes the current year only. What an offering does with an article is `manageOffering`, which is
 teaching _that_ offering. Both come from `capabilitiesFor` (F5) and neither reads `roles[]`.
 
 **`/api/offerings` segments are a public URL; `/api/homes` segments are ids.** The two could
@@ -346,15 +352,14 @@ had a chance to 404. Today's two routes are a PUT and a DELETE, so nothing colli
 is a coincidence, not a design, and a separate prefix costs one string.
 
 **The api parses no Markdown, on purpose** (F7). `article_version.body` goes in and comes
-out as the teacher typed it, directives and all. `remark-directive`, the `:::callout` /
-`::download{…}` allowlist and the component set are the renderer's, because the alternative
+out as the teacher typed it, directives and all. `remark-directive`, the
+`:::importante` box and the component set are the renderer's, because the alternative
 is a server that decides how content looks — and the interface is a person's job (F44).
 
-**Publishing is moving a pointer.** `POST …/publish` writes `article.published_version_id`
-and nothing else, so every offering using that article serves the new text on its next
-request, past years included (F8). There is no per-offering copy to update and no deploy.
-Pinning a version per offering was rejected _because_ propagation is the reason the library
-exists.
+**Publishing is moving a pointer.** A save with `publish` moves
+`article.published_version_id`, so every course using that article serves the new text on
+its next request. There is no per-course copy to update and no deploy. Past years have
+their own articles and do not change (F8).
 
 **There is no restore endpoint, and that is the feature.** Restoring a revision is
 `GET …/versions/:vid` followed by `PUT …/draft` with that body — two calls the client
@@ -373,7 +378,8 @@ for an exam statement or a solution is most of what somebody fishing wanted to k
 rule is one function, `mayRead`, called by the home's list _and_ by the article page, so
 they cannot disagree.
 
-**The program lives in the library and every offering shows it** (F15). Units are typed once
+**A program is a subject's for one school year, and every offering of that year shows it**
+(F15); past years are read-only. Units are typed once
 and group the offering's articles (F13). An offering reordering or hiding units _for itself_
 is deferred to F14 with the `offering_unit` table it needs — see F15 for why, and for why
 deferring it makes propagation stronger rather than weaker. **`PUT …/program` never

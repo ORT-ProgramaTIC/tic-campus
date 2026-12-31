@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useMatches, type Params } from "react-router";
 import type { Me } from "../api/types.ts";
 
@@ -14,6 +15,8 @@ export type Area = "inicio" | "materias" | "proyecto" | "dashboard";
 export interface Link {
   label: string;
   to: string;
+  /** After a tab's label. */
+  badge?: ReactNode;
 }
 
 export interface Local {

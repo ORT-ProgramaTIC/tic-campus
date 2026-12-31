@@ -1,39 +1,45 @@
-import {
-  Link,
-  redirect,
-  useParams,
-  useSearchParams,
-  type RouteObject,
-} from "react-router";
-import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
+import { useQuery } from "@tanstack/react-query";
+import { redirect, useParams, type RouteObject } from "react-router";
+import { ActivityList } from "../activities/list.tsx";
+import { ActivityPage } from "../activities/page.tsx";
+import { MarkingPage } from "../activities/marking.tsx";
+import { TeamsPage } from "../activities/teams.tsx";
+import { ActivityWizard } from "../activities/wizard.tsx";
+import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
+import { ArticleList } from "../articles/list.tsx";
+import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
-import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { StudentPage } from "./marks-student.tsx";
+import { Marks } from "./marks.tsx";
+import { Inbox } from "./revisions.tsx";
+import { MaterialEditor } from "./material.tsx";
+import { ProgramEditor } from "./program.tsx";
 
 /**
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
- * offerings, except Notas and Página, which pick one in the query:
- * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: the first).
+ * offerings; Actividades and Notas can be narrowed to one in the query:
+ * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). A
+ * course's page is edited on the page itself, in Materias.
  */
 
 const SUBJECT_TABS = [
-  { slug: "actividades", label: "Actividades" },
-  { slug: "articulos", label: "Artículos" },
-  { slug: "notas", label: "Notas", perOffering: true },
+  { slug: "articulos", label: "Artículos", screen: <Articles /> },
+  { slug: "actividades", label: "Actividades", screen: <Activities /> },
+  { slug: "material", label: "Material", screen: <MaterialTab /> },
+  { slug: "programa", label: "Programa", screen: <Program /> },
+  { slug: "notas", label: "Notas", screen: <MarksTab /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
-  { slug: "revisiones", label: "Revisiones" },
-  { slug: "pagina", label: "Página", perOffering: true },
+  { slug: "revisiones", label: "Revisiones", screen: <RevisionsTab /> },
 ];
 
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
 const subjectPath = (offering: MyOffering) =>
   offering.path.slice(0, offering.path.lastIndexOf("/"));
-const offeringSegment = (offering: MyOffering) =>
-  offering.path.slice(offering.path.lastIndexOf("/") + 1);
 
 /** The offerings the caller teaches, Proyecto's left for its own entry. */
 async function taught() {
@@ -62,39 +68,87 @@ const switcherOf = (offerings: MyOffering[], label: string) => ({
   ],
 });
 
+/** How many revision requests a subject has unanswered. */
+function Waiting({ path }: { path: string }) {
+  const count = useTaught(path).reduce(
+    (sum, one) => sum + (one.marks ? one.openRevisions : 0),
+    0,
+  );
+  if (count === 0) return null;
+  return (
+    <>
+      {" "}
+      <span className="ml-2 rounded-full bg-lilac-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+        {count}
+        <span className="sr-only"> pendientes</span>
+      </span>
+    </>
+  );
+}
+
 /** This subject's offerings, from the subject route's data. */
 function useSubjectOfferings(): MyOffering[] {
   const { year, subject } = useParams();
-  const path = `/${year}/${subject}`;
-  return (queryClient.getQueryData(myOfferingsQuery.queryKey) ?? []).filter(
+  return useTaught(`/${year}/${subject}`);
+}
+
+function useTaught(path: string): MyOffering[] {
+  return (useQuery(myOfferingsQuery).data ?? []).filter(
     (one) => one.roles.includes("teacher") && subjectPath(one) === path,
   );
 }
 
-/** A per-offering tab: its offering picker, then the screen. */
-function PerOffering({ label }: { label: string }) {
+function Activities() {
+  return <ActivityList offerings={useSubjectOfferings()} />;
+}
+function NewActivity() {
+  return <ActivityWizard offerings={useSubjectOfferings()} />;
+}
+
+function OneActivity() {
+  return <ActivityPage offerings={useSubjectOfferings()} />;
+}
+
+function OneCourse() {
+  return <TeamsPage offerings={useSubjectOfferings()} />;
+}
+
+function OneCourseMarks() {
+  return <MarkingPage offerings={useSubjectOfferings()} />;
+}
+
+function Program() {
   const offerings = useSubjectOfferings();
-  const curso = useSearchParams()[0].get("curso");
-  const selected =
-    offerings.find((one) => offeringSegment(one) === curso) ?? offerings[0];
-  return (
-    <Empty title={label}>
-      {offerings.length > 1 && (
-        <nav className="mb-3 flex gap-2">
-          {offerings.map((one) => (
-            <Link
-              key={one.offeringId}
-              to={`?curso=${offeringSegment(one)}`}
-              aria-current={one === selected ? "page" : undefined}
-              className="rounded-xl px-3 py-1 text-sm aria-[current=page]:bg-lilac-50 aria-[current=page]:text-lilac-700"
-            >
-              {rotationName(one)}
-            </Link>
-          ))}
-        </nav>
-      )}
-    </Empty>
-  );
+  // Another subject starts with no form open.
+  return <ProgramEditor key={offerings[0].subjectId} offerings={offerings} />;
+}
+
+function Articles() {
+  return <ArticleList offerings={useSubjectOfferings()} />;
+}
+
+function MaterialTab() {
+  return <MaterialEditor offerings={useSubjectOfferings()} />;
+}
+
+function PreviewArticle() {
+  return <ArticlePreview offerings={useSubjectOfferings()} />;
+}
+
+function EditArticle() {
+  return <ArticleEditor offerings={useSubjectOfferings()} />;
+}
+
+function OneStudent() {
+  return <StudentPage offerings={useSubjectOfferings()} />;
+}
+
+function RevisionsTab() {
+  return <Inbox offerings={useSubjectOfferings()} />;
+}
+
+function MarksTab() {
+  return <Marks offerings={useSubjectOfferings()} />;
 }
 
 export const dashboardRoutes: RouteObject[] = [
@@ -103,7 +157,7 @@ export const dashboardRoutes: RouteObject[] = [
     handle: { area: "dashboard" } satisfies Handle,
     // Staff only; anyone else back to Inicio rather than a refusal.
     loader: async () => {
-      const { me } = await queryClient.ensureQueryData(meQuery);
+      const { me } = await signedIn();
       return isStaff(me) ? null : redirect("/");
     },
     children: [
@@ -145,6 +199,7 @@ export const dashboardRoutes: RouteObject[] = [
               tabs: SUBJECT_TABS.map((tab) => ({
                 label: tab.label,
                 to: `${base}/${tab.slug}`,
+                badge: tab.slug === "revisiones" && <Waiting path={path} />,
               })),
             };
           },
@@ -157,13 +212,23 @@ export const dashboardRoutes: RouteObject[] = [
                 `/dashboard/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
               ),
           },
+          { path: "articulos/nuevo", element: <EditArticle /> },
+          { path: "articulos/:article", element: <PreviewArticle /> },
+          { path: "articulos/:article/editar", element: <EditArticle /> },
+          { path: "actividades/nueva", element: <NewActivity /> },
+          { path: "actividades/:activity", element: <OneActivity /> },
+          {
+            path: "actividades/:activity/cursos/:run",
+            element: <OneCourse />,
+          },
+          {
+            path: "actividades/:activity/cursos/:run/notas",
+            element: <OneCourseMarks />,
+          },
+          { path: "notas/:course/:student", element: <OneStudent /> },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
-            element: tab.perOffering ? (
-              <PerOffering label={tab.label} />
-            ) : (
-              <Empty title={tab.label} />
-            ),
+            element: tab.screen ?? <Empty title={tab.label} />,
           })),
         ],
       },
