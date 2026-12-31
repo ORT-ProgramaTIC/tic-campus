@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { directoryOffering } from "../db/schema/directory.js";
-import { offeringArticle } from "../db/schema/offering-article.js";
+import { article } from "../db/schema/article.js";
 import { offeringHome } from "../db/schema/offering-home.js";
 import { programUnit } from "../db/schema/program-unit.js";
 import { ApiError } from "../middleware/errors.js";
@@ -43,8 +43,8 @@ export async function readProgram(db: Db, subjectId: number): Promise<Unit[]> {
     .orderBy(desc(programUnit.year), programUnit.position);
 }
 
-/** The year whose program may be written, or the refusal. */
-async function openYear(db: Db, subjectId: number): Promise<number> {
+/** The year whose program and articles may be written, or the refusal. */
+export async function openYear(db: Db, subjectId: number): Promise<number> {
   const [open] = await db
     .select({ year: directoryOffering.year })
     .from(directoryOffering)
@@ -147,7 +147,7 @@ export async function writeProgram(
 }
 
 /**
- * Remove a unit of the current year, refusing while an offering still files articles under it.
+ * Remove a unit of the current year, refusing while there are articles under it.
  *
  * The check is what keeps a foreign-key violation from surfacing as a 500 on
  * something a teacher can actually fix — the same shape `admin-offerings.ts`
@@ -160,15 +160,15 @@ export async function deleteUnit(
 ): Promise<void> {
   const year = await openYear(db, subjectId);
   const inUse = await db
-    .select({ one: offeringArticle.id })
-    .from(offeringArticle)
-    .where(eq(offeringArticle.programUnitId, unitId))
+    .select({ one: article.id })
+    .from(article)
+    .where(eq(article.programUnitId, unitId))
     .limit(1);
   if (inUse.length > 0) {
     throw new ApiError(
       409,
       "unit_in_use",
-      "Esa unidad tiene artículos de alguna materia adentro. Movelos a otra unidad antes de borrarla.",
+      "Esa unidad tiene artículos. Movelos a otra unidad antes de borrarla.",
     );
   }
 

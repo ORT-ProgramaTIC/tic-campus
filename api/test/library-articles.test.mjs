@@ -1,38 +1,41 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkSlug } from "../dist/library/articles.js";
+import { checkArticle } from "../dist/library/articles.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
-// What the library accepts from a client, with no database in it. A slug lands
-// in a public URL and is set once (F32), so it is the one input here that is a
-// trust boundary rather than a convenience. The writes themselves are in
-// `db.test.mjs`.
+// What the library accepts from a client, with no database in it. The writes
+// themselves are in `db.test.mjs`.
 
 const UUID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
-test("a slug that is already a slug passes through unchanged", () => {
-  assert.equal(checkSlug("tp-sql"), "tp-sql");
-  assert.equal(checkSlug("clase-1"), "clase-1");
+test("an article needs a title, and the rest has a default", () => {
+  const { title, body, courses, publish, unitId } = checkArticle({
+    title: "  JOIN ",
+  });
+  assert.deepEqual(
+    [title, body, courses, publish, unitId],
+    ["JOIN", "", [], false, null],
+  );
+  assert.throws(() => checkArticle({ title: "  " }), /título/);
+  assert.throws(() => checkArticle(undefined), /título/);
 });
 
-test("a slug is rejected, never quietly repaired", () => {
-  // Normalizing "TP SQL" and "tp sql" to one row would make the second author
-  // hit a 409 naming a slug neither of them typed.
-  assert.throws(() => checkSlug("TP SQL"), /minúsculas/);
-  assert.throws(() => checkSlug("intro a Python"), /minúsculas/);
-  assert.throws(() => checkSlug("../../etc"), /minúsculas/);
-  assert.throws(() => checkSlug("acentúado"), /minúsculas/);
-});
-
-test("the rejection says what to type instead", () => {
-  assert.throws(() => checkSlug("TP SQL"), /"tp-sql"/);
-});
-
-test("a slug is a non-empty string and nothing else", () => {
-  assert.throws(() => checkSlug(""), /vacía/);
-  assert.throws(() => checkSlug(undefined), /vacía/);
-  assert.throws(() => checkSlug(42), /vacía/);
-  assert.throws(() => checkSlug("a".repeat(81)), /80/);
+test("an article's ids and dates are checked before the database sees them", () => {
+  const bad = (extra) => () => checkArticle({ title: "JOIN", ...extra });
+  assert.throws(bad({ unitId: "1" }), /unitId/);
+  assert.throws(bad({ imageId: "../../etc" }), /imageId/);
+  assert.throws(bad({ courses: "todos" }), /lista/);
+  assert.throws(bad({ courses: [{ offeringId: "1" }] }), /curso/);
+  assert.throws(
+    bad({ courses: [{ offeringId: 1, publishedAt: "mañana" }] }),
+    /fecha/,
+  );
+  assert.throws(bad({ leave: [null] }), /curso/);
+  const [course] = checkArticle({
+    title: "JOIN",
+    courses: [{ offeringId: 1 }],
+  }).courses;
+  assert.deepEqual(course, { offeringId: 1, publishedAt: null });
 });
 
 test("a program is a list of titled units", () => {

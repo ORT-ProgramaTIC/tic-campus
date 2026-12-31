@@ -3,6 +3,8 @@ import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
+import { ArticleEditor } from "../articles/editor.tsx";
+import { ArticleList } from "../articles/list.tsx";
 import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
@@ -24,7 +26,7 @@ import { ProgramEditor } from "./program.tsx";
 const SUBJECT_TABS = [
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
-  { slug: "articulos", label: "Artículos" },
+  { slug: "articulos", label: "Artículos", screen: <Articles /> },
   { slug: "notas", label: "Notas", screen: <Marks /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
@@ -91,6 +93,14 @@ function Program() {
   const offerings = useSubjectOfferings();
   // Another subject starts with no form open.
   return <ProgramEditor key={offerings[0].subjectId} offerings={offerings} />;
+}
+
+function Articles() {
+  return <ArticleList offerings={useSubjectOfferings()} />;
+}
+
+function EditArticle() {
+  return <ArticleEditor offerings={useSubjectOfferings()} />;
 }
 
 function Marks() {
@@ -177,6 +187,8 @@ export const dashboardRoutes: RouteObject[] = [
                 `/dashboard/${params.year}/${params.subject}/${SUBJECT_TABS[0].slug}`,
               ),
           },
+          { path: "articulos/nuevo", element: <EditArticle /> },
+          { path: "articulos/:article", element: <EditArticle /> },
           { path: "actividades/nueva", element: <NewActivity /> },
           { path: "actividades/:activity", element: <OneActivity /> },
           {

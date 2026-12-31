@@ -9,6 +9,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { campus } from "./_schema.js";
 import { directorySubjectTable, directoryUserTable } from "./directory.js";
+import { programUnit } from "./program-unit.js";
+import { upload } from "./upload.js";
 
 /**
  * **Two tables in one file, because they reference each other.** `article`
@@ -21,17 +23,15 @@ import { directorySubjectTable, directoryUserTable } from "./directory.js";
  */
 
 /**
- * A library article: Markdown belonging to a **subject**, not to a course and
- * not to a year (F8). An offering *uses* it, and next year's offering uses the
- * same row, which is what makes a fix reach every offering instead of the one
- * whose copy somebody remembered. It is also what `templateId` could not do:
- * that shared content across courses but not across years.
+ * An article: Markdown belonging to a **subject and a school year**, not to a
+ * course (F8). An offering of that year *uses* it. The next year's is another
+ * row, a version of this one (`versionOf`), so a past year keeps what it was
+ * taught with.
  *
  * `publishedVersionId` and `draftVersionId` are both nullable and both point at
  * `article_version` (F11): an article with a draft and no published version has
- * never been published, and one with a published version and no draft has no
- * unsaved work. Publishing is moving the pointer, so it takes no deploy and
- * reaches every offering at once.
+ * never been published, and one whose draft is its published version has no
+ * unsaved work.
  *
  * Retirement is `archivedAt` rather than a status column (F36), so *when*
  * something was retired survives.
@@ -43,9 +43,16 @@ export const article = campus.table(
     subjectId: integer("subject_id")
       .notNull()
       .references(() => directorySubjectTable.id),
-    /** Stable, and what a URL carries. Unique per subject, not globally: two
-     *  subjects may both have a `condicionales`. */
+    year: integer("year").notNull(),
+    /** The first year's article, on every later version of it. */
+    versionOf: uuid("version_of").references((): AnyPgColumn => article.id),
+    /** Null is "no unit yet". */
+    programUnitId: uuid("program_unit_id").references(() => programUnit.id),
+    /** Within the subject's year; no unique, as in `program_unit`. */
+    position: integer("position").notNull().default(0),
+    /** Stable, and what a URL carries, which has the subject and the year too. */
     slug: text("slug").notNull(),
+    /** The published version's, or the draft's until there is one. */
     title: text("title").notNull(),
     publishedVersionId: uuid("published_version_id").references(
       (): AnyPgColumn => articleVersion.id,
@@ -58,11 +65,17 @@ export const article = campus.table(
       .notNull()
       .defaultNow(),
   },
-  (t) => [uniqueIndex("article_subject_slug_idx").on(t.subjectId, t.slug)],
+  (t) => [
+    uniqueIndex("article_subject_year_slug_idx").on(
+      t.subjectId,
+      t.year,
+      t.slug,
+    ),
+  ],
 );
 
 /**
- * One saved body. Every publish keeps one, and any of them can be restored as
+ * One saved text, with what heads it. Every publish keeps one, and any of them can be restored as
  * the new draft (F11) — which is also the answer to *"who changed this, and
  * when"* for content, the question F41's audit log answers for grades.
  *
@@ -78,6 +91,9 @@ export const articleVersion = campus.table(
     articleId: uuid("article_id")
       .notNull()
       .references(() => article.id),
+    title: text("title").notNull(),
+    subtitle: text("subtitle").notNull().default(""),
+    imageId: uuid("image_id").references(() => upload.id),
     /** Markdown source, directives and all (F7). Plain text on purpose:
      *  diffable, exportable, and readable in a SQL console. */
     body: text("body").notNull(),

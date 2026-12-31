@@ -21,13 +21,12 @@ import {
   useArticle,
 } from "../dist/offerings/content.js";
 import {
-  archiveArticle,
-  createArticle,
   listLibrary,
-  publishArticle,
+  orderArticles,
   readArticle,
   readVersion,
-  saveDraft,
+  saveArticle,
+  setArchived,
 } from "../dist/library/articles.js";
 import {
   deleteUnit,
@@ -374,47 +373,74 @@ test(
     // Ordered before the deactivation below, which archives `ids.current` and
     // is what every subtest above depends on not having happened yet.
 
-    await t.test("a library article is written, then published", async () => {
-      const created = await createArticle(db, ids.subject, "tp-sql", "TP SQL");
-      assert.equal(created.published, false);
-      assert.equal(created.hasUnpublishedDraft, false);
-
-      const draft = await saveDraft(
+    // What `checkArticle` makes of a body with nothing but a title.
+    const save = async (id, input, who = ids.teacher) => {
+      const saved = await saveArticle(
         db,
         ids.subject,
-        "tp-sql",
-        ids.teacher,
-        ":::callout\nOjo con el JOIN\n:::\n",
-        null,
+        id,
+        actor(who, ["teacher"]),
+        {
+          subtitle: "",
+          imageId: null,
+          body: "",
+          unitId: null,
+          baseVersionId: null,
+          publish: false,
+          courses: [],
+          leave: [],
+          versionOf: null,
+          ...input,
+        },
       );
+      return saved.id;
+    };
+    const createArticle = async (title) => ({
+      id: await save(null, { title }),
+    });
+    const bySlug = async (slug) =>
+      (await listLibrary(db, ids.subject)).find((a) => a.slug === slug);
+
+    await t.test("a library article is written, then published", async () => {
+      const id = await save(null, {
+        title: "TP SQL",
+        body: ":::callout\nOjo con el JOIN\n:::\n",
+      });
+      const created = await bySlug("tp-sql");
+      assert.equal(created.id, id);
+      assert.equal(created.year, 2027);
+      assert.equal(created.published, false);
+      assert.equal(created.hasUnpublishedDraft, true);
+      const { draft } = await readArticle(db, ids.subject, id);
+
       // A second author saving against the draft they loaded is fine; saving
       // against the one *before* it is F12's warning, and it names the author.
       await assert.rejects(
-        () => saveDraft(db, ids.subject, "tp-sql", ids.otherTeacher, "x", null),
+        () => save(id, { title: "TP SQL", body: "x" }, ids.otherTeacher),
         /Ana Docente/,
       );
-      const second = await saveDraft(
-        db,
-        ids.subject,
-        "tp-sql",
-        ids.otherTeacher,
-        "# TP SQL\n",
-        draft.id,
-      );
-      assert.notEqual(second.id, draft.id, "every save keeps a revision (F11)");
+      const second = {
+        title: "TP SQL",
+        subtitle: "Consultas",
+        body: "# TP SQL\n",
+      };
+      await save(id, { ...second, baseVersionId: draft.id }, ids.otherTeacher);
 
-      const before = await readArticle(db, ids.subject, "tp-sql");
+      const before = await readArticle(db, ids.subject, id);
+      assert.notEqual(before.draft.id, draft.id, "every save keeps a revision");
       assert.equal(before.hasUnpublishedDraft, true);
       assert.equal(before.versions.length, 2, "the history to restore from");
       assert.equal(before.versions[0].authorName, "Beto Docente");
 
-      await publishArticle(db, ids.subject, "tp-sql");
-      const after = await readArticle(db, ids.subject, "tp-sql");
+      const at = { baseVersionId: before.draft.id };
+      await save(id, { ...second, ...at, publish: true });
+      const after = await readArticle(db, ids.subject, id);
       assert.equal(after.published, true);
       assert.equal(after.hasUnpublishedDraft, false);
+      assert.equal(after.versions.length, 2, "nothing new, no new revision");
 
       // Restoring is reading a revision and saving it again — there is no verb.
-      const old = await readVersion(db, ids.subject, "tp-sql", draft.id);
+      const old = await readVersion(db, ids.subject, id, draft.id);
       assert.match(old.body, /callout/);
     });
 
@@ -426,15 +452,11 @@ test(
       assert.ok(home, "activated above");
       assert.equal(home.subjectId, ids.subject);
 
-      const article = (await listLibrary(db, ids.subject)).find(
-        (a) => a.slug === "tp-sql",
-      );
+      const article = await bySlug("tp-sql");
       // This write is the only thing that proves `campus_app` was granted DML
       // on `offering_article` — the barrel is what earns the grant, and a table
       // missing from it typechecks fine and fails here.
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: unit.id,
-        position: 0,
         publishedAt: null,
         restricted: false,
         ...NOT_GRADED,
@@ -461,15 +483,13 @@ test(
       assert.equal(staffView.articles[0].public, false, "flagged, not hidden");
 
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: unit.id,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: false,
         ...NOT_GRADED,
       });
       const open = await homeContent(db, ids.current, ids.subject, NONE);
       assert.equal(open.articles.length, 1, "idempotent on (home, article)");
-      assert.equal(open.articles[0].unitId, unit.id);
+      assert.equal(open.articles[0].subtitle, "Consultas");
 
       const read = await readableArticle(db, ids.current, "tp-sql", NONE);
       assert.match(
@@ -481,12 +501,8 @@ test(
 
     await t.test("restricted is the enrolled and the staff", async () => {
       const home = await activeHome(db, ids.current);
-      const article = (await listLibrary(db, ids.subject)).find(
-        (a) => a.slug === "tp-sql",
-      );
+      const article = await bySlug("tp-sql");
       await useArticle(db, home.homeId, ids.subject, article.id, {
-        programUnitId: null,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: true,
         ...NOT_GRADED,
@@ -531,16 +547,37 @@ test(
       async () => {
         const [unit] = await readProgram(db, ids.subject);
         const home = await activeHome(db, ids.current);
-        const article = (await listLibrary(db, ids.subject)).find(
-          (a) => a.slug === "tp-sql",
+        const article = await bySlug("tp-sql");
+        const { draft } = await readArticle(db, ids.subject, article.id);
+        await save(article.id, {
+          title: article.title,
+          subtitle: article.subtitle,
+          body: draft.body,
+          baseVersionId: draft.id,
+          unitId: unit.id,
+          courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+        });
+        assert.equal(
+          (await homeContent(db, ids.current, ids.subject, NONE)).articles
+            .length,
+          0,
+          "it was restricted, and a save leaves that alone",
         );
         await useArticle(db, home.homeId, ids.subject, article.id, {
-          programUnitId: unit.id,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
         });
+        const { articles } = await homeContent(
+          db,
+          ids.current,
+          ids.subject,
+          NONE,
+        );
+        assert.deepEqual(
+          articles.map((one) => one.unitId),
+          [unit.id],
+        );
         // A foreign-key violation would be a 500 about nothing the teacher did.
         await assert.rejects(
           () => deleteUnit(db, ids.subject, unit.id),
@@ -611,34 +648,107 @@ test(
     await t.test(
       "an archived article stops being served everywhere",
       async () => {
-        await archiveArticle(db, ids.subject, "tp-sql");
+        const { id } = await bySlug("tp-sql");
+        await setArchived(db, ids.subject, id, true);
         assert.equal(
           await readableArticle(db, ids.current, "tp-sql", NONE),
           null,
         );
-        assert.deepEqual(await listLibrary(db, ids.subject), []);
+        assert.ok((await bySlug("tp-sql")).archivedAt);
+        await assert.rejects(() => save(id, { title: "Otro" }), {
+          status: 404,
+        });
 
-        // The slug is not burned: the unique index is total, so creating it again
-        // revives the same row rather than colliding with it forever.
-        const back = await createArticle(
-          db,
-          ids.subject,
-          "tp-sql",
-          "TP SQL (v2)",
-        );
-        assert.equal(back.title, "TP SQL (v2)");
-        assert.equal(
-          back.published,
-          true,
-          "its published version came back too",
-        );
-        // A live one is still a conflict.
-        await assert.rejects(
-          () => createArticle(db, ids.subject, "tp-sql", "otra vez"),
-          /Ya hay un artículo/,
-        );
+        await setArchived(db, ids.subject, id, false);
+        assert.ok(await readableArticle(db, ids.current, "tp-sql", NONE));
+
+        // A second one by the same title gets an address of its own.
+        const twin = await createArticle("TP SQL");
+        assert.equal((await bySlug("tp-sql-2")).id, twin.id);
+        await setArchived(db, ids.subject, twin.id, true);
       },
     );
+
+    await t.test("an article is one year's, copied to the next", async () => {
+      const {
+        rows: [old],
+      } = await owner.query(
+        `insert into campus.article (subject_id, year, slug, title)
+         values ($1, 2026, 'indices', 'Índices') returning id`,
+        [ids.subject],
+      );
+      await assert.rejects(save(old.id, { title: "Otro" }), {
+        code: "past_year",
+      });
+      await assert.rejects(setArchived(db, ids.subject, old.id, true), {
+        status: 404,
+      });
+      const home = await activeHome(db, ids.current);
+      await assert.rejects(
+        useArticle(db, home.homeId, ids.subject, old.id, {
+          publishedAt: PUBLISHED,
+          restricted: false,
+          ...NOT_GRADED,
+        }),
+        { status: 404 },
+      );
+
+      const id = await save(null, {
+        title: "Índices y claves",
+        versionOf: old.id,
+        publish: true,
+        courses: [{ offeringId: ids.current, publishedAt: PUBLISHED }],
+      });
+      const copy = await readArticle(db, ids.subject, id);
+      assert.equal(copy.slug, "indices", "the same address, another year");
+      assert.equal(copy.family, old.id);
+      assert.deepEqual(
+        copy.courses.map((one) => one.offeringId),
+        [ids.current],
+      );
+      await assert.rejects(
+        save(null, { title: "Otra", versionOf: id }),
+        /ya tiene su versión 2027/,
+      );
+
+      const read = () => readableArticle(db, ids.current, "indices", NONE);
+      const base = { baseVersionId: copy.draft.id };
+      assert.equal((await read()).title, "Índices y claves");
+      // Neither the unpublished title nor its text shows.
+      await save(id, { ...base, title: "Índices B", body: "nuevo" });
+      assert.equal((await read()).title, "Índices y claves");
+      assert.equal((await read()).body, "");
+
+      // Refused whole: the second course is not this teacher's.
+      const now = (await readArticle(db, ids.subject, id)).draft.id;
+      await assert.rejects(
+        save(id, {
+          baseVersionId: now,
+          title: "Índices C",
+          publish: true,
+          courses: [{ offeringId: ids.pastYear, publishedAt: null }],
+        }),
+      );
+      assert.equal((await read()).title, "Índices y claves");
+
+      const tp = await bySlug("tp-sql");
+      const order = async () =>
+        (await listLibrary(db, ids.subject))
+          .filter((one) => [id, tp.id].includes(one.id))
+          .map((one) => one.slug);
+      await orderArticles(db, ids.subject, [id, tp.id]);
+      assert.deepEqual(await order(), ["indices", "tp-sql"]);
+      await orderArticles(db, ids.subject, [tp.id, id]);
+      assert.deepEqual(await order(), ["tp-sql", "indices"]);
+
+      await save(id, {
+        baseVersionId: now,
+        title: "Índices B",
+        leave: [ids.current],
+      });
+      assert.equal(await read(), null, "out of the course");
+      await setArchived(db, ids.subject, id, true);
+    });
 
     // F9. The only place the new table's GRANT is exercised at all: every call
     // below goes through `campus_svc`, and a table missing from the schema
@@ -788,17 +898,13 @@ test(
       "an activity is an article with grading metadata",
       async () => {
         const { home, setup } = await setupNow();
-        const article = (await listLibrary(db, ids.subject)).find(
-          (a) => a.slug === "tp-sql",
-        );
+        const article = await bySlug("tp-sql");
 
         // A theory note is an article without the metadata (F18), so a half-filled
         // row is refused rather than stored as a third thing.
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, article.id, {
-              programUnitId: null,
-              position: 0,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -810,8 +916,6 @@ test(
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, article.id, {
-              programUnitId: null,
-              position: 0,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -823,8 +927,6 @@ test(
         );
 
         await useArticle(db, home.homeId, ids.subject, article.id, {
-          programUnitId: null,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
@@ -1013,17 +1115,10 @@ test(
         const scale = setup.scales[0];
         const term = setup.terms[0];
 
-        const asistencia = await createArticle(
-          db,
-          ids.subject,
-          "clase-3",
-          "Clase 3",
-        );
-        const oral = await createArticle(db, ids.subject, "oral", "Oral");
+        const asistencia = await createArticle("Clase 3");
+        const oral = await createArticle("Oral");
         const use = (articleId, extra) =>
           useArticle(db, home.homeId, ids.subject, articleId, {
-            programUnitId: null,
-            position: 1,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1134,8 +1229,6 @@ test(
 
       const publish = (resultsPublishedAt) =>
         useArticle(db, home.homeId, ids.subject, tp.articleId, {
-          programUnitId: null,
-          position: 0,
           publishedAt: PUBLISHED,
           restricted: false,
           ...NOT_GRADED,
@@ -1168,8 +1261,6 @@ test(
       // Hiding the statement again does not take back the marks (F24). A
       // student watching them vanish could not tell that from a mistake.
       await useArticle(db, home.homeId, ids.subject, tp.articleId, {
-        programUnitId: null,
-        position: 0,
         publishedAt: null,
         restricted: false,
         ...NOT_GRADED,
@@ -1196,8 +1287,6 @@ test(
         await gradebook(db, home.homeId, ids.current)
       ).activities.find((a) => a.slug === "tp-sql");
       const theoryNote = {
-        programUnitId: null,
-        position: 0,
         publishedAt: PUBLISHED,
         restricted: false,
         ...NOT_GRADED,
@@ -1397,8 +1486,6 @@ test(
         ).activities.find((a) => a.slug === "tp-sql");
         const publish = (resultsPublishedAt) =>
           useArticle(db, home.homeId, ids.subject, tp.articleId, {
-            programUnitId: null,
-            position: 0,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1728,16 +1815,9 @@ test(
         };
         assert.equal((await marks()).all.value, 9, "el punto de partida");
 
-        const recu = await createArticle(
-          db,
-          ids.subject,
-          "recuperatorio-sql",
-          "Recuperatorio TP SQL",
-        );
+        const recu = await createArticle("Recuperatorio SQL");
         const useRedo = (extra) =>
           useArticle(db, home.homeId, ids.subject, recu.id, {
-            programUnitId: null,
-            position: 9,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,
@@ -1763,8 +1843,6 @@ test(
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, recu.id, {
-              programUnitId: null,
-              position: 9,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -1834,17 +1912,10 @@ test(
         );
 
         // A redo of a redo is refused, which is what keeps resolution one pass.
-        const second = await createArticle(
-          db,
-          ids.subject,
-          "recuperatorio-2",
-          "Segundo recuperatorio",
-        );
+        const second = await createArticle("Segundo recuperatorio");
         await assert.rejects(
           () =>
             useArticle(db, home.homeId, ids.subject, second.id, {
-              programUnitId: null,
-              position: 10,
               publishedAt: PUBLISHED,
               restricted: false,
               ...NOT_GRADED,
@@ -2184,8 +2255,6 @@ test(
         ).rows;
         const useOral = (grading) =>
           useArticle(db, home.homeId, ids.subject, oralArticle, {
-            programUnitId: null,
-            position: 1,
             publishedAt: PUBLISHED,
             restricted: false,
             ...NOT_GRADED,

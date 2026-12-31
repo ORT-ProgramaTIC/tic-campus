@@ -211,7 +211,6 @@ async function main() {
   const ago = new Date(Date.now() - 86_400_000).toISOString();
   const use = (articleId, extra) =>
     call(teacher, "PUT", `${home}/articles/${articleId}`, {
-      position: 0,
       publishedAt: ago,
       offeringGroupId: groupId,
       offeringTermId: termId,

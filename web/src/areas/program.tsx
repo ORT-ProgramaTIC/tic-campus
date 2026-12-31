@@ -8,11 +8,8 @@ import { programQuery, useDeleteUnit, useSaveProgram } from "../api/queries.ts";
 import type { MyOffering, ResolvedOffering, Unit } from "../api/types.ts";
 import { ConfirmButton } from "../confirm.tsx";
 import { Text } from "../markdown.tsx";
-import { moved } from "../order.ts";
+import { ARROW, moved } from "../order.ts";
 import { Problem } from "../problem.tsx";
-
-const ARROW =
-  "rounded-xl p-2 text-ink-muted hover:bg-lilac-50 hover:text-lilac-700 disabled:invisible";
 
 /** Dashboard › Programa: this year's units; past years' only to look at. */
 export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {

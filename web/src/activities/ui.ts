@@ -12,5 +12,8 @@ export const STATE_TONE: Record<string, string> = {
   Borrador: "bg-gray-100 text-gray-700",
   Programada: "bg-amber-50 text-amber-700",
   Publicada: "bg-emerald-50 text-emerald-700",
+  // An article's (F8).
+  Programado: "bg-amber-50 text-amber-700",
+  Publicado: "bg-emerald-50 text-emerald-700",
   Terminada: "bg-gray-100 text-ink-muted",
 };

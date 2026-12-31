@@ -52,6 +52,41 @@ export interface Unit {
   contents: string;
 }
 
+/** `GET /api/subjects/:id/articles`: every year's, in order. */
+export interface Article {
+  id: string;
+  slug: string;
+  year: number;
+  /** What every version of one article shares. */
+  family: string;
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  published: boolean;
+  hasUnpublishedDraft: boolean;
+  archivedAt: string | null;
+  courses: { offeringId: number; publishedAt: string | null }[];
+}
+
+export interface ArticleDetail extends Article {
+  draft: { id: string; body: string } | null;
+}
+
+/** What a save sends: the article whole, and the caller's courses. */
+export interface ArticleBody {
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  body: string;
+  unitId: string | null;
+  baseVersionId: string | null;
+  publish: boolean;
+  courses: { offeringId: number; publishedAt: string | null }[];
+  leave: number[];
+  versionOf: string | null;
+}
+
 export interface Capabilities {
   editLibrary: boolean;
   /** Teaches this offering: gates the teacher page. */

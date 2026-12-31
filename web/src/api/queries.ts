@@ -9,6 +9,9 @@ import {
 import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
   Activity,
+  Article,
+  ArticleBody,
+  ArticleDetail,
   IntensificationBody,
   IntensificationPayload,
   Me,
@@ -173,6 +176,24 @@ export const programQuery = (subjectId: number) =>
   queryOptions({
     queryKey: ["program", subjectId],
     queryFn: () => api<Unit[]>("GET", `/api/subjects/${subjectId}/program`),
+  });
+
+/** A subject's articles, every year's (F8). */
+export const articlesQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["articles", subjectId],
+    queryFn: () => api<Article[]>("GET", `/api/subjects/${subjectId}/articles`),
+  });
+
+/** Never from the cache: the editor starts from it, and a save against an old
+ *  draft is refused (F12). */
+export const articleQuery = (subjectId: number, id: string) =>
+  queryOptions({
+    queryKey: ["article", subjectId, id],
+    queryFn: () =>
+      api<ArticleDetail>("GET", `/api/subjects/${subjectId}/articles/${id}`),
+    gcTime: 0,
+    staleTime: Infinity,
   });
 
 export const useMe = () => useQuery(meQuery);
@@ -391,6 +412,54 @@ export function useDeleteUnit(subjectId: number) {
       api("DELETE", `/api/subjects/${subjectId}/program/${id}`),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: programQuery(subjectId).queryKey }),
+  });
+}
+
+/** `id` null creates it. */
+export function useSaveArticle(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: ArticleBody }) =>
+      api<{ id: string; draftId: string }>(
+        id ? "PUT" : "POST",
+        `/api/subjects/${subjectId}/articles${id ? `/${id}` : ""}`,
+        body,
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: articlesQuery(subjectId).queryKey }),
+  });
+}
+
+/** Order, archive or restore: `path` goes under the subject's articles. */
+export function useArticlesChange(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/subjects/${subjectId}/articles/${path}`, body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: articlesQuery(subjectId).queryKey }),
+  });
+}
+
+/** A file of the subject's (F9), served at `/api/uploads/:id`. */
+export function useUpload(subjectId: number) {
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return api<{ id: string }>(
+        "POST",
+        `/api/subjects/${subjectId}/uploads`,
+        form,
+      );
+    },
   });
 }
 

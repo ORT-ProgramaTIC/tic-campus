@@ -231,8 +231,14 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   past years included. Pinning a version per offering was rejected: propagation is the
   reason the library exists.
 
-  **To change, decided 2026-12-31 (user), not built:** articles are per school year too,
-  copied from one to the next as versions, the way activities are (F52).
+  **Changed 2026-12-31 (user): articles are per school year too**, so a fix no longer
+  reaches past years. `article.year` is the directory's; only the current year's are
+  written, and an offering uses its own year's. The next year's is a copy, a version of
+  the old one (`version_of`, one per year), at the same slug. An article has a subtitle and
+  an optional image, versioned with the text, so a draft's title does not show before it is
+  published. Its unit and its place are the article's, no longer each use's. One save
+  carries the text, the unit and the courses with their dates, in one transaction.
+  Articles written before the change took the year they were created in.
 
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes

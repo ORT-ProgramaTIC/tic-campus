@@ -79,8 +79,6 @@ export function createHomeContentRoutes(db: Db): Router {
           subjectId,
           uuidFrom(req.params.articleId),
           {
-            programUnitId: unitIdFrom(body.programUnitId),
-            position: positionFrom(body.position),
             publishedAt: dateFrom(body.publishedAt, "publishedAt"),
             restricted: body.restricted === true,
             notify: body.notify === true,
@@ -139,14 +137,6 @@ export function createHomeContentRoutes(db: Db): Router {
   return router;
 }
 
-function unitIdFrom(raw: unknown): string | null {
-  if (raw === undefined || raw === null) return null;
-  if (!isUuid(raw)) {
-    throw new ApiError(400, "invalid_body", "`programUnitId` no es válido.");
-  }
-  return raw;
-}
-
 /** F23's list, shape only — whether these ids are activities of this home, and
  *  of the right kind, is `checkCovers`'s question and not the body's. Absent is
  *  an empty list, which is what "not a redo" is. */
@@ -184,23 +174,6 @@ function valueTypeFrom(raw: unknown): ValueType | null {
       400,
       "invalid_body",
       "`valueType` es `numeric`, `done` o `scale`.",
-    );
-  }
-  return raw;
-}
-
-function positionFrom(raw: unknown): number {
-  if (raw === undefined) return 0;
-  if (
-    typeof raw !== "number" ||
-    !Number.isInteger(raw) ||
-    raw < 0 ||
-    raw > 9999
-  ) {
-    throw new ApiError(
-      400,
-      "invalid_body",
-      "`position` tiene que ser un entero.",
     );
   }
   return raw;

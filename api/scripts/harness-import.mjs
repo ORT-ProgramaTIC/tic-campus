@@ -214,7 +214,6 @@ async function main() {
     "PUT",
     `${home}/articles/${created.body.id ?? created.body.article?.id}`,
     {
-      position: 0,
       offeringGroupId: setup.body.groups[0].id,
       offeringTermId: setup.body.terms[0].id,
       valueType: "numeric",

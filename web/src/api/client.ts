@@ -56,13 +56,15 @@ export async function api<T>(
   { mayBeAnonymous = false } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["content-type"] = "application/json";
+  // A form sets its own, with the boundary.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["content-type"] = "application/json";
   if (method !== "GET") headers["X-CSRF-Token"] = await csrfToken();
 
   const res = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || form ? body : JSON.stringify(body),
   });
   if (res.status === 401 && !mayBeAnonymous) login();
 

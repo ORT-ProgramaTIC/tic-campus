@@ -310,34 +310,33 @@ a deploy that dies in a container log. Regenerating it (`db:stubs:generate`) nee
 
 ## Los artículos
 
-An article belongs to a **subject's library**, not to a course and not to a year (F8). An
-offering _uses_ it, and the use carries what differs between offerings: where it sits, when
-it appears and who may read it. Next year's offering uses the same row, which is what makes
-a fix reach every year instead of the one whose copy somebody remembered.
+An article belongs to a **subject and a school year**, not to a course (F8). An offering of
+that year _uses_ it, and the use carries what differs between courses: when it appears and
+who may read it. The next year's article is a copy, a version of this one.
 
 ```
-GET    /api/subjects/:id/articles                      staff     el índice de la biblioteca (F8)
-POST   /api/subjects/:id/articles                      staff     crear: slug y título (F8, F32)
-GET    /api/subjects/:id/articles/:slug                staff     borrador, publicada, historial (F11)
-GET    /api/subjects/:id/articles/:slug/versions/:vid  staff     el cuerpo de una revisión (F11)
-PUT    /api/subjects/:id/articles/:slug/draft          staff     guardar borrador (F11, F12)
-POST   /api/subjects/:id/articles/:slug/publish        staff     mover el puntero (F8, F11)
-DELETE /api/subjects/:id/articles/:slug                staff     archivar (F36)
+GET    /api/subjects/:id/articles                      staff     los de todos los años, con sus cursos (F8)
+POST   /api/subjects/:id/articles                      staff     crear, con texto y cursos (F8, F32)
+PUT    /api/subjects/:id/articles/order                staff     ordenar los del año en curso
+GET    /api/subjects/:id/articles/:aid                 staff     borrador e historial (F11)
+PUT    /api/subjects/:id/articles/:aid                 staff     guardar o publicar, con sus cursos (F11, F12)
+GET    /api/subjects/:id/articles/:aid/versions/:vid   staff     el cuerpo de una revisión (F11)
+DELETE /api/subjects/:id/articles/:aid                 staff     archivar (F36)
+POST   /api/subjects/:id/articles/:aid/restore         staff     sacar del archivo
 GET    /api/subjects/:id/program                       staff     las unidades, de todos los años (F15)
 PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar, las del año en curso (F15)
 DELETE /api/subjects/:id/program/:unitId               staff     borrar una unidad (409 si está en uso)
 POST   /api/subjects/:id/uploads                       staff     subir un archivo: multipart, campo «file» (F9)
 GET    /api/subjects/:id/uploads                       staff     los archivos de la materia, del último al primero
 GET    /api/uploads/:id                                público   los bytes (F9)
-PUT    /api/homes/:oferta/articles/:articleId          staff     usarlo: unidad, orden, fecha, visibilidad, notas y qué recupera (F4, F8, F18, F23)
+PUT    /api/homes/:oferta/articles/:articleId          staff     usarlo: fecha, visibilidad, notas y qué recupera (F4, F8, F18, F23)
 DELETE /api/homes/:oferta/articles/:articleId          staff     dejar de usarlo
 GET    /api/offerings/:año/:materia/:oferta            público   ahora con programa y artículos (F13, F15)
 GET    /api/offerings/:año/:materia/:oferta/:artículo  público   leer un artículo publicado (F4, F32)
 ```
 
 `staff` is **not one gate**. The library is `editLibrary` — teaching _any_ offering of that
-subject, in _any_ year — so a teacher fixing a typo in a 2026 article does not have to still
-be teaching 2026. What an offering does with an article is `manageOffering`, which is
+subject, in _any_ year — and writes the current year only. What an offering does with an article is `manageOffering`, which is
 teaching _that_ offering. Both come from `capabilitiesFor` (F5) and neither reads `roles[]`.
 
 **`/api/offerings` segments are a public URL; `/api/homes` segments are ids.** The two could

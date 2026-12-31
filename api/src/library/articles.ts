@@ -1,32 +1,44 @@
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { Db } from "../db/client.js";
+import type { Db, Tx } from "../db/client.js";
 import { article, articleVersion } from "../db/schema/article.js";
 import { directoryUser } from "../db/schema/directory.js";
+import { offeringArticle } from "../db/schema/offering-article.js";
+import { offeringHome } from "../db/schema/offering-home.js";
+import { programUnit } from "../db/schema/program-unit.js";
+import { upload } from "../db/schema/upload.js";
 import { ApiError } from "../middleware/errors.js";
+import type { Actor } from "../offerings/access.js";
+import { manageableHome, removeUse } from "../offerings/content.js";
 import { slugify } from "../offerings/slug.js";
+import { isUuid, openYear } from "./program.js";
 
 /**
- * The subject's article library (F8): Markdown, a draft, and every version that
- * was ever published (F11).
+ * A subject's articles (F8): Markdown, a draft, and every version that was ever
+ * saved (F11). Each belongs to a school year, and only the current year's can
+ * be written; a new year's is a copy, a version of the old one.
  *
  * **Nothing here parses the Markdown.** `article_version.body` goes in and
- * comes out as the teacher typed it, directives and all. F7's allowlist —
- * `:::callout`, `::download{…}` and the rest — is the renderer's job, and
- * putting `remark` behind this api would make the server own how content looks
- * (F44).
- *
- * **Publishing is moving a pointer**, so it takes no deploy and reaches every
- * offering using the article at once, past years included (F8).
+ * comes out as the teacher typed it: rendering is the web's (F7, F44).
  */
 
 export interface ArticleSummary {
   id: string;
   slug: string;
+  year: number;
+  /** What every version of one article shares: the first one's id. */
+  family: string;
+  /** These three as last saved, published or not. */
   title: string;
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  position: number;
   published: boolean;
   /** There is unpublished work: a draft that is not the published version. */
   hasUnpublishedDraft: boolean;
-  createdAt: Date;
+  archivedAt: Date | null;
+  /** The offerings that show it, and since when; null is not yet. */
+  courses: { offeringId: number; publishedAt: Date | null }[];
 }
 
 export interface VersionSummary {
@@ -38,109 +50,108 @@ export interface VersionSummary {
 
 export interface ArticleDetail extends ArticleSummary {
   draft: { id: string; body: string } | null;
-  publishedVersionId: string | null;
   /** Newest first. The bodies are not here — `readVersion` fetches one. */
   versions: VersionSummary[];
 }
 
-/** Every live article of a subject. Archived ones are gone from the shelf. */
+/** Every article of a subject, any year, archived ones too, in order. */
 export async function listLibrary(
   db: Db,
   subjectId: number,
 ): Promise<ArticleSummary[]> {
-  const rows = await db
-    .select(SUMMARY)
-    .from(article)
-    .where(and(eq(article.subjectId, subjectId), isNull(article.archivedAt)))
-    .orderBy(article.title);
-  return rows.map(summarize);
+  const [rows, uses] = await Promise.all([
+    db
+      .select(SUMMARY)
+      .from(article)
+      .leftJoin(articleVersion, eq(articleVersion.id, article.draftVersionId))
+      .where(eq(article.subjectId, subjectId))
+      .orderBy(article.position, article.createdAt),
+    db
+      .select({
+        articleId: offeringArticle.articleId,
+        offeringId: offeringHome.offeringId,
+        publishedAt: offeringArticle.publishedAt,
+      })
+      .from(offeringArticle)
+      .innerJoin(
+        offeringHome,
+        and(
+          eq(offeringHome.id, offeringArticle.offeringHomeId),
+          isNull(offeringHome.archivedAt),
+        ),
+      )
+      .innerJoin(
+        article,
+        and(
+          eq(article.id, offeringArticle.articleId),
+          eq(article.subjectId, subjectId),
+        ),
+      )
+      .orderBy(offeringHome.offeringId),
+  ]);
+  return rows.map(
+    ({
+      versionOf,
+      draftTitle,
+      publishedVersionId,
+      draftVersionId,
+      ...row
+    }) => ({
+      ...row,
+      family: versionOf ?? row.id,
+      title: draftTitle ?? row.title,
+      subtitle: row.subtitle ?? "",
+      published: publishedVersionId !== null,
+      hasUnpublishedDraft:
+        draftVersionId !== null && draftVersionId !== publishedVersionId,
+      courses: uses
+        .filter((use) => use.articleId === row.id)
+        .map(({ offeringId, publishedAt }) => ({ offeringId, publishedAt })),
+    }),
+  );
 }
 
-/**
- * Create one, or bring an archived one back under the same slug.
- *
- * The unique index on `(subject_id, slug)` is **total**, so an archived article
- * keeps its slug forever — and archiving is the only way to undo a typo in a
- * slug that is set once (F32). Without the revival below, one mistake would
- * burn that URL for the life of the subject. A conflict with a *live* article
- * still updates nothing and comes back as a 409.
- */
-export async function createArticle(
-  db: Db,
-  subjectId: number,
-  slug: string,
-  title: string,
-): Promise<ArticleSummary> {
-  const [row] = await db
-    .insert(article)
-    .values({ subjectId, slug, title })
-    .onConflictDoUpdate({
-      target: [article.subjectId, article.slug],
-      set: { title, archivedAt: null },
-      setWhere: isNotNull(article.archivedAt),
-    })
-    .returning(SUMMARY);
-
-  if (!row) {
-    throw new ApiError(
-      409,
-      "slug_taken",
-      `Ya hay un artículo con la dirección "${slug}" en esta materia.`,
-    );
-  }
-  return summarize(row);
-}
-
-/** The draft, the published pointer, and the history to restore from (F11). */
+/** One article with its draft and the history to restore from (F11). */
 export async function readArticle(
   db: Db,
   subjectId: number,
-  slug: string,
+  id: string,
 ): Promise<ArticleDetail | null> {
-  const found = await findLive(db, subjectId, slug);
+  const found = (await listLibrary(db, subjectId)).find((one) => one.id === id);
   if (!found) return null;
 
-  const [draft] = found.draftVersionId
-    ? await db
-        .select({ id: articleVersion.id, body: articleVersion.body })
-        .from(articleVersion)
-        .where(eq(articleVersion.id, found.draftVersionId))
-        .limit(1)
-    : [];
-
-  // The author's name is a join against `directory."user"`, which is a separate
-  // privilege from reading the version itself — see the note on the table.
-  const versions = await db
-    .select({
-      id: articleVersion.id,
-      authorId: articleVersion.authorId,
-      authorName: sql<
-        string | null
-      >`${directoryUser.name} || ' ' || ${directoryUser.surname}`,
-      createdAt: articleVersion.createdAt,
-    })
-    .from(articleVersion)
-    .leftJoin(directoryUser, eq(directoryUser.id, articleVersion.authorId))
-    .where(eq(articleVersion.articleId, found.id))
-    .orderBy(desc(articleVersion.createdAt));
-
-  return {
-    ...summarize(found),
-    draft: draft ?? null,
-    publishedVersionId: found.publishedVersionId,
-    versions,
-  };
+  const [[draft], versions] = await Promise.all([
+    db
+      .select({ id: articleVersion.id, body: articleVersion.body })
+      .from(articleVersion)
+      .innerJoin(
+        article,
+        and(eq(article.draftVersionId, articleVersion.id), eq(article.id, id)),
+      ),
+    // The author's name is a join against `directory."user"`, which is a
+    // separate privilege from reading the version itself.
+    db
+      .select({
+        id: articleVersion.id,
+        authorId: articleVersion.authorId,
+        authorName: AUTHOR,
+        createdAt: articleVersion.createdAt,
+      })
+      .from(articleVersion)
+      .leftJoin(directoryUser, eq(directoryUser.id, articleVersion.authorId))
+      .where(eq(articleVersion.articleId, id))
+      .orderBy(desc(articleVersion.createdAt)),
+  ]);
+  return { ...found, draft: draft ?? null, versions };
 }
 
 /** One body, for reading a revision or restoring it (F11). */
 export async function readVersion(
   db: Db,
   subjectId: number,
-  slug: string,
+  id: string,
   versionId: string,
 ): Promise<{ id: string; body: string; createdAt: Date } | null> {
-  const found = await findLive(db, subjectId, slug);
-  if (!found) return null;
   const [version] = await db
     .select({
       id: articleVersion.id,
@@ -150,190 +161,393 @@ export async function readVersion(
     .from(articleVersion)
     // Scoped to the article, so a version id from another subject's article is
     // a 404 here rather than a way to read across the library.
-    .where(
+    .innerJoin(
+      article,
       and(
-        eq(articleVersion.id, versionId),
-        eq(articleVersion.articleId, found.id),
+        eq(article.id, articleVersion.articleId),
+        eq(article.id, id),
+        eq(article.subjectId, subjectId),
       ),
     )
+    .where(eq(articleVersion.id, versionId))
     .limit(1);
   return version ?? null;
 }
 
-/**
- * Save the draft, refusing one written against a version somebody has since
- * replaced (F12).
- *
- * Last write wins — saving again against the current `baseVersionId` goes
- * through — but not silently: the refusal names who moved it. `baseVersionId`
- * is `null` for an article that has never had a draft.
- */
-export async function saveDraft(
-  db: Db,
-  subjectId: number,
-  slug: string,
-  authorId: number,
-  body: string,
-  baseVersionId: string | null,
-): Promise<{ id: string; body: string }> {
-  const found = await findLive(db, subjectId, slug);
-  if (!found) throw notFound();
-
-  if (found.draftVersionId !== baseVersionId) {
-    throw new ApiError(
-      409,
-      "stale_draft",
-      `${await whoMovedIt(db, found.draftVersionId)} guardó una versión mientras editabas. Abrí el artículo de nuevo y volvé a guardar para pisar ese cambio.`,
-    );
-  }
-
-  const [version] = await db
-    .insert(articleVersion)
-    .values({ articleId: found.id, body, authorId })
-    .returning({ id: articleVersion.id, body: articleVersion.body });
-  await db
-    .update(article)
-    .set({ draftVersionId: version!.id })
-    .where(eq(article.id, found.id));
-  return version!;
+export interface ArticleInput {
+  title: string;
+  subtitle: string;
+  imageId: string | null;
+  body: string;
+  unitId: string | null;
+  /** The draft this edit started from; null when there was none (F12). */
+  baseVersionId: string | null;
+  /** Move the published pointer onto what is being saved. */
+  publish: boolean;
+  /** The courses that show it from now on, and since when. */
+  courses: { offeringId: number; publishedAt: Date | null }[];
+  /** The ones that stop. A course in neither list is left as it is: it may be
+   *  one the author does not teach. */
+  leave: number[];
+  /** Only for a new one: the article it is this year's version of. */
+  versionOf: string | null;
 }
 
 /**
- * Publish the draft: move `publishedVersionId` onto it (F8, F11).
+ * Create an article (`id` null) or save one, with its courses, in one
+ * transaction: a half-saved panel would publish a text in the wrong course.
  *
- * The draft pointer stays where it is. An article whose draft *is* its
- * published version has no unsaved work, which is what `hasUnpublishedDraft`
- * reports, and the version rows are the history either way.
+ * A save written against a draft somebody has since replaced is refused, naming
+ * who moved it (F12). `draftId` is what the next save starts from.
  */
-export async function publishArticle(
+export async function saveArticle(
   db: Db,
   subjectId: number,
-  slug: string,
-): Promise<{ publishedVersionId: string }> {
-  const found = await findLive(db, subjectId, slug);
-  if (!found) throw notFound();
-  if (!found.draftVersionId) {
-    throw new ApiError(
-      409,
-      "nothing_to_publish",
-      "Este artículo todavía no tiene borrador para publicar.",
-    );
-  }
-  await db
-    .update(article)
-    .set({ publishedVersionId: found.draftVersionId })
-    .where(eq(article.id, found.id));
-  return { publishedVersionId: found.draftVersionId };
+  id: string | null,
+  actor: Actor,
+  input: ArticleInput,
+): Promise<{ id: string; draftId: string }> {
+  const year = await openYear(db, subjectId);
+  await checkParts(db, subjectId, year, input);
+  const homeOf = async (offeringId: number) => {
+    const home = await manageableHome(db, offeringId, actor);
+    if (home.subjectId !== subjectId || home.year !== year) {
+      throw new ApiError(
+        404,
+        "not_found",
+        "Ese curso no es de esta materia y este año.",
+      );
+    }
+    return home.homeId;
+  };
+  const shown = await Promise.all(
+    input.courses.map(async ({ offeringId, publishedAt }) => ({
+      homeId: await homeOf(offeringId),
+      publishedAt,
+    })),
+  );
+  const left = await Promise.all(input.leave.map(homeOf));
+
+  return db.transaction(async (tx) => {
+    const found = id
+      ? await lockWritable(tx, subjectId, year, id)
+      : await insertArticle(tx, subjectId, year, input);
+    const [draft] = found.draftVersionId
+      ? await tx
+          .select()
+          .from(articleVersion)
+          .where(eq(articleVersion.id, found.draftVersionId))
+      : [];
+    if ((draft?.id ?? null) !== input.baseVersionId) {
+      throw new ApiError(
+        409,
+        "stale_draft",
+        `${await whoMovedIt(tx, found.draftVersionId)} guardó este artículo mientras lo editabas. Copiá lo tuyo y abrilo de nuevo.`,
+      );
+    }
+
+    const { title, subtitle, imageId, body } = input;
+    const same =
+      draft?.title === title &&
+      draft.subtitle === subtitle &&
+      draft.imageId === imageId &&
+      draft.body === body;
+    const versionId = same
+      ? draft.id
+      : (
+          await tx
+            .insert(articleVersion)
+            .values({
+              articleId: found.id,
+              title,
+              subtitle,
+              imageId,
+              body,
+              authorId: actor.userId,
+            })
+            .returning({ id: articleVersion.id })
+        )[0]!.id;
+    await tx
+      .update(article)
+      .set({
+        programUnitId: input.unitId,
+        draftVersionId: versionId,
+        ...(input.publish ? { publishedVersionId: versionId } : {}),
+        ...(input.publish || !found.publishedVersionId ? { title } : {}),
+      })
+      .where(eq(article.id, found.id));
+
+    for (const { homeId, publishedAt } of shown) {
+      await tx
+        .insert(offeringArticle)
+        .values({ offeringHomeId: homeId, articleId: found.id, publishedAt })
+        .onConflictDoUpdate({
+          target: [offeringArticle.offeringHomeId, offeringArticle.articleId],
+          set: { publishedAt },
+        });
+    }
+    for (const homeId of left) await removeUse(tx, homeId, found.id);
+    return { id: found.id, draftId: versionId };
+  });
 }
 
-/**
- * Retire an article (F36). The versions stay, and so does the slug — see
- * `createArticle`, which is how it comes back.
- *
- * Offerings using it keep their `offering_article` rows; the public reads join
- * through `article` and filter `archivedAt`, so it stops being served without
- * a teacher losing where they had filed it.
- */
-export async function archiveArticle(
+/** The unit, the image and the earlier version come from the body. */
+async function checkParts(
   db: Db,
   subjectId: number,
-  slug: string,
+  year: number,
+  { unitId, imageId }: ArticleInput,
 ): Promise<void> {
-  const archived = await db
-    .update(article)
-    .set({ archivedAt: sql`now()` })
+  if (unitId) {
+    const [unit] = await db
+      .select({ one: programUnit.id })
+      .from(programUnit)
+      .where(
+        and(
+          eq(programUnit.id, unitId),
+          eq(programUnit.subjectId, subjectId),
+          eq(programUnit.year, year),
+        ),
+      );
+    if (!unit) {
+      throw new ApiError(
+        404,
+        "not_found",
+        "Esa unidad no es del programa de este año.",
+      );
+    }
+  }
+  if (imageId) {
+    const [image] = await db
+      .select({ one: upload.id })
+      .from(upload)
+      .where(and(eq(upload.id, imageId), eq(upload.subjectId, subjectId)));
+    if (!image) {
+      throw new ApiError(404, "not_found", "Esa imagen no es de esta materia.");
+    }
+  }
+}
+
+/** The row, locked so that two saves at once cannot both pass F12's check. */
+async function lockWritable(
+  tx: Tx,
+  subjectId: number,
+  year: number,
+  id: string,
+) {
+  const [found] = await tx
+    .select()
+    .from(article)
     .where(
       and(
+        eq(article.id, id),
         eq(article.subjectId, subjectId),
-        eq(article.slug, slug),
         isNull(article.archivedAt),
       ),
     )
-    .returning({ id: article.id });
-  if (archived.length === 0) throw notFound();
+    .for("update");
+  if (!found) throw notFound();
+  if (found.year !== year) {
+    throw new ApiError(
+      409,
+      "past_year",
+      "Los artículos de años anteriores no se cambian.",
+    );
+  }
+  return found;
 }
 
-/** A slug lands in a public URL, so it is checked rather than repaired. */
-export function checkSlug(raw: unknown): string {
-  if (typeof raw !== "string" || raw.length === 0 || raw.length > 80) {
-    throw new ApiError(
-      400,
-      "invalid_slug",
-      "La dirección del artículo no puede estar vacía ni pasar de 80 caracteres.",
-    );
+/** Last in the year, at a slug of its own: its title's, numbered if taken. */
+async function insertArticle(
+  tx: Tx,
+  subjectId: number,
+  year: number,
+  { title, versionOf }: ArticleInput,
+) {
+  let family: string | null = null;
+  let base = slugify(title).slice(0, 70) || "articulo";
+  if (versionOf) {
+    const [from] = await tx
+      .select()
+      .from(article)
+      .where(and(eq(article.id, versionOf), eq(article.subjectId, subjectId)));
+    if (!from) throw notFound();
+    family = from.versionOf ?? from.id;
+    base = from.slug;
+    const [again] = await tx
+      .select({ one: article.id })
+      .from(article)
+      .where(
+        and(
+          sql`coalesce(${article.versionOf}, ${article.id}) = ${family}`,
+          eq(article.year, year),
+        ),
+      );
+    if (again) {
+      throw new ApiError(
+        409,
+        "version_exists",
+        `Este artículo ya tiene su versión ${year}.`,
+      );
+    }
   }
-  const normalized = slugify(raw);
-  // Rejected, never silently normalized: two titles that normalize the same
-  // would collide into a 409 nobody could explain from what they typed.
-  if (normalized !== raw) {
-    throw new ApiError(
-      400,
-      "invalid_slug",
-      `La dirección solo puede tener minúsculas, números y guiones. Probá con "${normalized}".`,
-    );
+  for (let n = 1; ; n++) {
+    const [made] = await tx
+      .insert(article)
+      .values({
+        subjectId,
+        year,
+        versionOf: family,
+        slug: n === 1 ? base : `${base}-${n}`,
+        title,
+        position: sql`(select coalesce(max(position), -1) + 1 from ${article}
+          where subject_id = ${subjectId} and year = ${year})`,
+      })
+      .onConflictDoNothing({
+        target: [article.subjectId, article.year, article.slug],
+      })
+      .returning();
+    if (made) return made;
   }
-  return raw;
 }
+
+/** Put this year's articles in the order of `ids`; one left out stays put. */
+export async function orderArticles(
+  db: Db,
+  subjectId: number,
+  ids: string[],
+): Promise<void> {
+  const year = await openYear(db, subjectId);
+  await db.transaction(async (tx) => {
+    for (const [position, id] of ids.entries()) {
+      await tx
+        .update(article)
+        .set({ position })
+        .where(
+          and(
+            eq(article.id, id),
+            eq(article.subjectId, subjectId),
+            eq(article.year, year),
+          ),
+        );
+    }
+  });
+}
+
+/**
+ * Retire an article of this year (F36), or bring it back. Offerings keep their
+ * `offering_article` rows; the public reads filter `archivedAt`, so it stops
+ * being served without a teacher losing where they had filed it.
+ */
+export async function setArchived(
+  db: Db,
+  subjectId: number,
+  id: string,
+  archived: boolean,
+): Promise<void> {
+  const year = await openYear(db, subjectId);
+  const changed = await db
+    .update(article)
+    .set({ archivedAt: archived ? sql`now()` : null })
+    .where(
+      and(
+        eq(article.id, id),
+        eq(article.subjectId, subjectId),
+        eq(article.year, year),
+        archived ? isNull(article.archivedAt) : isNotNull(article.archivedAt),
+      ),
+    )
+    .returning({ id: article.id });
+  if (changed.length === 0) throw notFound();
+}
+
+/** A body is client-supplied: the shape, not whose the ids are. */
+export function checkArticle(raw: unknown): ArticleInput {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const text = (field: string, max: number) => {
+    const value = body[field] ?? "";
+    if (typeof value !== "string" || value.length > max) {
+      throw invalid(`\`${field}\` es un texto de hasta ${max} letras.`);
+    }
+    return value;
+  };
+  const uuid = (field: string) => {
+    const value = body[field] ?? null;
+    if (value !== null && !isUuid(value)) {
+      throw invalid(`\`${field}\` no es válido.`);
+    }
+    return value;
+  };
+  const list = (field: string): unknown[] => {
+    const value = body[field] ?? [];
+    if (!Array.isArray(value) || value.length > 100) {
+      throw invalid(`\`${field}\` es una lista de hasta 100 cursos.`);
+    }
+    return value;
+  };
+  const course = (value: unknown) => {
+    if (!Number.isInteger(value)) throw invalid("Ese curso no es válido.");
+    return value as number;
+  };
+
+  const title = text("title", 200).trim();
+  if (!title) throw invalid("Falta el título.");
+  return {
+    title,
+    subtitle: text("subtitle", 300).trim(),
+    imageId: uuid("imageId"),
+    // Under the JSON parser's 1 MB, which would refuse it with no reason.
+    body: text("body", 500_000),
+    unitId: uuid("unitId"),
+    baseVersionId: uuid("baseVersionId"),
+    publish: body.publish === true,
+    courses: list("courses").map((one) => {
+      const { offeringId, publishedAt } = (one ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const at = typeof publishedAt === "string" ? new Date(publishedAt) : null;
+      if ((publishedAt ?? null) !== null && (!at || isNaN(at.getTime()))) {
+        throw invalid("`publishedAt` no es una fecha.");
+      }
+      return { offeringId: course(offeringId), publishedAt: at };
+    }),
+    leave: list("leave").map(course),
+    versionOf: uuid("versionOf"),
+  };
+}
+
+const AUTHOR = sql<
+  string | null
+>`${directoryUser.name} || ' ' || ${directoryUser.surname}`;
 
 const SUMMARY = {
   id: article.id,
   slug: article.slug,
+  year: article.year,
+  versionOf: article.versionOf,
   title: article.title,
+  draftTitle: articleVersion.title,
+  subtitle: articleVersion.subtitle,
+  imageId: articleVersion.imageId,
+  unitId: article.programUnitId,
+  position: article.position,
   publishedVersionId: article.publishedVersionId,
   draftVersionId: article.draftVersionId,
-  createdAt: article.createdAt,
+  archivedAt: article.archivedAt,
 };
 
-type SummaryRow = {
-  [K in keyof typeof SUMMARY]: K extends "createdAt"
-    ? Date
-    : K extends "id" | "slug" | "title"
-      ? string
-      : string | null;
-};
-
-function summarize(row: SummaryRow): ArticleSummary {
-  return {
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    published: row.publishedVersionId !== null,
-    hasUnpublishedDraft:
-      row.draftVersionId !== null &&
-      row.draftVersionId !== row.publishedVersionId,
-    createdAt: row.createdAt,
-  };
-}
-
-async function findLive(db: Db, subjectId: number, slug: string) {
-  const [row] = await db
-    .select(SUMMARY)
-    .from(article)
-    .where(
-      and(
-        eq(article.subjectId, subjectId),
-        eq(article.slug, slug),
-        isNull(article.archivedAt),
-      ),
-    )
-    .limit(1);
-  return row ?? null;
-}
-
-async function whoMovedIt(db: Db, versionId: string | null): Promise<string> {
+async function whoMovedIt(tx: Tx, versionId: string | null): Promise<string> {
   if (!versionId) return "Alguien";
-  const [author] = await db
-    .select({
-      name: sql<
-        string | null
-      >`${directoryUser.name} || ' ' || ${directoryUser.surname}`,
-    })
+  const [author] = await tx
+    .select({ name: AUTHOR })
     .from(articleVersion)
     .leftJoin(directoryUser, eq(directoryUser.id, articleVersion.authorId))
-    .where(eq(articleVersion.id, versionId))
-    .limit(1);
+    .where(eq(articleVersion.id, versionId));
   return author?.name ?? "Alguien";
 }
+
+const invalid = (message: string) => new ApiError(400, "invalid_body", message);
 
 function notFound(): ApiError {
   return new ApiError(404, "not_found", "No encontramos ese artículo.");

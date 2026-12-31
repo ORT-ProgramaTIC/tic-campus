@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { YearLock } from "../config.js";
-import type { Db } from "../db/client.js";
+import type { Db, Tx } from "../db/client.js";
 import { article, articleVersion } from "../db/schema/article.js";
 import {
   offeringGroup,
@@ -13,7 +13,7 @@ import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
 import { ApiError } from "../middleware/errors.js";
-import { readProgram, unitsOfHome } from "../library/program.js";
+import { readProgram } from "../library/program.js";
 import {
   capabilitiesFor,
   NONE,
@@ -43,6 +43,9 @@ import type { ValueType } from "./results.js";
 export interface HomeArticle {
   slug: string;
   title: string;
+  subtitle: string;
+  /** `/api/uploads/:id`. */
+  imageId: string | null;
   unitId: string | null;
   position: number;
   publishedAt: Date | null;
@@ -135,7 +138,11 @@ export async function homeContent(
           isNull(article.archivedAt),
         ),
       )
-      .orderBy(offeringArticle.position),
+      .leftJoin(
+        articleVersion,
+        eq(articleVersion.id, article.publishedVersionId),
+      )
+      .orderBy(article.position),
   ]);
 
   const articles = uses
@@ -143,6 +150,8 @@ export async function homeContent(
     .map((use): HomeArticle => ({
       slug: use.slug,
       title: use.title,
+      subtitle: use.subtitle ?? "",
+      imageId: use.imageId,
       unitId: use.programUnitId,
       position: use.position,
       publishedAt: use.publishedAt,
@@ -205,6 +214,8 @@ export async function readableArticle(
   return {
     slug: use.slug,
     title: use.title,
+    subtitle: use.subtitle ?? "",
+    imageId: use.imageId,
     unitId: use.programUnitId,
     position: use.position,
     publishedAt: use.publishedAt,
@@ -216,8 +227,6 @@ export async function readableArticle(
 }
 
 export interface UseInput {
-  programUnitId: string | null;
-  position: number;
   publishedAt: Date | null;
   restricted: boolean;
   /** F30: tell the enrolled class once `publishedAt` arrives. */
@@ -239,8 +248,7 @@ export interface UseInput {
    * of fact as the group and the term: one offering's decision about one
    * article, saved by the panel that already saves the rest. Which also means
    * it obeys this row's whole-row rule — a client that saves the panel without
-   * `covers` clears the coverage, recoverable by saving it again, the way
-   * `position` has been since slice 5.
+   * `covers` clears the coverage, recoverable by saving it again.
    */
   covers: string[];
 }
@@ -250,13 +258,11 @@ export interface UseInput {
  *
  * Idempotent on `(home, article)`, like activation: a teacher who saves the
  * same panel twice has not made a mistake. The article must belong to the
- * offering's own subject — the library is the subject's, and using another
- * subject's article would be a second way to share content that F8's library
- * already covers.
+ * offering's own subject and year.
  *
  * **It writes the whole row**, which is why the checks below are not optional
- * politeness. A client sending half a panel saves half a panel; `position` has
- * reset to 0 that way since slice 5, and that is recoverable by saving again.
+ * politeness. A client sending half a panel saves half a panel, and that is
+ * recoverable by saving again.
  * Un-grading an activity that already has marks is not: the `result` rows would
  * outlive the thing they are results *of*, with no version history to restore
  * from (unlike F11). So that one case is refused, and the rest of the row keeps
@@ -272,6 +278,14 @@ export async function useArticle(
   const [found] = await db
     .select({ one: article.id })
     .from(article)
+    .innerJoin(offeringHome, eq(offeringHome.id, homeId))
+    .innerJoin(
+      directoryOffering,
+      and(
+        eq(directoryOffering.id, offeringHome.offeringId),
+        eq(directoryOffering.year, article.year),
+      ),
+    )
     .where(
       and(
         eq(article.id, articleId),
@@ -284,19 +298,8 @@ export async function useArticle(
     throw new ApiError(
       404,
       "not_found",
-      "Ese artículo no está en la biblioteca de esta materia.",
+      "Ese artículo no es de esta materia y este año.",
     );
-  }
-
-  if (input.programUnitId !== null) {
-    const [unit] = await unitsOfHome(db, homeId, [input.programUnitId]);
-    if (!unit) {
-      throw new ApiError(
-        404,
-        "not_found",
-        "Esa unidad no es del programa de esta materia.",
-      );
-    }
   }
 
   await checkGrading(db, homeId, input);
@@ -541,7 +544,7 @@ async function belongsHere(
  * reasoning is why F36 made deactivating an offering an archive.
  */
 export async function removeUse(
-  db: Db,
+  db: Db | Tx,
   homeId: string,
   articleId: string,
 ): Promise<boolean> {
@@ -714,8 +717,10 @@ export function assertUnlocked(
 const USE = {
   slug: article.slug,
   title: article.title,
-  programUnitId: offeringArticle.programUnitId,
-  position: offeringArticle.position,
+  subtitle: articleVersion.subtitle,
+  imageId: articleVersion.imageId,
+  programUnitId: article.programUnitId,
+  position: article.position,
   publishedAt: offeringArticle.publishedAt,
   restricted: offeringArticle.restricted,
   notify: offeringArticle.notify,
