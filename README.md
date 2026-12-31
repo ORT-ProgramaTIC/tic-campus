@@ -230,8 +230,8 @@ again: the four things that cost time are in the preamble, and the sharpest is t
 must be spawned _after_ the migrate and the seed, or its pool points at a database with no
 schema and the symptom is an `ECONNREFUSED` that reads like a port problem. Give a new one
 its **own container name and port** — 55432 is `tic-ai-postgres`'s, 55433 is `make
-test-db`'s, and 55439 through 55446 are the harnesses' — `harness-notifications.mjs` and
-`harness-import.mjs` hold 55444 and 55445, `harness-presentations.mjs` 55446.
+test-db`'s, and 55439 through 55446 are the harnesses' —
+`harness-import.mjs` holds 55445 and `harness-presentations.mjs` 55446.
 
 The revisions one is worth reading before any student-facing route: it is the only thing
 that exercises `csrf_failed` and `no_session` on a **student** write, which nothing in

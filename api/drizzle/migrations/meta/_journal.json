@@ -204,6 +204,20 @@
       "when": 1798743206491,
       "tag": "0028_announcement",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798744421276,
+      "tag": "0029_drop_notification_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798744423161,
+      "tag": "0030_bell_seen",
+      "breakpoints": true
     }
   ]
 }

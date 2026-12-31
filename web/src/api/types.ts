@@ -179,6 +179,28 @@ export interface Announcement {
   canEdit: boolean;
 }
 
+/* ── The bell (`api/src/offerings/notifications.ts`, F30) ────────────────── */
+
+export interface Notification {
+  kind: "announcement" | "activity" | "marks" | "revision";
+  /** With `kind`, unique. */
+  id: string;
+  at: string;
+  title: string;
+  read: boolean;
+  /** Null for an announcement. */
+  offeringId: number | null;
+  /** An activity's instructions, in that offering's Home. */
+  slug: string | null;
+}
+
+/** `GET /api/notifications`: the last 30 days, the newest first. */
+export interface Bell {
+  asOf: string;
+  unread: number;
+  items: Notification[];
+}
+
 export type AnnouncementBody = Pick<
   Announcement,
   "title" | "body" | "offerings" | "endsOn"
