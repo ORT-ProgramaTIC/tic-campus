@@ -74,16 +74,19 @@ export function Bell() {
           // Popovers default to `inset: 0`, and that `left: 0` beats `right`.
           left: "auto",
         }}
-        className="m-0 mt-1 max-h-[min(32rem,calc(100dvh-5rem))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-card text-sm text-ink shadow-lg"
+        className="m-0 mt-2 max-h-[min(32rem,calc(100dvh-5rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border-2 border-onyx bg-onyx text-sm text-ink ring-2 shadow-2xl ring-white shadow-onyx/40 open:flex"
       >
+        <h2 className="shrink-0 px-4 py-3 text-base font-semibold text-white">
+          Notificaciones
+        </h2>
         {error ? (
-          <div className="p-4">
+          <div className="bg-card p-4">
             <Problem error={error} />
           </div>
         ) : !bell?.items.length ? (
-          <p className="p-4 text-ink-muted">No tenés notificaciones.</p>
+          <p className="bg-card p-4 text-ink-muted">No tenés notificaciones.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="min-h-0 divide-y divide-line overflow-y-auto bg-card">
             {bell.items.map((one) => {
               const { label, icon: Icon, tone } = KINDS[one.kind];
               const offering = offerings.find(
@@ -105,7 +108,7 @@ export function Bell() {
                         .closest<HTMLElement>("[popover]")
                         ?.hidePopover()
                     }
-                    className={`flex gap-3 px-4 py-3 hover:bg-lilac-100 ${one.read ? "" : "bg-lilac-50"}`}
+                    className={`flex gap-3 px-4 py-3 ${one.read ? "hover:bg-lilac-50" : "bg-lilac-100 hover:bg-lilac-300/60"}`}
                   >
                     <span
                       className={`grid size-8 shrink-0 place-items-center rounded-lg text-onyx ${tone}`}
@@ -113,14 +116,14 @@ export function Bell() {
                       <Icon className="size-4.5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs text-ink-muted">
+                      <span className="block text-xs text-ink/75">
                         {label}
                         {offering && ` · ${offering.subjectName}`}
                       </span>
                       <span className="block font-medium wrap-break-word">
                         {one.title}
                       </span>
-                      <span className="block text-xs text-ink-muted">
+                      <span className="block text-xs text-ink/75">
                         {formatDue(one.at)}
                       </span>
                     </span>
