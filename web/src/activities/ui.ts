@@ -9,10 +9,11 @@ export const BOX =
 export const FIELD = `mt-1.5 w-full ${BOX}`;
 /** A run's state, as `stateOf` names it. */
 export const STATE_TONE: Record<string, string> = {
-  Borrador: "bg-gray-100 text-gray-700",
+  Oculta: "bg-gray-100 text-gray-700",
   Programada: "bg-amber-50 text-amber-700",
   Publicada: "bg-emerald-50 text-emerald-700",
   // An article's (F8).
+  Oculto: "bg-gray-100 text-gray-700",
   Programado: "bg-amber-50 text-amber-700",
   Publicado: "bg-emerald-50 text-emerald-700",
   Terminada: "bg-gray-100 text-ink-muted",

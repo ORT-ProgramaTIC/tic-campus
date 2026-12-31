@@ -573,7 +573,7 @@ function CourseForm({
         <Toggle<Publish>
           label="Publicación"
           options={[
-            { value: "draft", label: "Borrador" },
+            { value: "draft", label: "Oculta" },
             { value: "now", label: "Ahora" },
             { value: "later", label: "Más adelante" },
           ]}

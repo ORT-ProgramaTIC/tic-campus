@@ -164,7 +164,7 @@ const Row = ({
 
 const Accepted = ({ group }: { group?: ActivityGroup }) => (
   <span
-    className={`${PILL} ${group?.accepted_at ? STATE_TONE.Publicada : STATE_TONE.Borrador}`}
+    className={`${PILL} ${group?.accepted_at ? STATE_TONE.Publicada : STATE_TONE.Oculto}`}
   >
     {group?.accepted_at ? "Aceptada" : "Sin aceptar"}
   </span>

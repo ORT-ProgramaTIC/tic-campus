@@ -16,8 +16,8 @@ test("a course sees an article once its text and its date are both out", () => {
     stateIn({ published: true }, "2027-06-01T12:00:00Z", now),
     "Programado",
   );
-  assert.equal(stateIn({ published: true }, null, now), "Borrador");
-  assert.equal(stateIn({ published: false }, past, now), "Borrador");
+  assert.equal(stateIn({ published: true }, null, now), "Oculto");
+  assert.equal(stateIn({ published: false }, past, now), "Oculto");
 });
 
 test("articles go under their year's units, and none is lost", () => {

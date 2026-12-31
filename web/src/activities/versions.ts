@@ -44,7 +44,7 @@ export const surnameFirst = (one: Pick<RunStudent, "name" | "surname">) =>
 
 export function stateOf(run: ActivityRun, now: Date): string {
   if (run.ended_at) return "Terminada";
-  if (!run.published_at) return "Borrador";
+  if (!run.published_at) return "Oculta";
   return new Date(run.published_at) > now ? "Programada" : "Publicada";
 }
 

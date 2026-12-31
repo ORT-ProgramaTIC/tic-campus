@@ -16,7 +16,7 @@ import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
 import { homeGroups } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
 import { fileUrl } from "../markdown.tsx";
-import { EditRow, EditTabs } from "./home-edit.tsx";
+import { EditRows, EditTabs } from "./home-edit.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
 
@@ -35,19 +35,18 @@ export function HomePage({
   const { loose, units } = homeGroups(offering.articles, offering.program);
   if (offering.articles.length === 0 && !editing)
     return <p className="mt-6 text-sm text-ink-muted">No hay artículos.</p>;
-  const rows = (articles: HomeArticle[]) => (
-    <ul className="divide-y divide-line">
-      {articles.map((one) => (
-        <li key={one.slug}>
-          {editing ? (
-            <EditRow article={one} offering={offering} />
-          ) : (
+  const rows = (articles: HomeArticle[]) =>
+    editing ? (
+      <EditRows articles={articles} offering={offering} />
+    ) : (
+      <ul className="divide-y divide-line">
+        {articles.map((one) => (
+          <li key={one.slug}>
             <Row article={one} accepted={accepted(one)} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+          </li>
+        ))}
+      </ul>
+    );
   return (
     <div className="mt-6 space-y-4">
       {editing && <EditTabs offering={offering} />}
@@ -146,7 +145,7 @@ function Facts({
     const state =
       article.publishedAt && new Date(article.publishedAt) > new Date()
         ? "Programado"
-        : "Borrador";
+        : "Oculto";
     tags.push([state, STATE_TONE[state]]);
   }
   if (article.isNew) tags.push(["Nuevo", "bg-lilac-700 text-white"]);

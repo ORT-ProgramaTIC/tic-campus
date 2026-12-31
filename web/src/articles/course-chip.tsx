@@ -12,7 +12,7 @@ const ITEM =
   "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-lilac-50 disabled:opacity-60";
 
 export const STATE_ICON = {
-  Borrador: EyeOff,
+  Oculto: EyeOff,
   Programado: Clock,
   Publicado: Eye,
 };
@@ -181,7 +181,7 @@ export function CourseMenu({
           <Clock className="size-4 text-amber-700" aria-hidden />
           {state === "Programado" ? "Cambiar fecha" : "Programar fecha"}
         </button>
-        {state !== "Borrador" && (
+        {state !== "Oculto" && (
           <button
             type="button"
             disabled={pending}
@@ -189,7 +189,7 @@ export function CourseMenu({
             className={ITEM}
           >
             <EyeOff className="size-4 text-gray-700" aria-hidden />
-            Volver a borrador
+            Ocultar
           </button>
         )}
       </div>

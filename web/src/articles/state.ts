@@ -10,8 +10,8 @@ export function stateIn(
   article: Pick<Article, "published">,
   publishedAt: string | null,
   now: Date,
-): "Borrador" | "Programado" | "Publicado" {
-  if (!article.published || !publishedAt) return "Borrador";
+): "Oculto" | "Programado" | "Publicado" {
+  if (!article.published || !publishedAt) return "Oculto";
   return new Date(publishedAt) > now ? "Programado" : "Publicado";
 }
 

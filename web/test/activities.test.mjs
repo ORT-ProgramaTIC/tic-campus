@@ -55,7 +55,7 @@ test("a version is this year's by who runs it, or when nobody does yet", () => {
 test("a run is a draft until its date, and ended wins", () => {
   const now = new Date("2027-04-01T00:00:00Z");
   const run = (published_at, ended_at = null) => ({ published_at, ended_at });
-  assert.equal(stateOf(run(null), now), "Borrador");
+  assert.equal(stateOf(run(null), now), "Oculta");
   assert.equal(stateOf(run("2027-05-01T00:00:00Z"), now), "Programada");
   assert.equal(stateOf(run("2027-03-01T00:00:00Z"), now), "Publicada");
   assert.equal(stateOf(run("2027-03-01T00:00:00Z", "x"), now), "Terminada");

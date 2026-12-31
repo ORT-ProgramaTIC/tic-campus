@@ -9,9 +9,19 @@ export function moved<T extends { id: string }>(
   by: -1 | 1,
 ): T[] {
   const from = list.findIndex((one) => one.id === id);
-  const to = from + by;
-  if (from < 0 || to < 0 || to >= list.length) return list;
-  const next = [...list];
-  [next[from], next[to]] = [next[to], next[from]];
-  return next;
+  const other = from < 0 ? undefined : list[from + by];
+  return other ? movedPast(list, id, other.id) : list;
+}
+
+/** `list` with `id` taken to the far side of `other`, which need not be next
+ *  to it: a course's page does not show what only another course has. */
+export function movedPast<T extends { id: string }>(
+  list: T[],
+  id: string,
+  other: string,
+): T[] {
+  const from = list.findIndex((one) => one.id === id);
+  const to = list.findIndex((one) => one.id === other);
+  if (from < 0 || to < 0) return list;
+  return list.toSpliced(from, 1).toSpliced(to, 0, list[from]);
 }

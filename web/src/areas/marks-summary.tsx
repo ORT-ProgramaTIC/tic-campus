@@ -402,9 +402,7 @@ function ActivityRow({
         </span>
         <div className="flex gap-2 empty:hidden max-sm:order-last max-sm:w-full">
           {!activity.published && !own && (
-            <span className={`${PILL} ${STATE_TONE.Borrador}`}>
-              Sin publicar
-            </span>
+            <span className={`${PILL} ${STATE_TONE.Oculto}`}>Sin publicar</span>
           )}
           {inRevision && (
             <span className={`${PILL} ${STATE_TONE.Programada}`}>

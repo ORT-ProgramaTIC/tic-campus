@@ -110,7 +110,7 @@ function Marking({
             Notas de {rotationName(course)}
           </h1>
           <span
-            className={`${PILL} ${publishedAt ? STATE_TONE.Publicada : STATE_TONE.Borrador}`}
+            className={`${PILL} ${publishedAt ? STATE_TONE.Publicada : STATE_TONE.Oculto}`}
           >
             {publishedAt ? "Publicadas" : "Sin publicar"}
           </span>

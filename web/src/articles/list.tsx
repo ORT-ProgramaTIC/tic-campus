@@ -135,7 +135,7 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                       <ul className="order-last flex w-full flex-wrap gap-2 text-xs font-medium sm:order-none sm:w-auto">
                         {one.published && one.hasUnpublishedDraft && (
                           <li
-                            className={`rounded-full px-2.5 py-0.5 ${STATE_TONE.Borrador}`}
+                            className={`rounded-full px-2.5 py-0.5 ${STATE_TONE.Oculto}`}
                           >
                             Cambios sin publicar
                           </li>

@@ -343,8 +343,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   a Revisiones tab of its own. `campus.run_revision`; F29's table goes unused.
 - **A course's page is edited on the page (user, 2026-12-31), amends F14:** no Dashboard ›
   Página. "Editar página" on Materias › Home shows each article and activity as its state, and
-  opens the same menu as Dashboard › Artículos: publish, schedule, back to draft, nuevo,
-  opcional. Programa and Material are shown or hidden there; Notas keeps its switch in the
+  opens the same menu as Dashboard › Artículos: publish, schedule, hide, nuevo,
+  opcional. Arrows move one within its unit, for every course of the subject. A hidden one
+  reads "Oculto", not "Borrador". Programa and Material are shown or hidden there; Notas keeps its switch in the
   Dashboard. An activity already published can be hidden too: its repos stay, and marks already
   published keep showing and counting. Units keep the program's order, so F15's order and
   hiding per course go unused.
