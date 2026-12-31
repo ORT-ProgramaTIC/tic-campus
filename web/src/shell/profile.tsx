@@ -1,6 +1,7 @@
 import { LogOut } from "lucide-react";
 import { login } from "../api/client.ts";
 import { useLogout, useMe } from "../api/queries.ts";
+import { POPOVER } from "../panel.tsx";
 
 /** The caller's display name and initials, shared by the menu and the drawer. */
 export function useName() {
@@ -62,7 +63,7 @@ export function Profile() {
           // Popovers default to `inset: 0`, and that `left: 0` beats `right`.
           left: "auto",
         }}
-        className="m-0 mt-1 w-64 rounded-2xl border border-line bg-card p-2 text-ink shadow-lg"
+        className={`${POPOVER} w-64 bg-card p-2 text-ink`}
       >
         <div className="px-3 py-2">
           <p className="font-medium">{name}</p>

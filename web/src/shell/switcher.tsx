@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { NavLink } from "react-router";
+import { POPOVER } from "../panel.tsx";
 import type { Local } from "./nav.ts";
 
 /**
@@ -37,7 +38,7 @@ export function Switcher({
           top: "anchor(bottom)",
           left: "anchor(left)",
         }}
-        className="m-0 mt-1 w-64 rounded-2xl border border-line bg-card p-2 text-ink shadow-lg"
+        className={`${POPOVER} w-64 bg-card p-2 text-ink`}
       >
         {switcher.options.map((option) => (
           <NavLink
