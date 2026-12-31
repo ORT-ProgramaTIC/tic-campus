@@ -1,4 +1,9 @@
-import { redirect, useParams, type RouteObject } from "react-router";
+import {
+  redirect,
+  useNavigate,
+  useParams,
+  type RouteObject,
+} from "react-router";
 import {
   myOfferingsQuery,
   offeringQuery,
@@ -10,15 +15,15 @@ import type {
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
-import { CourseFilter } from "../course-filter.tsx";
+import { CourseSelect } from "../course-filter.tsx";
 import { Empty } from "../empty.tsx";
 import type { Handle, Local } from "../shell/nav.ts";
 
 /**
  * Materias: the caller's subjects, read-only, at F32's stable URL
  * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, the tabs
- * are the home's sections that are on (F14). Notas and Actividades filter by
- * course, for who is in several of one subject.
+ * are the home's sections that are on (F14). Each page is one course's: who is
+ * in several of one subject picks which.
  */
 
 /**
@@ -30,16 +35,11 @@ export const isProyecto = (offering: OfferingSummary) =>
   offering.subjectName === "Proyecto";
 
 /** Tab slug, label, and the home section that turns it on. */
-const TABS: {
-  slug: string;
-  label: string;
-  section?: Section;
-  byCourse?: boolean;
-}[] = [
+const TABS: { slug: string; label: string; section?: Section }[] = [
   { slug: "material", label: "Material", section: "articles" },
   // shortcut: always on; F52 gives activities a section of their own.
-  { slug: "actividades", label: "Actividades", byCourse: true },
-  { slug: "notas", label: "Notas", section: "marks", byCourse: true },
+  { slug: "actividades", label: "Actividades" },
+  { slug: "notas", label: "Notas", section: "marks" },
   { slug: "programa", label: "Programa", section: "program" },
   { slug: "links", label: "Links", section: "links" },
 ];
@@ -79,18 +79,20 @@ const local: Handle["local"] = (data, params): Local => {
 };
 
 function Tab() {
-  const { year, subject, tab } = useParams();
-  const { label, byCourse } = TABS.find((one) => one.slug === tab)!;
-  const mine = queryClient.getQueryData(myOfferingsQuery.queryKey) ?? [];
+  const { year, subject, offering, tab } = useParams();
+  const navigate = useNavigate();
+  const path = `/${year}/${subject}/`;
+  const courses = (
+    queryClient.getQueryData(myOfferingsQuery.queryKey) ?? []
+  ).filter((one) => one.path.startsWith(path));
   return (
-    <Empty title={label}>
-      {byCourse && (
-        <CourseFilter
-          courses={mine.filter((one) =>
-            one.path.startsWith(`/${year}/${subject}/`),
-          )}
-        />
-      )}
+    <Empty title={TABS.find((one) => one.slug === tab)!.label}>
+      <CourseSelect
+        courses={courses}
+        value={courses.find((one) => one.path === path + offering)}
+        // Same tab on the other course; its loader falls back if it is off.
+        onChange={(one) => one && void navigate(`${one.path}/${tab}`)}
+      />
     </Empty>
   );
 }

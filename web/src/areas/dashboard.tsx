@@ -14,7 +14,8 @@ import { isProyecto } from "./materias.tsx";
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
  * offerings; Actividades and Notas can be narrowed to one in the query:
- * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all).
+ * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). Página
+ * edits one course's page, picked the same way (none or unknown: the first).
  */
 
 const SUBJECT_TABS = [
@@ -24,7 +25,7 @@ const SUBJECT_TABS = [
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
   { slug: "revisiones", label: "Revisiones" },
-  { slug: "pagina", label: "Página" },
+  { slug: "pagina", label: "Página", screen: <Page /> },
 ];
 
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
@@ -86,6 +87,14 @@ function Marks() {
   return (
     <Empty title="Notas">
       <CourseFilter courses={useSubjectOfferings()} />
+    </Empty>
+  );
+}
+
+function Page() {
+  return (
+    <Empty title="Página">
+      <CourseFilter courses={useSubjectOfferings()} single />
     </Empty>
   );
 }
