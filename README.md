@@ -323,6 +323,7 @@ PUT    /api/subjects/:id/articles/:aid                 staff     guardar o publi
 GET    /api/subjects/:id/articles/:aid/versions/:vid   staff     el cuerpo de una revisión (F11)
 DELETE /api/subjects/:id/articles/:aid                 staff     archivar (F36)
 POST   /api/subjects/:id/articles/:aid/restore         staff     sacar del archivo
+PUT    /api/subjects/:id/activities/:n/instructions    staff     las instrucciones de una actividad (F52)
 GET    /api/subjects/:id/program                       staff     las unidades, de todos los años (F15)
 PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar, las del año en curso (F15)
 DELETE /api/subjects/:id/program/:unitId               staff     borrar una unidad (409 si está en uso)

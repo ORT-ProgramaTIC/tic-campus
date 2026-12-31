@@ -1,7 +1,11 @@
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.js";
 import { article, articleVersion } from "../db/schema/article.js";
-import { directoryUser } from "../db/schema/directory.js";
+import {
+  directoryActivity,
+  directoryActivityRun,
+  directoryUser,
+} from "../db/schema/directory.js";
 import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome } from "../db/schema/offering-home.js";
 import { programUnit } from "../db/schema/program-unit.js";
@@ -27,6 +31,9 @@ export interface ArticleSummary {
   year: number;
   /** What every version of one article shares: the first one's id. */
   family: string;
+  /** Whose instructions it is (F52): then the title, the courses and
+   *  `archivedAt` are the activity's. */
+  activityId: number | null;
   /** These three as last saved, published or not. */
   title: string;
   subtitle: string;
@@ -59,12 +66,19 @@ export async function listLibrary(
   db: Db,
   subjectId: number,
 ): Promise<ArticleSummary[]> {
-  const [rows, uses] = await Promise.all([
+  const [rows, uses, runs] = await Promise.all([
     db
       .select(SUMMARY)
       .from(article)
       .leftJoin(articleVersion, eq(articleVersion.id, article.draftVersionId))
-      .where(eq(article.subjectId, subjectId))
+      .leftJoin(directoryActivity, eq(directoryActivity.id, article.activityId))
+      .where(
+        and(
+          eq(article.subjectId, subjectId),
+          // An activity deleted in tic-registry takes its instructions along.
+          or(isNull(article.activityId), isNotNull(directoryActivity.id)),
+        ),
+      )
       .orderBy(article.position, article.createdAt),
     db
       .select({
@@ -88,23 +102,41 @@ export async function listLibrary(
         ),
       )
       .orderBy(offeringHome.offeringId),
+    db
+      .select({
+        articleId: article.id,
+        offeringId: directoryActivityRun.offeringId,
+        publishedAt: directoryActivityRun.publishedAt,
+      })
+      .from(directoryActivityRun)
+      .innerJoin(
+        article,
+        and(
+          eq(article.activityId, directoryActivityRun.activityId),
+          eq(article.subjectId, subjectId),
+        ),
+      )
+      .orderBy(directoryActivityRun.offeringId),
   ]);
   return rows.map(
     ({
       versionOf,
       draftTitle,
+      activityTitle,
+      activityArchivedAt,
       publishedVersionId,
       draftVersionId,
       ...row
     }) => ({
       ...row,
       family: versionOf ?? row.id,
-      title: draftTitle ?? row.title,
+      title: activityTitle ?? draftTitle ?? row.title,
+      archivedAt: activityArchivedAt ?? row.archivedAt,
       subtitle: row.subtitle ?? "",
       published: publishedVersionId !== null,
       hasUnpublishedDraft:
         draftVersionId !== null && draftVersionId !== publishedVersionId,
-      courses: uses
+      courses: [...uses, ...runs]
         .filter((use) => use.articleId === row.id)
         .map(({ offeringId, publishedAt }) => ({ offeringId, publishedAt })),
     }),
@@ -194,6 +226,52 @@ export interface ArticleInput {
 }
 
 /**
+ * Write an activity's instructions (F52), the first time or again. They are
+ * out as soon as they are saved: when a course sees them is its run's date.
+ */
+export async function saveInstructions(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+  actor: Actor,
+  input: ArticleInput,
+): Promise<{ id: string; draftId: string }> {
+  const [[activity], [written]] = await Promise.all([
+    db
+      .select({ title: directoryActivity.title })
+      .from(directoryActivity)
+      .where(
+        and(
+          eq(directoryActivity.id, activityId),
+          eq(directoryActivity.subjectId, subjectId),
+        ),
+      ),
+    db
+      .select({ id: article.id })
+      .from(article)
+      .where(eq(article.activityId, activityId)),
+  ]);
+  if (!activity) {
+    throw new ApiError(404, "not_found", "No encontramos esa actividad.");
+  }
+  return saveArticle(
+    db,
+    subjectId,
+    written?.id ?? null,
+    actor,
+    {
+      ...input,
+      title: activity.title,
+      publish: true,
+      courses: [],
+      leave: [],
+      versionOf: null,
+    },
+    activityId,
+  );
+}
+
+/**
  * Create an article (`id` null) or save one, with its courses, in one
  * transaction: a half-saved panel would publish a text in the wrong course.
  *
@@ -206,6 +284,7 @@ export async function saveArticle(
   id: string | null,
   actor: Actor,
   input: ArticleInput,
+  activityId: number | null = null,
 ): Promise<{ id: string; draftId: string }> {
   const year = await openYear(db, subjectId);
   await checkParts(db, subjectId, year, input);
@@ -230,8 +309,8 @@ export async function saveArticle(
 
   return db.transaction(async (tx) => {
     const found = id
-      ? await lockWritable(tx, subjectId, year, id)
-      : await insertArticle(tx, subjectId, year, input);
+      ? await lockWritable(tx, subjectId, year, id, activityId)
+      : await insertArticle(tx, subjectId, year, input, activityId);
     const [draft] = found.draftVersionId
       ? await tx
           .select()
@@ -334,6 +413,7 @@ async function lockWritable(
   subjectId: number,
   year: number,
   id: string,
+  activityId: number | null,
 ) {
   const [found] = await tx
     .select()
@@ -343,6 +423,10 @@ async function lockWritable(
         eq(article.id, id),
         eq(article.subjectId, subjectId),
         isNull(article.archivedAt),
+        // An activity's is written only through `saveInstructions`.
+        activityId === null
+          ? isNull(article.activityId)
+          : eq(article.activityId, activityId),
       ),
     )
     .for("update");
@@ -363,6 +447,7 @@ async function insertArticle(
   subjectId: number,
   year: number,
   { title, versionOf }: ArticleInput,
+  activityId: number | null,
 ) {
   let family: string | null = null;
   let base = slugify(title).slice(0, 70) || "articulo";
@@ -398,6 +483,7 @@ async function insertArticle(
         subjectId,
         year,
         versionOf: family,
+        activityId,
         slug: n === 1 ? base : `${base}-${n}`,
         title,
         position: sql`(select coalesce(max(position), -1) + 1 from ${article}
@@ -454,6 +540,7 @@ export async function setArchived(
         eq(article.id, id),
         eq(article.subjectId, subjectId),
         eq(article.year, year),
+        isNull(article.activityId),
         archived ? isNull(article.archivedAt) : isNotNull(article.archivedAt),
       ),
     )
@@ -526,6 +613,9 @@ const SUMMARY = {
   slug: article.slug,
   year: article.year,
   versionOf: article.versionOf,
+  activityId: article.activityId,
+  activityTitle: directoryActivity.title,
+  activityArchivedAt: directoryActivity.archivedAt,
   title: article.title,
   draftTitle: articleVersion.title,
   subtitle: articleVersion.subtitle,

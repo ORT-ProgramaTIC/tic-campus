@@ -1,13 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { activitiesQuery, useCreateActivity } from "../api/queries.ts";
-import type { Activity, MyOffering, RepoResource } from "../api/types.ts";
+import {
+  activitiesQuery,
+  articlesQuery,
+  programQuery,
+  useCreateActivity,
+  useSaveInstructions,
+} from "../api/queries.ts";
+import type {
+  Activity,
+  Article,
+  MyOffering,
+  RepoResource,
+  Unit,
+} from "../api/types.ts";
+import { ContentFields, useUnsaved } from "../articles/content.tsx";
+import { unitLabel, type Content } from "../articles/state.ts";
 import { rotationName } from "../labels.ts";
+import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, toInstant, today } from "./dates.ts";
 import { TeamFields, TemplateField } from "./fields.tsx";
+import { useInstructions } from "./instructions.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
 import { families, familyOf, suggestSlug } from "./versions.ts";
 
@@ -16,13 +32,21 @@ import { families, familyOf, suggestSlug } from "./versions.ts";
  * what was typed lives in this component, so every step is one `draft`.
  */
 
-const STEPS = ["Actividad", "Modalidad", "Repositorio", "Cursos", "Revisar"];
+const STEPS = [
+  "Actividad",
+  "Instrucciones",
+  "Modalidad",
+  "Repositorio",
+  "Cursos",
+  "Revisar",
+];
 
 interface Draft {
   /** The version this one starts from; null starts blank. */
   from: Activity | null;
   title: string;
-  description: string;
+  /** Null follows the version it starts from, until something is changed. */
+  content: Content | null;
   version: string;
   kind: Activity["kind"];
   studentsForm: boolean;
@@ -41,7 +65,7 @@ interface Draft {
 const blank = (year: string): Draft => ({
   from: null,
   title: "",
-  description: "",
+  content: null,
   version: year,
   kind: "individual",
   studentsForm: false,
@@ -59,7 +83,6 @@ function versionOf(from: Activity, all: Activity[], year: string): Draft {
     ...blank(year),
     from,
     title: from.title,
-    description: from.description,
     version: taken(from, all).has(year) ? "" : year,
     kind: from.kind,
     studentsForm: from.students_form_teams,
@@ -86,7 +109,11 @@ const dueOf = (draft: Draft, course: Draft["courses"][number]) =>
   toInstant(course.due ?? draft.due);
 
 export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
-  const { data, error } = useQuery(activitiesQuery);
+  const { subjectId } = offerings[0];
+  const activities = useQuery(activitiesQuery);
+  const articles = useQuery(articlesQuery(subjectId));
+  const program = useQuery(programQuery(subjectId));
+  const error = activities.error ?? articles.error ?? program.error;
   const from = Number(useSearchParams()[0].get("desde"));
   const year = useParams().year!;
 
@@ -97,14 +124,16 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       </p>
     );
   }
-  if (!data) return null;
-  const all = data.filter((one) => one.subject_id === offerings[0].subjectId);
+  if (!activities.data || !articles.data || !program.data) return null;
+  const all = activities.data.filter((one) => one.subject_id === subjectId);
   const start = all.find((one) => one.id === from);
   return (
     <Wizard
       // Another "Nueva versión" starts over.
       key={from}
       all={all}
+      articles={articles.data}
+      program={program.data}
       year={year}
       offerings={offerings}
       initial={start ? versionOf(start, all, year) : blank(year)}
@@ -114,11 +143,15 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
 
 function Wizard({
   all,
+  articles,
+  program,
   year,
   offerings,
   initial,
 }: {
   all: Activity[];
+  articles: Article[];
+  program: Unit[];
   year: string;
   offerings: MyOffering[];
   initial: Draft;
@@ -127,38 +160,64 @@ function Wizard({
   const [step, setStep] = useState(0);
   const last = step === STEPS.length - 1;
   const create = useCreateActivity();
-  const navigate = useNavigate();
   const subjectId = offerings[0].subjectId;
+  const instructions = useSaveInstructions(subjectId);
+  /** Created, and its instructions not saved: only that is left to do. */
+  const [made, setMade] = useState<number | null>(null);
+  const pending = create.isPending || instructions.isPending;
+  const navigate = useNavigate();
+  const copied = useInstructions(
+    subjectId,
+    Number(year),
+    draft.from,
+    articles,
+    program,
+  );
+  const content = draft.content ?? copied.content;
+  const units = program.filter((one) => one.year === Number(year));
+  const leaving = useUnsaved(draft !== initial);
 
-  const save = (published_at: string | null) => {
+  const save = async (published_at: string | null) => {
+    if (!content) return;
     const team = draft.kind === "team";
-    create.mutate(
-      {
-        subject_id: subjectId,
-        title: draft.title.trim(),
-        description: draft.description.trim(),
-        slug: slugOf(draft, all),
-        kind: draft.kind,
-        resources: draft.resources,
-        students_form_teams: team && draft.studentsForm,
-        max_team_size: team && draft.maxSize ? Number(draft.maxSize) : null,
-        version: draft.version.trim(),
-        version_of: draft.from && familyOf(draft.from),
-        runs: draft.courses.map((one) => ({
-          offering_id: one.id,
-          due_at: dueOf(draft, one),
-          published_at,
-        })),
-      },
-      { onSuccess: () => navigate("..", { relative: "path" }) },
-    );
+    try {
+      const activityId =
+        made ??
+        (
+          await create.mutateAsync({
+            subject_id: subjectId,
+            title: draft.title.trim(),
+            slug: slugOf(draft, all),
+            kind: draft.kind,
+            resources: draft.resources,
+            students_form_teams: team && draft.studentsForm,
+            max_team_size: team && draft.maxSize ? Number(draft.maxSize) : null,
+            version: draft.version.trim(),
+            version_of: draft.from && familyOf(draft.from),
+            runs: draft.courses.map((one) => ({
+              offering_id: one.id,
+              due_at: dueOf(draft, one),
+              published_at,
+            })),
+          })
+        ).id;
+      setMade(activityId);
+      await instructions.mutateAsync({
+        activityId,
+        body: { ...content, baseVersionId: null },
+      });
+    } catch {
+      return; // Each one's `error` is on screen.
+    }
+    leaving.current = true;
+    void navigate("..", { relative: "path" });
   };
 
   const next = (event: FormEvent) => {
     event.preventDefault();
     if (!last) setStep(step + 1);
-    else if (draft.publishAt === null) save(new Date().toISOString());
-    else save(toInstant(draft.publishAt));
+    else if (draft.publishAt === null) void save(new Date().toISOString());
+    else void save(toInstant(draft.publishAt));
   };
 
   return (
@@ -171,7 +230,7 @@ function Wizard({
           Cancelar
         </Link>
       </div>
-      <Steps step={step} go={setStep} />
+      <Steps step={step} go={setStep} locked={made !== null} />
       <form onSubmit={next} className="mt-8">
         <h2 className="text-lg font-semibold">{STEPS[step]}</h2>
         <div className="mt-4 min-h-64">
@@ -183,8 +242,24 @@ function Wizard({
               setDraft={setDraft}
             />
           )}
-          {step === 1 && <GroupsStep draft={draft} setDraft={setDraft} />}
-          {step === 2 && (
+          {step === 1 && copied.error && <Problem error={copied.error} />}
+          {step === 1 && content && (
+            <div className="space-y-5">
+              <ContentFields
+                subjectId={subjectId}
+                units={units}
+                value={content}
+                onChange={(change) =>
+                  setDraft((now) => ({
+                    ...now,
+                    content: { ...(now.content ?? content), ...change },
+                  }))
+                }
+              />
+            </div>
+          )}
+          {step === 2 && <GroupsStep draft={draft} setDraft={setDraft} />}
+          {step === 3 && (
             <RepoStep
               all={all}
               subjectId={subjectId}
@@ -192,16 +267,18 @@ function Wizard({
               setDraft={setDraft}
             />
           )}
-          {step === 3 && (
+          {step === 4 && (
             <CoursesStep
               offerings={offerings}
               draft={draft}
               setDraft={setDraft}
             />
           )}
-          {step === 4 && (
+          {step === 5 && (
             <ReviewStep
               all={all}
+              unit={unitLabel(content?.unitId ?? null, units)}
+              written={!!content?.body.trim()}
               offerings={offerings}
               draft={draft}
               setDraft={setDraft}
@@ -213,8 +290,14 @@ function Wizard({
             {create.error.message}
           </p>
         )}
+        {last && instructions.error && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            La actividad se creó, pero sus instrucciones no se guardaron:{" "}
+            {instructions.error.message}
+          </p>
+        )}
         <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-6">
-          {step > 0 ? (
+          {step > 0 && made === null ? (
             <button
               type="button"
               onClick={() => setStep(step - 1)}
@@ -226,11 +309,11 @@ function Wizard({
             <span />
           )}
           <div className="ml-auto flex flex-wrap justify-end gap-3">
-            {last && (
+            {last && made === null && (
               <button
                 type="button"
-                disabled={create.isPending}
-                onClick={() => save(null)}
+                disabled={pending}
+                onClick={() => void save(null)}
                 className={SECONDARY}
               >
                 Guardar borrador
@@ -238,7 +321,7 @@ function Wizard({
             )}
             <button
               type="submit"
-              disabled={create.isPending}
+              disabled={pending || (step === 1 && !content)}
               // The second half of a double click on Siguiente lands on
               // Publicar, which takes its place.
               onClick={(event) => event.detail > 1 && event.preventDefault()}
@@ -246,9 +329,11 @@ function Wizard({
             >
               {!last
                 ? "Siguiente"
-                : draft.publishAt === null
-                  ? "Publicar"
-                  : "Programar"}
+                : made !== null
+                  ? "Guardar instrucciones"
+                  : draft.publishAt === null
+                    ? "Publicar"
+                    : "Programar"}
             </button>
           </div>
         </div>
@@ -258,7 +343,15 @@ function Wizard({
 }
 
 /** The numbered queue: done, current, to come. A done one goes back to it. */
-function Steps({ step, go }: { step: number; go: (to: number) => void }) {
+function Steps({
+  step,
+  go,
+  locked,
+}: {
+  step: number;
+  go: (to: number) => void;
+  locked: boolean;
+}) {
   return (
     <ol className="mt-6 flex">
       {STEPS.map((label, i) => (
@@ -275,7 +368,7 @@ function Steps({ step, go }: { step: number; go: (to: number) => void }) {
           )}
           <button
             type="button"
-            disabled={i >= step}
+            disabled={i >= step || locked}
             onClick={() => go(i)}
             className="group relative z-1 flex flex-col items-center gap-2"
           >
@@ -399,17 +492,6 @@ function ActivityStep({
           required
           pattern=".*\S.*"
           maxLength={200}
-          className={FIELD}
-        />
-      </label>
-      <label className="block text-sm font-medium">
-        Descripción <span className="text-ink-muted">(opcional)</span>
-        <textarea
-          value={draft.description}
-          onChange={(event) =>
-            setDraft({ ...draft, description: event.target.value })
-          }
-          rows={4}
           className={FIELD}
         />
       </label>
@@ -595,11 +677,15 @@ function CoursesStep({
 
 function ReviewStep({
   all,
+  unit,
+  written,
   offerings,
   draft,
   setDraft,
 }: {
   all: Activity[];
+  unit: string;
+  written: boolean;
   offerings: MyOffering[];
   draft: Draft;
   setDraft: (draft: Draft) => void;
@@ -608,7 +694,8 @@ function ReviewStep({
   const rows: [string, ReactNode][] = [
     ["Título", draft.title],
     ["Versión", draft.version],
-    ["Descripción", draft.description.trim() || "—"],
+    ["Unidad", unit],
+    ["Instrucciones", written ? "Escritas" : "Vacías"],
     [
       "Modalidad",
       draft.kind === "individual"

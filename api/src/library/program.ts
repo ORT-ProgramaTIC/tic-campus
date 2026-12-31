@@ -1,6 +1,9 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { directoryOffering } from "../db/schema/directory.js";
+import {
+  directoryActivity,
+  directoryOffering,
+} from "../db/schema/directory.js";
 import { article } from "../db/schema/article.js";
 import { offeringHome } from "../db/schema/offering-home.js";
 import { programUnit } from "../db/schema/program-unit.js";
@@ -159,6 +162,18 @@ export async function deleteUnit(
   unitId: string,
 ): Promise<void> {
   const year = await openYear(db, subjectId);
+  // The instructions of an activity since deleted are on no screen to be moved.
+  await db
+    .update(article)
+    .set({ programUnitId: null })
+    .where(
+      and(
+        eq(article.programUnitId, unitId),
+        isNotNull(article.activityId),
+        sql`not exists (select 1 from ${directoryActivity}
+          where ${directoryActivity.id} = ${article.activityId})`,
+      ),
+    );
   const inUse = await db
     .select({ one: article.id })
     .from(article)
@@ -168,7 +183,7 @@ export async function deleteUnit(
     throw new ApiError(
       409,
       "unit_in_use",
-      "Esa unidad tiene artículos. Movelos a otra unidad antes de borrarla.",
+      "Esa unidad tiene artículos o actividades. Movelos a otra unidad antes de borrarla.",
     );
   }
 

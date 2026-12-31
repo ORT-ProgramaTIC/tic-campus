@@ -200,6 +200,15 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **The token (user, 2026-12-30):** campus's own client credentials, with the one scope
   `activities:act`, naming the signed-in person on each call. tic-registry decides what they may
   do (its F5). `api/src/registry.ts` relays `/api/registry/<path>` to its `/campus/<path>`.
+- **Every activity has instructions (user, 2026-12-31), amends decision 3's "may have no
+  article".** They are one article tied to it (`article.activity_id`, unique): subtitle,
+  image, unit and text, any of them empty, written in the wizard's second step and copied by a
+  new version. Its title, courses, dates and archive are tic-registry's, read live from
+  `directory.activity` and `directory.activity_run`. They have no draft of their own: a course
+  sees them from its run's date. The activity is created first, so a failed second save leaves
+  one with none, which the wizard retries and the activity's page can write later. One made in
+  BurocraTIC starts from its description. One of a past year takes no new course here: a new
+  version does.
 - **To settle while building:** whether 2026 Proyecto's grade table (F46) touches `result` at all; and what the gradebook's
   columns are ordered by once they are runs, not articles.
 

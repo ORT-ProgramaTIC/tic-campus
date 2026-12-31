@@ -148,6 +148,13 @@
       "when": 1798726959705,
       "tag": "0020_the_article_year",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798728691957,
+      "tag": "0021_the_activity_instructions",
+      "breakpoints": true
     }
   ]
 }

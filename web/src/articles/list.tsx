@@ -117,11 +117,21 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                         <span className="font-medium">{one.title}</span>
                       ) : (
                         <Link
-                          to={one.id}
+                          to={
+                            one.activityId
+                              ? `../actividades/${one.activityId}`
+                              : one.id
+                          }
+                          relative="path"
                           className="font-medium wrap-break-word hover:text-lilac-700"
                         >
                           {one.title}
                         </Link>
+                      )}
+                      {one.activityId && (
+                        <span className="ml-2 rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700">
+                          Actividad
+                        </span>
                       )}
                       {one.subtitle && (
                         <p className="text-sm wrap-break-word text-ink-muted">
@@ -182,26 +192,36 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                       </div>
                     )}
                     {view === "anteriores" && !current.has(one.family) && (
-                      <Link to={`nuevo?desde=${one.id}`} className={LINK}>
+                      <Link
+                        to={
+                          one.activityId
+                            ? `../actividades/nueva?desde=${one.activityId}`
+                            : `nuevo?desde=${one.id}`
+                        }
+                        relative="path"
+                        className={LINK}
+                      >
                         <Copy className="size-4" aria-hidden />
                         Nueva versión
                       </Link>
                     )}
-                    {view === "archivadas" && one.year === year && (
-                      <button
-                        type="button"
-                        disabled={change.isPending}
-                        onClick={() =>
-                          change.mutate({
-                            method: "POST",
-                            path: `${one.id}/restore`,
-                          })
-                        }
-                        className={LINK}
-                      >
-                        Restaurar
-                      </button>
-                    )}
+                    {view === "archivadas" &&
+                      one.year === year &&
+                      !one.activityId && (
+                        <button
+                          type="button"
+                          disabled={change.isPending}
+                          onClick={() =>
+                            change.mutate({
+                              method: "POST",
+                              path: `${one.id}/restore`,
+                            })
+                          }
+                          className={LINK}
+                        >
+                          Restaurar
+                        </button>
+                      )}
                   </li>
                 ))}
               </ul>

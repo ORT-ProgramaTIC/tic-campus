@@ -354,13 +354,19 @@ export function useSaveIntensification() {
   });
 }
 
+/** And the articles, which list an activity's instructions with its dates. */
+const readActivitiesAgain = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+    client.invalidateQueries({ queryKey: ["articles"] }),
+  ]);
+
 export function useCreateActivity() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: NewActivity) =>
       api<Activity>("POST", "/api/registry/activities", body),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+    onSuccess: () => readActivitiesAgain(client),
   });
 }
 
@@ -378,8 +384,38 @@ export function useActivityChange() {
       path: string;
       body?: unknown;
     }) => api(method, `/api/registry${path}`, body),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+    onSuccess: () => readActivitiesAgain(client),
+  });
+}
+
+/** An activity's instructions (F52), created by the first save. */
+export function useSaveInstructions(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      activityId,
+      body,
+    }: {
+      activityId: number;
+      body: Pick<
+        ArticleBody,
+        "subtitle" | "imageId" | "unitId" | "body" | "baseVersionId"
+      >;
+    }) =>
+      api<{ id: string; draftId: string }>(
+        "PUT",
+        `/api/subjects/${subjectId}/activities/${activityId}/instructions`,
+        body,
+      ),
+    onSuccess: ({ id }) =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: articlesQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({
+          queryKey: articleQuery(subjectId, id).queryKey,
+        }),
+      ]),
   });
 }
 

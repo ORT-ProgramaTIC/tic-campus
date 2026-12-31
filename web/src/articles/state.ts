@@ -1,4 +1,4 @@
-import type { Article, Unit } from "../api/types.ts";
+import type { Article, ArticleDetail, Unit } from "../api/types.ts";
 
 /** Whether a course sees it: its own date, and a text that was published. */
 export function stateIn(
@@ -44,4 +44,48 @@ export function byUnit(articles: Article[], units: Unit[]): Group[] {
       ];
     })
     .filter((group) => group.articles.length > 0);
+}
+
+export interface Content {
+  subtitle: string;
+  imageId: string | null;
+  unitId: string | null;
+  body: string;
+}
+
+export const EMPTY: Content = {
+  subtitle: "",
+  imageId: null,
+  unitId: null,
+  body: "",
+};
+
+/** To edit it in `year`: another year's unit becomes the one of that name. */
+export function contentOf(
+  found: Pick<ArticleDetail, "subtitle" | "imageId" | "unitId" | "draft">,
+  program: Unit[],
+  year: number,
+): Content {
+  const unit = program.find((one) => one.id === found.unitId);
+  return {
+    subtitle: found.subtitle,
+    imageId: found.imageId,
+    unitId:
+      program.find(
+        (one) =>
+          one.year === year &&
+          (unit?.year === year
+            ? one.id === unit.id
+            : one.title === unit?.title),
+      )?.id ?? null,
+    body: found.draft?.body ?? "",
+  };
+}
+
+/** "2. Consultas SQL", numbered as in its own year's program. */
+export function unitLabel(unitId: string | null, program: Unit[]) {
+  const unit = program.find((one) => one.id === unitId);
+  if (!unit) return "Sin unidad";
+  const at = program.filter((one) => one.year === unit.year).indexOf(unit);
+  return `${at + 1}. ${unit.title}`;
 }

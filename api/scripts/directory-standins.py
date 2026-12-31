@@ -67,6 +67,9 @@ CAMPUS_VIEWS: tuple[str, ...] = (
     "project",
     "project_member",
     "offering_time_slot",
+    # F52: an activity's instructions take their title, courses and dates from these.
+    "activity",
+    "activity_run",
 )
 
 # Where the closure below starts: every base table those views select from, named
@@ -91,6 +94,8 @@ SEED_TABLES: tuple[str, ...] = (
     "project",
     "project_member",
     "offering_time_slot",
+    "activity",
+    "activity_run",
 )
 
 # Hashed into the provenance file so `db:stubs:check` can tell "nobody regenerated" from
@@ -102,6 +107,7 @@ UPSTREAM_SOURCES: tuple[str, ...] = (
     "tic_directory/models/base.py",
     "tic_directory/models/enums.py",
     "tic_directory/models/project.py",
+    "tic_directory/models/activity.py",
     "tic_directory/settings_db.py",
 )
 

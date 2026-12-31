@@ -1,8 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { activitiesQuery, useOfferings } from "../api/queries.ts";
+import {
+  activitiesQuery,
+  articlesQuery,
+  programQuery,
+  useOfferings,
+} from "../api/queries.ts";
 import type { ActivityRun, MyOffering } from "../api/types.ts";
+import { unitLabel } from "../articles/state.ts";
 import { CourseFilter, useCourse } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
@@ -26,6 +32,14 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
   const view = VIEWS.includes(asked) ? asked : "actuales";
 
   const subjectId = offerings[0].subjectId;
+  const articles = useQuery(articlesQuery(subjectId));
+  const program = useQuery(programQuery(subjectId));
+  const unitOf = (activityId: number) =>
+    unitLabel(
+      articles.data?.find((one) => one.activityId === activityId)?.unitId ??
+        null,
+      program.data ?? [],
+    );
   const courses = new Map(
     [...(everyone.data ?? []), ...offerings]
       .filter((one) => one.subjectId === subjectId)
@@ -46,7 +60,10 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
   const shown = all.filter((family) =>
     family.versions.some((one) => viewOf(one, thisYear) === view),
   );
-  const error = activities.error ?? everyone.error;
+  const error =
+    activities.error ?? everyone.error ?? articles.error ?? program.error;
+  const ready =
+    activities.data && everyone.data && articles.data && program.data;
 
   return (
     <section className="rounded-3xl border border-line bg-card p-6">
@@ -87,7 +104,7 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
           {error.message}
         </p>
       )}
-      {!error && !activities.isPending && !everyone.isPending && (
+      {!error && ready && (
         <ul className="mt-4 divide-y divide-line">
           {shown.map((family) => (
             <li key={family.id} className="py-4">
@@ -119,8 +136,11 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
                           {one.version}
                         </Link>
                       </span>
-                      <span className="shrink-0 text-ink-muted sm:w-24">
+                      <span className="min-w-0 flex-1 text-ink-muted sm:w-48 sm:flex-none">
                         {one.kind === "team" ? "En equipos" : "Individual"}
+                        <span className="block wrap-break-word">
+                          {unitOf(one.id)}
+                        </span>
                       </span>
                       {/* On a phone, one boxed row per course under the rest. */}
                       <ul className="order-last w-full divide-y divide-line rounded-xl border border-line sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:space-y-1 sm:divide-y-0 sm:border-0">

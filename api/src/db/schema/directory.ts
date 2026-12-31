@@ -303,3 +303,27 @@ export const directoryProjectMember = directory
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull(),
   })
   .existing();
+
+/**
+ * tic-registry's activities, and the offerings that run them (F52). Read here
+ * for what an activity's instructions take from it; every write goes through
+ * its API (`registry.ts`).
+ */
+export const directoryActivity = directory
+  .view("activity", {
+    id: integer("id").notNull(),
+    subjectId: integer("subject_id").notNull(),
+    title: text("title").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  })
+  .existing();
+
+/** `publishedAt` null is a draft; a future one is scheduled. */
+export const directoryActivityRun = directory
+  .view("activity_run", {
+    id: integer("id").notNull(),
+    activityId: integer("activity_id").notNull(),
+    offeringId: integer("offering_id").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  })
+  .existing();

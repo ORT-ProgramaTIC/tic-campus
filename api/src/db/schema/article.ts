@@ -46,6 +46,10 @@ export const article = campus.table(
     year: integer("year").notNull(),
     /** The first year's article, on every later version of it. */
     versionOf: uuid("version_of").references((): AnyPgColumn => article.id),
+    /** Set on an activity's instructions (F52): `directory.activity.id`. Its
+     *  title, courses and dates are tic-registry's. No foreign key, which would
+     *  keep tic-registry from deleting an activity nobody accepted. */
+    activityId: integer("activity_id").unique(),
     /** Null is "no unit yet". */
     programUnitId: uuid("program_unit_id").references(() => programUnit.id),
     /** Within the subject's year; no unique, as in `program_unit`. */

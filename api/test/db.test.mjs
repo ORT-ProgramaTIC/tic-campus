@@ -26,6 +26,7 @@ import {
   readArticle,
   readVersion,
   saveArticle,
+  saveInstructions,
   setArchived,
 } from "../dist/library/articles.js";
 import {
@@ -748,6 +749,88 @@ test(
       });
       assert.equal(await read(), null, "out of the course");
       await setArchived(db, ids.subject, id, true);
+    });
+
+    await t.test("an activity's instructions follow the activity", async () => {
+      const one = async (sql, values) =>
+        (await root.query(sql, values)).rows[0];
+      const activity = await one(
+        `insert into activity (subject_id, title, slug, kind)
+         values ($1, 'TP 1', 'tp1', 'individual') returning id`,
+        [ids.subject],
+      );
+      await root.query(
+        `insert into activity_run (activity_id, subject_id, offering_id, published_at)
+         values ($1, $2, $3, $4)`,
+        [activity.id, ids.subject, ids.current, PUBLISHED],
+      );
+      const program = await writeProgram(
+        db,
+        ids.subject,
+        (await readProgram(db, ids.subject))
+          .filter((unit) => unit.year === 2027)
+          .concat({ title: "Del TP", contents: "" }),
+      );
+      const unit = program.find((one) => one.title === "Del TP");
+      const write = (input, subject = ids.subject) =>
+        saveInstructions(
+          db,
+          subject,
+          activity.id,
+          actor(ids.teacher, ["teacher"]),
+          {
+            subtitle: "",
+            imageId: null,
+            body: "",
+            unitId: unit.id,
+            baseVersionId: null,
+            ...input,
+          },
+        );
+      const listed = async () =>
+        (await listLibrary(db, ids.subject)).find(
+          (row) => row.activityId === activity.id,
+        );
+
+      const first = await write({});
+      await root.query("update activity set title = 'TP uno' where id = $1", [
+        activity.id,
+      ]);
+      const found = await listed();
+      assert.equal(found.title, "TP uno", "tic-registry's, as it is now");
+      assert.equal(found.published, true);
+      assert.deepEqual(found.courses, [
+        { offeringId: ids.current, publishedAt: PUBLISHED },
+      ]);
+
+      const second = await write({
+        body: "Hacer",
+        baseVersionId: first.draftId,
+      });
+      assert.equal(second.id, first.id, "one per activity");
+      await assert.rejects(write({ body: "Otra" }), { code: "stale_draft" });
+      await assert.rejects(write({}, 999999), {
+        status: 404,
+      });
+
+      // Its title, courses and archive are not the library's to change.
+      await assert.rejects(
+        save(first.id, { title: "Mío", baseVersionId: second.draftId }),
+        { status: 404 },
+      );
+      await assert.rejects(setArchived(db, ids.subject, first.id, true), {
+        status: 404,
+      });
+
+      await assert.rejects(deleteUnit(db, ids.subject, unit.id), {
+        code: "unit_in_use",
+      });
+      await root.query("delete from activity_run where activity_id = $1", [
+        activity.id,
+      ]);
+      await root.query("delete from activity where id = $1", [activity.id]);
+      assert.equal(await listed(), undefined, "gone with it");
+      await deleteUnit(db, ids.subject, unit.id);
     });
 
     // F9. The only place the new table's GRANT is exercised at all: every call

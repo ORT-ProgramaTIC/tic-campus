@@ -59,6 +59,8 @@ export interface Article {
   year: number;
   /** What every version of one article shares. */
   family: string;
+  /** Set on an activity's instructions: its title and courses are that one's. */
+  activityId: number | null;
   title: string;
   subtitle: string;
   imageId: string | null;
@@ -368,7 +370,6 @@ export interface Templates {
 export interface NewActivity {
   subject_id: number;
   title: string;
-  description: string;
   slug: string;
   kind: "team" | "individual";
   resources: RepoResource[];
@@ -387,6 +388,7 @@ export interface Activity {
   id: number;
   subject_id: number;
   title: string;
+  /** BurocraTIC's; here the instructions took its place. */
   description: string;
   slug: string;
   kind: "team" | "individual";

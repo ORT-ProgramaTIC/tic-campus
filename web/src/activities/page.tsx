@@ -4,14 +4,21 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   activitiesQuery,
+  articlesQuery,
   useActivityChange,
   useOfferings,
 } from "../api/queries.ts";
-import type { Activity, ActivityRun, MyOffering } from "../api/types.ts";
+import type {
+  Activity,
+  ActivityRun,
+  Article,
+  MyOffering,
+} from "../api/types.ts";
 import { ConfirmButton } from "../confirm.tsx";
 import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
+import { Instructions } from "./instructions.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, formatDue, toInstant, today, toLocal } from "./dates.ts";
 import { TeamFields, TemplateField } from "./fields.tsx";
@@ -24,11 +31,16 @@ export const LINK =
 
 /** One version of an activity: what it is, and the courses that run it. */
 export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
-  const { data, error } = useQuery(activitiesQuery);
+  const { subjectId } = offerings[0];
+  const activities = useQuery(activitiesQuery);
+  const articles = useQuery(articlesQuery(subjectId));
+  const { data } = activities;
+  const error = activities.error ?? articles.error;
   const id = Number(useParams().activity);
   const activity = data?.find(
-    (one) => one.id === id && one.subject_id === offerings[0].subjectId,
+    (one) => one.id === id && one.subject_id === subjectId,
   );
+  const article = articles.data?.find((one) => one.activityId === id);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -46,11 +58,20 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
           No existe esa actividad.
         </p>
       )}
-      {activity && (
+      {activity && articles.data && (
         // Another activity starts with its forms closed.
         <div key={id} className="space-y-4">
           <Details activity={activity} />
-          <Courses activity={activity} offerings={offerings} />
+          <Instructions
+            activity={activity}
+            offerings={offerings}
+            article={article}
+          />
+          <Courses
+            activity={activity}
+            offerings={offerings}
+            closed={!!article && article.year !== offerings[0].year}
+          />
         </div>
       )}
     </div>
@@ -66,7 +87,6 @@ function Details({ activity }: { activity: Activity }) {
     run.groups.some((group) => group.accepted_at),
   );
   const rows: [string, ReactNode][] = [
-    ["Descripción", activity.description || "—"],
     [
       "Modalidad",
       activity.kind === "individual"
@@ -176,7 +196,6 @@ function DetailsForm({
   const [draft, setDraft] = useState({
     title: activity.title,
     version: activity.version,
-    description: activity.description,
     studentsForm: activity.students_form_teams,
     maxSize: String(activity.max_team_size ?? ""),
     resources: activity.resources,
@@ -191,7 +210,6 @@ function DetailsForm({
         body: {
           title: draft.title.trim(),
           version: draft.version.trim(),
-          description: draft.description.trim(),
           resources: draft.resources,
           ...(activity.kind === "team" && {
             students_form_teams: draft.studentsForm,
@@ -233,17 +251,6 @@ function DetailsForm({
           />
         </label>
       </div>
-      <label className="block text-sm font-medium">
-        Descripción <span className="text-ink-muted">(opcional)</span>
-        <textarea
-          value={draft.description}
-          onChange={(event) =>
-            setDraft({ ...draft, description: event.target.value })
-          }
-          rows={4}
-          className={FIELD}
-        />
-      </label>
       {activity.kind === "team" && (
         <TeamFields
           studentsForm={draft.studentsForm}
@@ -285,9 +292,12 @@ function FormButtons({
 function Courses({
   activity,
   offerings,
+  closed,
 }: {
   activity: Activity;
   offerings: MyOffering[];
+  /** Of a past year: another course takes a new version. */
+  closed: boolean;
 }) {
   const everyone = useOfferings();
   // A run's id, or "new".
@@ -386,16 +396,19 @@ function Courses({
           </li>
         )}
       </ul>
-      {!activity.archived_at && missing.length > 0 && open !== "new" && (
-        <button
-          type="button"
-          onClick={() => setOpen("new")}
-          className={`${LINK} mt-3`}
-        >
-          <Plus className="size-4" aria-hidden />
-          Agregar curso
-        </button>
-      )}
+      {!activity.archived_at &&
+        !closed &&
+        missing.length > 0 &&
+        open !== "new" && (
+          <button
+            type="button"
+            onClick={() => setOpen("new")}
+            className={`${LINK} mt-3`}
+          >
+            <Plus className="size-4" aria-hidden />
+            Agregar curso
+          </button>
+        )}
     </section>
   );
 }

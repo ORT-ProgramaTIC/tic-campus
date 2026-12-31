@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Link,
-  useBlocker,
+  Navigate,
   useNavigate,
   useParams,
   useSearchParams,
@@ -17,21 +17,16 @@ import {
   programQuery,
   useArticlesChange,
   useSaveArticle,
-  useUpload,
 } from "../api/queries.ts";
 import type { ArticleDetail, MyOffering, Unit } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
-import { fileUrl } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
-import { IMAGES, TextField } from "./text-field.tsx";
+import { ContentFields, useUnsaved } from "./content.tsx";
+import { contentOf, EMPTY, type Content } from "./state.ts";
 import { ArticleView } from "./view.tsx";
 
-interface Draft {
+interface Draft extends Content {
   title: string;
-  subtitle: string;
-  imageId: string | null;
-  unitId: string | null;
-  body: string;
   /** The ticked ones. */
   courses: Course[];
 }
@@ -61,6 +56,14 @@ export function ArticleEditor({ offerings }: { offerings: MyOffering[] }) {
   if (!program.data || (source && !article.data)) return null;
   const found = article.data;
 
+  if (id && found?.activityId)
+    return (
+      <Navigate
+        to={`../../actividades/${found.activityId}`}
+        relative="path"
+        replace
+      />
+    );
   if (id && found && (found.year !== year || found.archivedAt))
     return (
       <div className="mx-auto max-w-3xl space-y-4">
@@ -79,7 +82,7 @@ export function ArticleEditor({ offerings }: { offerings: MyOffering[] }) {
       base={id ? (found?.draft?.id ?? null) : null}
       units={units}
       offerings={offerings}
-      initial={start(id ?? null, found, program.data, units, offerings)}
+      initial={start(id ?? null, found, program.data, year, offerings)}
     />
   );
 }
@@ -88,7 +91,7 @@ function start(
   id: string | null,
   found: ArticleDetail | undefined,
   program: Unit[],
-  units: Unit[],
+  year: number,
   offerings: MyOffering[],
 ): Draft {
   const everyCourse = offerings.map((one) => ({
@@ -96,27 +99,11 @@ function start(
     since: null,
     at: null,
   }));
-  if (!found)
-    return {
-      title: "",
-      subtitle: "",
-      imageId: null,
-      unitId: null,
-      body: "",
-      courses: everyCourse,
-    };
-  const { title, subtitle, imageId } = found;
-  // Another year's unit: this year's by the same name, if there is one.
-  const named = program.find((one) => one.id === found.unitId)?.title;
+  if (!found) return { title: "", ...EMPTY, courses: everyCourse };
   const now = new Date();
   return {
-    title,
-    subtitle,
-    imageId,
-    unitId: id
-      ? found.unitId
-      : (units.find((one) => one.title === named)?.id ?? null),
-    body: found.draft?.body ?? "",
+    title: found.title,
+    ...contentOf(found, program, year),
     courses: id
       ? found.courses
           .filter((one) =>
@@ -171,16 +158,7 @@ function Editor({
   };
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft);
-  const leaving = useRef(false);
-  useBlocker(
-    () => dirty && !leaving.current && !window.confirm("¿Salir sin guardar?"),
-  );
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  const leaving = useUnsaved(dirty);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -254,39 +232,11 @@ function Editor({
             className={FIELD}
           />
         </label>
-        <label className="block text-sm font-medium">
-          Subtítulo <span className="text-ink-muted">(opcional)</span>
-          <input
-            maxLength={300}
-            value={draft.subtitle}
-            onChange={(event) => set({ subtitle: event.target.value })}
-            className={FIELD}
-          />
-        </label>
-        <ImageField
+        <ContentFields
           subjectId={subjectId}
-          value={draft.imageId}
-          onChange={(imageId) => set({ imageId })}
-        />
-        <label className="block text-sm font-medium">
-          Unidad
-          <select
-            value={draft.unitId ?? ""}
-            onChange={(event) => set({ unitId: event.target.value || null })}
-            className={FIELD}
-          >
-            <option value="">Sin unidad</option>
-            {units.map((unit, at) => (
-              <option key={unit.id} value={unit.id}>
-                {at + 1}. {unit.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <TextField
-          subjectId={subjectId}
-          value={draft.body}
-          onChange={(body) => set({ body })}
+          units={units}
+          value={draft}
+          onChange={set}
         />
         <Courses
           offerings={offerings}
@@ -342,65 +292,6 @@ function Editor({
           </div>
         </div>
       </form>
-    </div>
-  );
-}
-
-function ImageField({
-  subjectId,
-  value,
-  onChange,
-}: {
-  subjectId: number;
-  value: string | null;
-  onChange: (id: string | null) => void;
-}) {
-  const file = useRef<HTMLInputElement>(null);
-  const upload = useUpload(subjectId);
-  return (
-    <div>
-      <p className="text-sm font-medium">
-        Imagen <span className="text-ink-muted">(opcional)</span>
-      </p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-3">
-        {value && (
-          <img
-            src={fileUrl(value)}
-            alt=""
-            className="size-24 rounded-2xl object-cover"
-          />
-        )}
-        <button
-          type="button"
-          disabled={upload.isPending}
-          onClick={() => file.current!.click()}
-          className={SECONDARY}
-        >
-          {value ? "Cambiar imagen" : "Elegir imagen"}
-        </button>
-        {value && (
-          <button type="button" onClick={() => onChange(null)} className={LINK}>
-            Quitar
-          </button>
-        )}
-        <input
-          ref={file}
-          type="file"
-          accept={IMAGES}
-          hidden
-          onChange={(event) => {
-            const [picked] = event.target.files ?? [];
-            event.target.value = "";
-            if (picked)
-              upload.mutate(picked, { onSuccess: ({ id }) => onChange(id) });
-          }}
-        />
-      </div>
-      {upload.error && (
-        <div className="mt-2">
-          <Problem error={upload.error} />
-        </div>
-      )}
     </div>
   );
 }

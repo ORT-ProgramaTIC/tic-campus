@@ -8,6 +8,7 @@ import {
   readArticle,
   readVersion,
   saveArticle,
+  saveInstructions,
   setArchived,
 } from "../library/articles.js";
 import {
@@ -231,6 +232,29 @@ export function createLibraryRoutes(
       }
     })();
   });
+
+  // The title is tic-registry's, so the body carries none.
+  router.put(
+    "/:subjectId/activities/:activityId/instructions",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const subjectId = await mustEdit(req);
+          const { record } = req.session!;
+          const saved = await saveInstructions(
+            db,
+            subjectId,
+            subjectIdFrom(req.params.activityId),
+            actorFrom(record.userId, record.claims),
+            checkArticle({ ...req.body, title: "-" }),
+          );
+          res.status(200).json(saved);
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
 
   router.get("/:subjectId/program", (req, res, next) => {
     void (async () => {

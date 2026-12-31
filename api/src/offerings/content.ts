@@ -291,6 +291,8 @@ export async function useArticle(
         eq(article.id, articleId),
         eq(article.subjectId, subjectId),
         isNull(article.archivedAt),
+        // An activity's courses are its runs (F52).
+        isNull(article.activityId),
       ),
     )
     .limit(1);
