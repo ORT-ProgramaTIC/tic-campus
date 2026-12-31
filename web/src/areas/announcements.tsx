@@ -284,11 +284,14 @@ function Form({
   );
 }
 
-/** On a course's Home: its own, not the school's, which are in Inicio. */
+/** On a course's Home: its own, and the school's if it is this year's. */
 export function CourseAnnouncements({ offeringId }: { offeringId: number }) {
   const all = useQuery(announcementsQuery).data ?? [];
+  const current = !!useOfferings().data?.some(
+    (one) => one.offeringId === offeringId,
+  );
   const here = all.filter(
-    (one) => !one.ended && one.offerings?.includes(offeringId),
+    (one) => !one.ended && (one.offerings?.includes(offeringId) ?? current),
   );
   if (here.length === 0) return null;
   return (

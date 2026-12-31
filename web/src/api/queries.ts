@@ -14,6 +14,7 @@ import type {
   Activity,
   Announcement,
   AnnouncementBody,
+  Bell,
   Article,
   ArticleBody,
   ArticleDetail,
@@ -175,7 +176,6 @@ export const intensificationQuery = queryOptions({
   queryFn: () => api<IntensificationPayload>("GET", "/api/intensificacion"),
 });
 
-/** Every activity of the subjects the caller teaches, any year (F52). */
 /** None for whoever is not signed in. */
 export const announcementsQuery = queryOptions({
   queryKey: ["announcements"],
@@ -202,6 +202,29 @@ export function useAnnouncementsChange() {
   });
 }
 
+const bellQuery = queryOptions({
+  queryKey: ["bell"],
+  queryFn: () => api<Bell>("GET", "/api/notifications"),
+  refetchInterval: 5 * 60_000,
+});
+export const useBell = () => useQuery(bellQuery);
+
+/** Whoever opens the bell has seen what is in it. Which ones were new stays
+ *  marked until it is next read. */
+export function useSeeBell() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (bell: Bell) =>
+      api("POST", "/api/notifications/seen", { until: bell.asOf }),
+    onSuccess: () =>
+      client.setQueryData(
+        bellQuery.queryKey,
+        (bell) => bell && { ...bell, unread: 0 },
+      ),
+  });
+}
+
+/** Every activity of the subjects the caller teaches, any year (F52). */
 export const activitiesQuery = queryOptions({
   queryKey: ["activities"],
   queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),

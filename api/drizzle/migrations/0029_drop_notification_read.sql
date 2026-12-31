@@ -1,0 +1,1 @@
+DROP TABLE "campus"."notification_read" CASCADE;

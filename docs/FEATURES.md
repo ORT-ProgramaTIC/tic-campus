@@ -107,7 +107,7 @@ Every item, in order.
 | F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D2                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
 | F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
-| F56 · Announcements                                                                                  | building | the bell is next                                            | below                                                           |
+| F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
 
 ---
 
@@ -361,7 +361,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   school: a title, a short text in Markdown and, optionally, the last day it shows.
   `campus.announcement`, with the offerings in an array and null for the school.
 - **Not public**, unlike the material: only the people of those courses read them, signed in.
-  They show in Inicio, in each course's Home and in Dashboard › Anuncios, which keeps the ones
+  They show in Inicio, in each course's Home (the school's too) and in Dashboard › Anuncios, which keeps the ones
   that ended.
 - Whoever wrote it and admins edit and delete it. Editing keeps its date, so it is not news
   again on the bell (F30).
