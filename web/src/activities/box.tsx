@@ -36,7 +36,7 @@ export function ActivityBox({
   return (
     <section
       aria-label="Tu entrega"
-      className="space-y-4 rounded-2xl border border-line bg-canvas p-5"
+      className="space-y-4 border-b border-line pb-8"
     >
       {team && own && (
         <div>
@@ -114,7 +114,7 @@ function FindTeam({
   return (
     <>
       {teams.length > 0 && (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-card">
+        <ul className="divide-y divide-line rounded-xl border border-line">
           {teams.map((one) => (
             <li key={one.id} className="flex items-center gap-4 px-4 py-3">
               <div className="min-w-0 flex-1">
