@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Copy, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { activitiesQuery, useOfferings } from "../api/queries.ts";
-import type { MyOffering } from "../api/types.ts";
+import type { ActivityRun, MyOffering } from "../api/types.ts";
+import { CourseFilter, useCourse } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
 import { formatDue } from "./dates.ts";
@@ -31,9 +32,16 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
       .map((one) => [one.offeringId, one]),
   );
   const thisYear = new Set(courses.keys());
+  // Past years' courses are not in the filter, so it does not reach them.
+  const course = useCourse([...courses.values()]);
+  const only = view === "anteriores" ? undefined : course?.offeringId;
+  const inCourse = (run: ActivityRun) => !only || run.offering_id === only;
   const now = new Date();
   const all = families(
-    (activities.data ?? []).filter((one) => one.subject_id === subjectId),
+    (activities.data ?? []).filter(
+      (one) =>
+        one.subject_id === subjectId && (!only || one.runs.some(inCourse)),
+    ),
   );
   const shown = all.filter((family) =>
     family.versions.some((one) => viewOf(one, thisYear) === view),
@@ -52,16 +60,26 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
           Nueva actividad
         </Link>
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Toggle
           label="Ver"
           hideLabel
           options={VIEWS.map((one) => ({ value: one, label: VIEW_LABEL[one] }))}
           value={view}
           onChange={(one) =>
-            setParams(one === "actuales" ? {} : { ver: one }, { replace: true })
+            setParams(
+              (params) => {
+                if (one === "actuales") params.delete("ver");
+                else params.set("ver", one);
+                return params;
+              },
+              { replace: true },
+            )
           }
         />
+        {view !== "anteriores" && (
+          <CourseFilter courses={[...courses.values()]} />
+        )}
       </div>
 
       {error && (
@@ -106,7 +124,7 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
                       </span>
                       {/* On a phone, one boxed row per course under the rest. */}
                       <ul className="order-last w-full divide-y divide-line rounded-xl border border-line sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:space-y-1 sm:divide-y-0 sm:border-0">
-                        {one.runs.map((run) => {
+                        {one.runs.filter(inCourse).map((run) => {
                           const course = courses.get(run.offering_id);
                           const state = stateOf(run, now);
                           return (

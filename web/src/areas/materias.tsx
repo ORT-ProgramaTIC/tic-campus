@@ -10,16 +10,15 @@ import type {
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
-import { CourseNav } from "../course-nav.tsx";
+import { CourseFilter } from "../course-filter.tsx";
 import { Empty } from "../empty.tsx";
-import { rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 
 /**
  * Materias: the caller's subjects, read-only, at F32's stable URL
- * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, a
- * course is picked in the page, and the tabs are the home's sections that are
- * on (F14).
+ * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, the tabs
+ * are the home's sections that are on (F14). Notas and Actividades filter by
+ * course, for who is in several of one subject.
  */
 
 /**
@@ -31,11 +30,16 @@ export const isProyecto = (offering: OfferingSummary) =>
   offering.subjectName === "Proyecto";
 
 /** Tab slug, label, and the home section that turns it on. */
-const TABS: { slug: string; label: string; section?: Section }[] = [
+const TABS: {
+  slug: string;
+  label: string;
+  section?: Section;
+  byCourse?: boolean;
+}[] = [
   { slug: "material", label: "Material", section: "articles" },
   // shortcut: always on; F52 gives activities a section of their own.
-  { slug: "actividades", label: "Actividades" },
-  { slug: "notas", label: "Notas", section: "marks" },
+  { slug: "actividades", label: "Actividades", byCourse: true },
+  { slug: "notas", label: "Notas", section: "marks", byCourse: true },
   { slug: "programa", label: "Programa", section: "program" },
   { slug: "links", label: "Links", section: "links" },
 ];
@@ -75,20 +79,18 @@ const local: Handle["local"] = (data, params): Local => {
 };
 
 function Tab() {
-  const { year, subject, offering, tab } = useParams();
+  const { year, subject, tab } = useParams();
+  const { label, byCourse } = TABS.find((one) => one.slug === tab)!;
   const mine = queryClient.getQueryData(myOfferingsQuery.queryKey) ?? [];
-  const path = `/${year}/${subject}/`;
   return (
-    <Empty title={TABS.find((one) => one.slug === tab)!.label}>
-      <CourseNav
-        courses={mine
-          .filter((one) => one.path.startsWith(path))
-          .map((one) => ({
-            label: rotationName(one),
-            to: `${one.path}/${tab}`,
-            current: one.path === path + offering,
-          }))}
-      />
+    <Empty title={label}>
+      {byCourse && (
+        <CourseFilter
+          courses={mine.filter((one) =>
+            one.path.startsWith(`/${year}/${subject}/`),
+          )}
+        />
+      )}
     </Empty>
   );
 }

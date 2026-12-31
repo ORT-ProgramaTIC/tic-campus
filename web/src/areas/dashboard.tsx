@@ -1,43 +1,35 @@
-import {
-  redirect,
-  useParams,
-  useSearchParams,
-  type RouteObject,
-} from "react-router";
+import { redirect, useParams, type RouteObject } from "react-router";
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
-import { CourseNav } from "../course-nav.tsx";
+import { CourseFilter } from "../course-filter.tsx";
 import { Empty } from "../empty.tsx";
-import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
 
 /**
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
- * offerings, except Notas and Página, which pick one in the query:
- * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: the first).
+ * offerings; Actividades and Notas can be narrowed to one in the query:
+ * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all).
  */
 
 const SUBJECT_TABS = [
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "articulos", label: "Artículos" },
-  { slug: "notas", label: "Notas", perOffering: true },
+  { slug: "notas", label: "Notas", screen: <Marks /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
   { slug: "revisiones", label: "Revisiones" },
-  { slug: "pagina", label: "Página", perOffering: true },
+  { slug: "pagina", label: "Página" },
 ];
 
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
 const subjectPath = (offering: MyOffering) =>
   offering.path.slice(0, offering.path.lastIndexOf("/"));
-const offeringSegment = (offering: MyOffering) =>
-  offering.path.slice(offering.path.lastIndexOf("/") + 1);
 
 /** The offerings the caller teaches, Proyecto's left for its own entry. */
 async function taught() {
@@ -90,21 +82,10 @@ function OneCourse() {
   return <TeamsPage offerings={useSubjectOfferings()} />;
 }
 
-/** A per-offering tab: its offering picker, then the screen. */
-function PerOffering({ label }: { label: string }) {
-  const offerings = useSubjectOfferings();
-  const curso = useSearchParams()[0].get("curso");
-  const selected =
-    offerings.find((one) => offeringSegment(one) === curso) ?? offerings[0];
+function Marks() {
   return (
-    <Empty title={label}>
-      <CourseNav
-        courses={offerings.map((one) => ({
-          label: rotationName(one),
-          to: `?curso=${offeringSegment(one)}`,
-          current: one === selected,
-        }))}
-      />
+    <Empty title="Notas">
+      <CourseFilter courses={useSubjectOfferings()} />
     </Empty>
   );
 }
@@ -177,13 +158,7 @@ export const dashboardRoutes: RouteObject[] = [
           },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
-            element: tab.screen ? (
-              tab.screen
-            ) : tab.perOffering ? (
-              <PerOffering label={tab.label} />
-            ) : (
-              <Empty title={tab.label} />
-            ),
+            element: tab.screen ?? <Empty title={tab.label} />,
           })),
         ],
       },
