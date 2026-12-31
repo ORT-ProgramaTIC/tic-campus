@@ -24,6 +24,7 @@ import {
 } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
+import { BAR, FRAME } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { daysLeft, runsIn, toAccept, toMark, upcoming } from "./due.ts";
 import { isProyecto } from "./materias.tsx";
@@ -322,9 +323,9 @@ function Tile({
 }) {
   return (
     <section
-      className={`min-w-0 grow overflow-hidden rounded-3xl border border-line bg-card ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
+      className={`${FRAME} grow ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
     >
-      <h2 className="flex items-center gap-3 bg-onyx px-6 py-3.5 text-lg font-semibold text-white">
+      <h2 className={BAR}>
         <span
           className={`grid size-8 shrink-0 place-items-center rounded-lg text-onyx ${tone}`}
         >

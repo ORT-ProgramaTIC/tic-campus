@@ -68,9 +68,9 @@ export function HomePage({
             }
             className="group overflow-hidden rounded-3xl border border-line bg-card"
           >
-            <summary className="flex cursor-pointer list-none items-center gap-4 px-6 py-5 hover:bg-lilac-50 [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-4 bg-onyx px-6 py-4 text-white hover:bg-onyx/90 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-lilac-700">
+                <span className="block text-sm font-medium text-lilac-300">
                   Unidad {number}
                 </span>
                 <span className="block text-lg font-semibold wrap-break-word">
@@ -78,11 +78,11 @@ export function HomePage({
                 </span>
               </span>
               <ChevronRight
-                className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-90"
+                className="size-5 shrink-0 text-lilac-300 transition-transform group-open:rotate-90"
                 aria-hidden
               />
             </summary>
-            <div className="border-t border-line">{rows(articles)}</div>
+            {rows(articles)}
           </details>
         );
       })}
