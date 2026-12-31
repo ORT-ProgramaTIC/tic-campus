@@ -41,7 +41,9 @@ export function Calendar<T extends { run: { due_at: string | null } }>({
     setDay(null);
   };
   return (
-    <section className={`${FRAME} grow basis-full lg:basis-[36rem]`}>
+    <section
+      className={`${FRAME} flex grow basis-full flex-col lg:basis-[36rem]`}
+    >
       <div className={`${BAR} flex-wrap`}>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mint-soft text-onyx">
           <CalendarDays className="size-4.5" aria-hidden />
@@ -59,7 +61,7 @@ export function Calendar<T extends { run: { due_at: string | null } }>({
           />
         </div>
       </div>
-      <div className="sm:flex">
+      <div className="grow sm:flex">
         <div className="grid shrink-0 grid-cols-7 content-start gap-1 p-4 text-center text-sm tabular-nums sm:w-80 sm:border-r sm:border-line">
           {WEEK.map((letter, n) => (
             <span
