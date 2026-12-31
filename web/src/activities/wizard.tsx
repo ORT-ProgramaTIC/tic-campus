@@ -741,6 +741,7 @@ function ReviewStep({
       </dl>
       <Toggle
         label="Publicación"
+        hint="¿Querés que la actividad esté disponible ahora o más adelante?"
         options={[
           { value: "now", label: "Ahora" },
           { value: "later", label: "Más adelante" },

@@ -7,6 +7,7 @@ import { useId } from "react";
 export function Toggle<T extends string>({
   label,
   hideLabel = false,
+  hint,
   options,
   value,
   onChange,
@@ -14,6 +15,7 @@ export function Toggle<T extends string>({
   label: string;
   /** For when the heading above already says it. */
   hideLabel?: boolean;
+  hint?: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -24,6 +26,7 @@ export function Toggle<T extends string>({
       <legend className={hideLabel ? "sr-only" : "mb-1.5 text-sm font-medium"}>
         {label}
       </legend>
+      {hint && <p className="mb-2 text-sm text-ink-muted">{hint}</p>}
       <div className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-xl border border-line bg-canvas sm:inline-grid sm:auto-cols-[11rem]">
         {options.map((option) => (
           <label
