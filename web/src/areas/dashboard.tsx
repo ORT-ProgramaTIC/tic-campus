@@ -72,10 +72,31 @@ const switcherOf = (offerings: MyOffering[], label: string) => ({
   ],
 });
 
+/** How many revision requests a subject has unanswered. */
+function Waiting({ path }: { path: string }) {
+  const count = useTaught(path).reduce(
+    (sum, one) => sum + (one.marks ? one.openRevisions : 0),
+    0,
+  );
+  if (count === 0) return null;
+  return (
+    <>
+      {" "}
+      <span className="ml-2 rounded-full bg-lilac-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+        {count}
+        <span className="sr-only"> pendientes</span>
+      </span>
+    </>
+  );
+}
+
 /** This subject's offerings, from the subject route's data. */
 function useSubjectOfferings(): MyOffering[] {
   const { year, subject } = useParams();
-  const path = `/${year}/${subject}`;
+  return useTaught(`/${year}/${subject}`);
+}
+
+function useTaught(path: string): MyOffering[] {
   return (useQuery(myOfferingsQuery).data ?? []).filter(
     (one) => one.roles.includes("teacher") && subjectPath(one) === path,
   );
@@ -198,6 +219,7 @@ export const dashboardRoutes: RouteObject[] = [
               tabs: SUBJECT_TABS.map((tab) => ({
                 label: tab.label,
                 to: `${base}/${tab.slug}`,
+                badge: tab.slug === "revisiones" && <Waiting path={path} />,
               })),
             };
           },

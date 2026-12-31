@@ -120,6 +120,7 @@ function LocalBar({ local }: { local: Local }) {
             }
           >
             {tab.label}
+            {tab.badge}
           </NavLink>
         ))}
       </nav>

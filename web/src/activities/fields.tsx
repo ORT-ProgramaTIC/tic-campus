@@ -50,7 +50,7 @@ export function TeamFields({
 export const NOT_MARKED: Grading = {
   type: null,
   compulsory: false,
-  revisions: true,
+  revisions: false,
   revisionsUntil: "",
 };
 

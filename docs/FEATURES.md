@@ -333,12 +333,14 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   An activity whose marks are not out says "Sin calificar"; one still a draft is not there. A
   recuperatorio shows once an activity it covers is published, and only names those.
 - **Revisions (user, 2026-12-31), amends F29:** each marked activity takes them or not, with an
-  optional last date, course by course; the wizard asks. On by default, Claude's choice. A
+  optional last date, course by course; the wizard asks. Off by default. A
   student asks from an activity whose marks are published, with one of the 2026 reasons and a
   comment that also says which extras. In a team it is one request for all of it, and the team
   is tic-registry's, never the browser's word. One open request at a time. The teacher answers
   in Dashboard › Revisiones: changes each student's mark or not, and always writes a reply.
-  Students keep their history, in Notas. `campus.run_revision`; F29's table goes unused.
+  The tab says how many
+  wait. A student asks in a popup, from Notas or the activity's own page, and has the history in
+  a Revisiones tab of its own. `campus.run_revision`; F29's table goes unused.
 - **"X de Y actividades de clase" counts what was marked done (user, 2026-12-31)**, whatever a
   recuperatorio did to the average.
 - **Of two recuperatorios over the same activity**, the newest counts.

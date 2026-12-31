@@ -45,6 +45,7 @@ export function Drawer({ local, area }: { local?: Local; area?: Area }) {
               {local.tabs.map((tab) => (
                 <NavLink key={tab.to} to={tab.to} className={item}>
                   {tab.label}
+                  {tab.badge}
                 </NavLink>
               ))}
             </nav>

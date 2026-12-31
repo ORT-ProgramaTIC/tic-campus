@@ -1127,7 +1127,13 @@ test(
       const answer = (offering) =>
         answerRevision(db, offering, revision, ids.teacher, "Va de nuevo");
       await assert.rejects(answer(999999), { code: "not_found" });
+      const waiting = async () =>
+        (await listMine(db, actor(ids.teacher, ["teacher"]), 2027)).find(
+          (one) => one.offeringId === ids.current,
+        ).openRevisions;
+      assert.equal(await waiting(), 1);
       await answer(ids.current);
+      assert.equal(await waiting(), 0);
       await ask();
       assert.deepEqual(
         (await asked(ids.student)).map((one) => one.answer),

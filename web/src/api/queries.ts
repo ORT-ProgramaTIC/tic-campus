@@ -530,9 +530,13 @@ export function useAnswerRevision(offeringId: number, id: string) {
         answer,
       }),
     onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: courseMarksQuery(offeringId).queryKey,
-      }),
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: courseMarksQuery(offeringId).queryKey,
+        }),
+        // How many are waiting.
+        client.invalidateQueries({ queryKey: myOfferingsQuery.queryKey }),
+      ]),
   });
 }
 

@@ -14,7 +14,7 @@ export const runGrading = campus.table("run_grading", {
   /** Only a `done` one can be: not doing it caps the year's mark. */
   compulsory: boolean("compulsory").notNull(),
   /** Whether students can ask for a revision, and until when; null is always. */
-  revisions: boolean("revisions").notNull().default(true),
+  revisions: boolean("revisions").notNull().default(false),
   revisionsUntil: timestamp("revisions_until", { withTimezone: true }),
   /** Since when students see its marks; null is not yet. */
   resultsPublishedAt: timestamp("results_published_at", { withTimezone: true }),

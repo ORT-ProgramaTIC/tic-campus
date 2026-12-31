@@ -16,6 +16,7 @@ import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
 import { homeGroups } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
 import { fileUrl } from "../markdown.tsx";
+import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
 
 /** What was opened or closed by hand, for whoever comes back from an article. */
@@ -203,11 +204,22 @@ export function ArticlePage() {
           <ArticleView
             {...article}
             box={
-              mine ? (
-                <ActivityBox {...mine} />
-              ) : (
-                article.activityId && away && <Problem error={away} />
-              )
+              <>
+                {mine ? (
+                  <ActivityBox {...mine} />
+                ) : (
+                  article.activityId && away && <Problem error={away} />
+                )}
+                {article.activityId &&
+                  page?.can.seeOwnMarks &&
+                  page.sections.includes("marks") && (
+                    <AskRevision
+                      offeringId={page.offeringId}
+                      activityId={article.activityId}
+                      state
+                    />
+                  )}
+              </>
             }
           >
             <Facts article={article} accepted={accepted(article)} />

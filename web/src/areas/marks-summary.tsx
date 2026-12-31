@@ -14,7 +14,7 @@ import type {
   StudentMarks,
 } from "../api/types.ts";
 import { Problem } from "../problem.tsx";
-import { AskRevision, Revisions } from "./revisions.tsx";
+import { AskRevision } from "./revisions.tsx";
 
 /**
  * A student's year (F55), laid out as the 2026 campus did: the final with what
@@ -55,11 +55,8 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
           revisions={revisions}
           below={(one) => (
             <AskRevision
-              key={revisions.length}
               offeringId={offering.offeringId}
-              activity={one}
-              revisions={revisions}
-              studentId={student.id}
+              activityId={one.activityId}
             />
           )}
           own
@@ -96,11 +93,6 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
             </ul>
           </section>
         )}
-        <Revisions
-          revisions={revisions}
-          activities={activities}
-          studentId={student.id}
-        />
       </div>
     </div>
   );

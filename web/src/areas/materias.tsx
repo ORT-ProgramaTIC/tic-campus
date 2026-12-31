@@ -29,6 +29,7 @@ import { ArticlePage, HomePage } from "./home.tsx";
 import { OwnMarksPage } from "./marks-summary.tsx";
 import { MaterialPage } from "./material.tsx";
 import { ProgramPage } from "./program.tsx";
+import { RevisionsPage } from "./revisions.tsx";
 
 /**
  * Materias: a list of subjects, the caller's or all of them, then each one, read-only, at F32's stable URL
@@ -52,6 +53,7 @@ const TABS: { slug: string; label: string; section?: Section }[] = [
   { slug: "programa", label: "Programa", section: "program" },
   { slug: "material", label: "Material", section: "links" },
   { slug: "notas", label: "Notas", section: "marks" },
+  { slug: "revisiones", label: "Revisiones", section: "marks" },
 ];
 
 /** The built ones. */
@@ -60,6 +62,7 @@ const PAGES: Record<string, typeof HomePage | undefined> = {
   programa: ProgramPage,
   material: MaterialPage,
   notas: OwnMarksPage,
+  revisiones: RevisionsPage,
 };
 
 const tabsOf = (offering: ResolvedOffering) =>
@@ -67,7 +70,7 @@ const tabsOf = (offering: ResolvedOffering) =>
     (tab) =>
       (!tab.section || offering.sections.includes(tab.section)) &&
       // Marks are the caller's own; staff look at the page as a student sees it.
-      (tab.slug !== "notas" ||
+      (tab.section !== "marks" ||
         offering.can.seeOwnMarks ||
         offering.can.manageOffering),
   );

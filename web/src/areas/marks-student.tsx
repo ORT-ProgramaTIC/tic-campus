@@ -20,7 +20,6 @@ import { segment } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
 import { Activities, LISTS, Summary } from "./marks-summary.tsx";
-import { Revisions } from "./revisions.tsx";
 
 /** One student's year in a course (F55): each mark, what they add up to, and
  *  their recuperatorios. */
@@ -94,11 +93,6 @@ function Course({
           revisions={data.revisions}
         />
         <Redos data={data} student={student} offeringId={course.offeringId} />
-        <Revisions
-          revisions={data.revisions}
-          activities={data.activities}
-          studentId={student.id}
-        />
       </div>
     </>
   );

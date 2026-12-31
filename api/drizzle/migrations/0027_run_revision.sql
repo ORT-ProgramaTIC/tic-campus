@@ -11,7 +11,7 @@ CREATE TABLE "campus"."run_revision" (
 	"answered_by" integer
 );
 --> statement-breakpoint
-ALTER TABLE "campus"."run_grading" ADD COLUMN "revisions" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "campus"."run_grading" ADD COLUMN "revisions" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "campus"."run_grading" ADD COLUMN "revisions_until" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "campus"."run_revision" ADD CONSTRAINT "run_revision_requested_by_user_id_fk" FOREIGN KEY ("requested_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "campus"."run_revision" ADD CONSTRAINT "run_revision_answered_by_user_id_fk" FOREIGN KEY ("answered_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
