@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { formatDue } from "../activities/dates.ts";
 import { MarkRow } from "../activities/marking.tsx";
 import { CARD, LINK } from "../activities/page.tsx";
-import { PILL, Repo, ROWS } from "../activities/teams.tsx";
+import { PILL, Repo, RepoLink, ROWS } from "../activities/teams.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "../activities/ui.ts";
 import { surnameFirst } from "../activities/versions.ts";
 import {
@@ -16,6 +16,8 @@ import {
   useAskRevision,
 } from "../api/queries.ts";
 import type {
+  ActivityGroup,
+  ActivityRun,
   CourseMarks,
   MyOffering,
   ResolvedOffering,
@@ -200,6 +202,10 @@ function AskForm({
 /** Materias › Revisiones: the student's own, the newest first. */
 export function RevisionsPage({ offering }: { offering: ResolvedOffering }) {
   const { data, error } = useQuery(ownMarksQuery(offering.offeringId));
+  const mine = useQuery({
+    ...myActivitiesQuery,
+    enabled: !!offering.can.seeOwnMarks,
+  }).data;
   if (error) return <Problem error={error} />;
   if (!data) return <></>;
   return (
@@ -216,6 +222,7 @@ export function RevisionsPage({ offering }: { offering: ResolvedOffering }) {
             <Row
               key={one.id}
               revision={one}
+              repo={repoOf(mine, one)}
               title={
                 data.activities.find(({ runId }) => runId === one.runId)?.title
               }
@@ -227,13 +234,29 @@ export function RevisionsPage({ offering }: { offering: ResolvedOffering }) {
   );
 }
 
+/** The repo of whoever asked, or of their team. */
+const repoOf = (
+  activities:
+    | { runs: ActivityRun<Pick<ActivityGroup, "repo_url" | "members">>[] }[]
+    | undefined,
+  revision: Revision,
+) =>
+  activities
+    ?.flatMap((one) => one.runs)
+    .find((run) => run.id === revision.runId)
+    ?.groups.find((group) =>
+      group.members.some((one) => one.user_id === revision.requestedBy),
+    )?.repo_url;
+
 function Row({
   revision,
   title,
+  repo,
   children,
 }: {
   revision: Revision;
   title?: string;
+  repo?: string | null;
   /** After the title. */
   children?: ReactNode;
 }) {
@@ -242,6 +265,11 @@ function Row({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="font-medium wrap-break-word">{title}</span>
         {children}
+        {repo && (
+          <span className="max-sm:order-last max-sm:w-full">
+            <RepoLink url={repo} />
+          </span>
+        )}
         <span
           className={`${PILL} ml-auto ${revision.answeredAt ? STATE_TONE.Publicada : STATE_TONE.Programada}`}
         >
@@ -285,6 +313,7 @@ export function Inbox({ offerings }: { offerings: MyOffering[] }) {
   const courses = offerings.filter((one) => one.marks);
   const chosen = useCourse(courses);
   const [view, setView] = useState<"open" | "answered">("open");
+  const activities = useQuery(activitiesQuery).data;
   const all = useQueries({
     queries: courses.map((one) => courseMarksQuery(one.offeringId)),
   });
@@ -334,6 +363,7 @@ export function Inbox({ offerings }: { offerings: MyOffering[] }) {
               <Row
                 key={revision.id}
                 revision={revision}
+                repo={repoOf(activities, revision)}
                 title={
                   data.activities.find(({ runId }) => runId === revision.runId)
                     ?.title
