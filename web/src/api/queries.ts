@@ -31,6 +31,7 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  OwnMarks,
   Redo,
   RunMark,
   RunMarks,
@@ -488,6 +489,12 @@ export const courseMarksQuery = (offeringId: number) =>
   queryOptions({
     queryKey: [...COURSE_MARKS, offeringId],
     queryFn: () => api<CourseMarks>("GET", `/api/homes/${offeringId}/marks`),
+  });
+
+export const ownMarksQuery = (offeringId: number) =>
+  queryOptions({
+    queryKey: ["own-marks", offeringId],
+    queryFn: () => api<OwnMarks>("GET", `/api/homes/${offeringId}/marks/mine`),
   });
 
 /** One change to them: the percentage, or a student's recuperatorio. */

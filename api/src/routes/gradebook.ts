@@ -8,6 +8,7 @@ import {
   checkRedo,
   deleteRedo,
   readCourseMarks,
+  readOwnMarks,
   saveRedo,
   setMarksWeight,
 } from "../offerings/course-marks.js";
@@ -332,6 +333,40 @@ export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
         const offeringId = offeringIdFrom(req.params.offeringId);
         res.setHeader("Cache-Control", "no-store");
         res.status(200).json(await readCourseMarks(db, homeId, offeringId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  /** The caller's own, as `/results/mine`: only what is published. Staff who
+   *  are not in the course get it with no student. */
+  router.get("/:offeringId/marks/mine", (req, res, next) => {
+    void (async () => {
+      try {
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const home = await activeHome(db, offeringId);
+        if (!home) {
+          throw new ApiError(404, "not_found", "Esa materia no está activada.");
+        }
+        const { record } = req.session!;
+        const can = await capabilitiesFor(
+          db,
+          actorFrom(record.userId, record.claims),
+          offeringId,
+          home.subjectId,
+        );
+        if (!can.seeOwnMarks && !can.manageOffering) {
+          throw new ApiError(
+            403,
+            "forbidden",
+            "Estas son las notas de quien cursa esta materia.",
+          );
+        }
+        res.setHeader("Cache-Control", "no-store");
+        res
+          .status(200)
+          .json(await readOwnMarks(db, home.homeId, offeringId, record.userId));
       } catch (cause) {
         next(cause);
       }

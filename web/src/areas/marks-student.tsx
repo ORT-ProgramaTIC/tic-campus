@@ -10,15 +10,16 @@ import type {
   Redo,
   StudentMarks,
 } from "../api/types.ts";
-import { formatMark, markTone, parseMark } from "../activities/mark.ts";
+import { formatMark, parseMark } from "../activities/mark.ts";
 import { CARD, LINK } from "../activities/page.tsx";
-import { PILL, ROWS } from "../activities/teams.tsx";
-import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "../activities/ui.ts";
+import { ROWS } from "../activities/teams.tsx";
+import { FIELD, PRIMARY, SECONDARY } from "../activities/ui.ts";
 import { surnameFirst } from "../activities/versions.ts";
 import { ConfirmButton } from "../confirm.tsx";
 import { segment } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
+import { Activities, LISTS, Summary } from "./marks-summary.tsx";
 
 /** One student's year in a course (F55): each mark, what they add up to, and
  *  their recuperatorios. */
@@ -52,15 +53,6 @@ export function StudentPage({ offerings }: { offerings: MyOffering[] }) {
   );
 }
 
-const SECTIONS: { title: string; has: (one: MarkedActivity) => boolean }[] = [
-  { title: "Actividades con nota", has: (one) => one.type === "numeric" },
-  {
-    title: "Actividades de clase",
-    has: (one) => one.type === "done" && !one.compulsory,
-  },
-  { title: "Actividades obligatorias", has: (one) => one.compulsory },
-];
-
 function Course({
   course,
   studentId,
@@ -79,137 +71,29 @@ function Course({
       </p>
     );
   }
-  const { year } = student;
-  const totals: [string, string][] = [
-    [
-      "De clase",
-      year.total > 0 ? `${formatMark(year.done)}/${year.total}` : "—",
-    ],
-    ["Con nota", formatMark(year.marked) || "—"],
-    ["Promedio", formatMark(year.average) || "—"],
-  ];
-
   return (
     <>
       <section className={CARD}>
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <div className="min-w-0 flex-1 basis-48">
-            <h1 className="text-xl font-semibold wrap-break-word">
-              {surnameFirst(student)}
-            </h1>
-            <p className="text-sm text-ink-muted">
-              {rotationName(course)}
-              {!student.enrolled && " · Ya no cursa"}
-            </p>
-          </div>
-          <dl className="flex flex-wrap items-end gap-x-6 gap-y-2 tabular-nums">
-            {totals.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs text-ink-muted">{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-            <div>
-              <dt className="text-xs text-ink-muted">Final</dt>
-              <dd
-                className={`text-2xl leading-6 font-semibold ${markTone(year.final)}`}
-              >
-                {year.final ?? "—"}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-      {SECTIONS.map(({ title, has }) => {
-        const activities = data.activities.filter(has);
-        return (
-          activities.length > 0 && (
-            <section key={title} className={CARD}>
-              <h2 className="text-lg font-semibold">{title}</h2>
-              <ul className={ROWS}>
-                {activities.map((one) => (
-                  <ActivityRow
-                    key={one.runId}
-                    activity={one}
-                    student={student}
-                  />
-                ))}
-              </ul>
-            </section>
-          )
-        );
-      })}
-      <Redos data={data} student={student} offeringId={course.offeringId} />
-    </>
-  );
-}
-
-function ActivityRow({
-  activity,
-  student,
-}: {
-  activity: MarkedActivity;
-  student: StudentMarks;
-}) {
-  const mark = student.marks.find((one) => one.runId === activity.runId);
-  const value = mark?.value ?? null;
-  // Of two over the same one, the newest counts.
-  const redo = student.redos.findLast((one) =>
-    one.covers.includes(activity.runId),
-  );
-  const numeric = activity.type === "numeric";
-  // What of it pulls the mark down, once it counts.
-  const failed = redo
-    ? redo.value < 6
-    : numeric
-      ? value !== null && value < 6
-      : value === 0 || (value === null && activity.published);
-  return (
-    <li className="px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Link
-          to={`../actividades/${activity.activityId}/cursos/${activity.runId}/notas`}
-          relative="route"
-          className="min-w-0 flex-1 basis-32 font-medium wrap-break-word hover:underline"
-        >
-          {activity.title}
-        </Link>
-        <div className="flex gap-2 empty:hidden max-sm:order-last max-sm:w-full">
-          {!activity.published && (
-            <span className={`${PILL} ${STATE_TONE.Borrador}`}>
-              Sin publicar
-            </span>
-          )}
-          {redo && (
-            <span className={`${PILL} bg-lilac-100 text-lilac-700`}>
-              Recuperado: {formatMark(redo.value)}
-            </span>
-          )}
-        </div>
-        <span
-          className={`text-right sm:w-24 tabular-nums ${
-            failed
-              ? "font-semibold text-red-600"
-              : value === null
-                ? "text-ink-muted"
-                : "font-semibold"
-          }`}
-        >
-          {value === null
-            ? "Sin calificar"
-            : numeric
-              ? formatMark(value)
-              : value === 1
-                ? "Hecha"
-                : "No hecha"}
-        </span>
-      </div>
-      {mark?.feedback && (
-        <p className="mt-1 whitespace-pre-line text-ink-muted">
-          {mark.feedback}
+        <h1 className="text-xl font-semibold wrap-break-word">
+          {surnameFirst(student)}
+        </h1>
+        <p className="text-sm text-ink-muted">
+          {rotationName(course)}
+          {!student.enrolled && " · Ya no cursa"}
         </p>
-      )}
-    </li>
+      </section>
+      <Summary student={student} />
+      <div className={LISTS}>
+        <Activities
+          activities={data.activities}
+          student={student}
+          linkOf={(one) =>
+            `../actividades/${one.activityId}/cursos/${one.runId}/notas`
+          }
+        />
+        <Redos data={data} student={student} offeringId={course.offeringId} />
+      </div>
+    </>
   );
 }
 

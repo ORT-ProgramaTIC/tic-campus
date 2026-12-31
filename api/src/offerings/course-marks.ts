@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
   directoryActivity,
@@ -39,7 +39,8 @@ export interface StudentMarks extends Student {
 
 export interface CourseMarks {
   weight: number;
-  activities: MarkedActivity[];
+  /** `opensAt` is when students see the activity; null is a draft. */
+  activities: (MarkedActivity & { opensAt?: Date | null })[];
   students: StudentMarks[];
 }
 
@@ -124,16 +125,67 @@ export async function readCourseMarks(
   };
 }
 
+/**
+ * One student's own, as they may see it: only published marks count, and one
+ * still to come is there without its mark, unless the activity itself is still
+ * a draft. Null `student`: the caller is not one of its students.
+ */
+export async function readOwnMarks(
+  db: Db,
+  homeId: string,
+  offeringId: number,
+  studentId: number,
+): Promise<Omit<CourseMarks, "students"> & { student: StudentMarks | null }> {
+  const [home] = await db
+    .select({ sections: offeringHome.sections })
+    .from(offeringHome)
+    .where(eq(offeringHome.id, homeId));
+  if (!home?.sections?.includes("marks")) {
+    throw new ApiError(404, "not_found", "Ese curso no lleva notas.");
+  }
+  const course = await readCourseMarks(db, homeId, offeringId);
+  const now = new Date();
+  const activities = course.activities
+    .filter((one) => one.published || (one.opensAt && one.opensAt <= now))
+    .map(({ opensAt: _, ...one }) => one);
+  const student = course.students.find((one) => one.id === studentId);
+  if (!student) return { weight: course.weight, activities, student: null };
+
+  const published = activities.filter((one) => one.published);
+  const out = new Set(published.map((one) => one.runId));
+  const marks = student.marks.filter((one) => out.has(one.runId));
+  // One that covers nothing published would tell of a mark that is not out.
+  const redos = student.redos
+    .map((one) => ({ ...one, covers: one.covers.filter((r) => out.has(r)) }))
+    .filter((one) => one.covers.length > 0);
+  return {
+    weight: course.weight,
+    activities,
+    student: {
+      ...student,
+      marks,
+      redos,
+      year: yearMark(
+        course.weight,
+        published,
+        new Map(marks.map((one) => [one.runId, one.value])),
+        redos,
+      ),
+    },
+  };
+}
+
 async function markedActivities(
   db: Db,
   offeringId: number,
-): Promise<MarkedActivity[]> {
+): Promise<(MarkedActivity & { opensAt: Date | null })[]> {
   const rows = await db
     .select({
       runId: runGrading.runId,
       type: runGrading.type,
       compulsory: runGrading.compulsory,
       publishedAt: runGrading.resultsPublishedAt,
+      opensAt: directoryActivityRun.publishedAt,
       activityId: directoryActivity.id,
       title: directoryActivity.title,
     })
@@ -147,7 +199,10 @@ async function markedActivities(
     )
     .innerJoin(
       directoryActivity,
-      eq(directoryActivity.id, directoryActivityRun.activityId),
+      and(
+        eq(directoryActivity.id, directoryActivityRun.activityId),
+        isNull(directoryActivity.archivedAt),
+      ),
     )
     .orderBy(asc(runGrading.runId));
   return rows.map(({ publishedAt, type, ...row }) => ({

@@ -26,6 +26,7 @@ import { levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 import { Toggle } from "../toggle.tsx";
 import { ArticlePage, HomePage } from "./home.tsx";
+import { OwnMarksPage } from "./marks-summary.tsx";
 import { MaterialPage } from "./material.tsx";
 import { ProgramPage } from "./program.tsx";
 
@@ -58,6 +59,7 @@ const PAGES: Record<string, typeof HomePage | undefined> = {
   home: HomePage,
   programa: ProgramPage,
   material: MaterialPage,
+  notas: OwnMarksPage,
 };
 
 const tabsOf = (offering: ResolvedOffering) =>

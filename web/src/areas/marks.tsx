@@ -136,9 +136,9 @@ function Student({
       <td className={`${NUMBER} ${WIDE}`}>{formatMark(year.marked) || "—"}</td>
       <td className={NUMBER}>{formatMark(year.average) || "—"}</td>
       <td className={`${NUMBER} ${WIDE}`}>
-        {year.compulsoryDone === null ? (
+        {year.compulsory.total === 0 ? (
           "—"
-        ) : year.compulsoryDone ? (
+        ) : year.compulsory.done === year.compulsory.total ? (
           "Hechas"
         ) : (
           <span className="text-red-600">Faltan</span>

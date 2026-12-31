@@ -27,6 +27,8 @@ test("both parts weigh, and a failed one caps the mark at 4", () => {
   assert.equal(failed.done, 8);
   assert.equal(failed.total, 10);
   assert.equal(failed.average?.toFixed(2), "7.53");
+  assert.equal(failed.parts.done?.toFixed(2), "2.40");
+  assert.deepEqual(failed.passed, { done: 2, total: 3 });
   assert.equal(failed.final, 4);
   const passed = mark([...TPS, ...TEN], [[1, 8], [2, 9], [3, 6], ...EIGHT]);
   assert.equal(passed.final, 8);
@@ -49,8 +51,11 @@ test("a class activity not recorded is not done once published", () => {
   assert.equal(two(true).average, 5);
   const must = (published) =>
     mark([tp(1), clase(2, { compulsory: true, published })], [[1, 9]]);
-  assert.deepEqual([must(false).compulsoryDone, must(false).final], [null, 9]);
-  assert.deepEqual([must(true).compulsoryDone, must(true).final], [false, 4]);
+  assert.deepEqual([must(false).compulsory.total, must(false).final], [0, 9]);
+  assert.deepEqual(
+    [must(true).compulsory, must(true).final],
+    [{ done: 0, total: 1 }, 4],
+  );
 });
 
 test("a recuperatorio always replaces, higher or lower", () => {

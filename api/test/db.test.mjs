@@ -34,6 +34,7 @@ import {
   checkRedo,
   deleteRedo,
   readCourseMarks,
+  readOwnMarks,
   saveRedo,
   setMarksWeight,
 } from "../dist/offerings/course-marks.js";
@@ -1060,6 +1061,26 @@ test(
       await redo(null);
       const again = await mine();
       assert.deepEqual([again.redos.length, again.year.final], [1, 4]);
+      await publishRunMarks(db, ids.current, run.id, false);
+      // Nothing is out now, so neither the mark nor its recuperatorio is theirs.
+      const own = async () =>
+        (await readOwnMarks(db, homeId, ids.current, ids.student)).student;
+      await setMarks(db, homeId, true);
+      assert.deepEqual(
+        [(await own()).marks, (await own()).redos, (await own()).year.final],
+        [[], [], null],
+      );
+      await publishRunMarks(db, ids.current, run.id, true);
+      assert.deepEqual(
+        [(await own()).redos.length, (await own()).year.final],
+        [1, 4],
+      );
+      assert.equal(
+        (await readOwnMarks(db, homeId, ids.current, 999999)).student,
+        null,
+      );
+      await setMarks(db, homeId, false);
+      await assert.rejects(own(), { code: "not_found" });
       await redo(again.redos[0].id, { value: 9 });
       assert.equal((await mine()).year.final, 9);
       await assert.rejects(redo(null, { covers: [999999] }), {

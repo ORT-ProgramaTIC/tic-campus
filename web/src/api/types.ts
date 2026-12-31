@@ -469,8 +469,10 @@ export interface StudentMarks extends RunStudent {
     total: number;
     marked: number | null;
     average: number | null;
-    /** Null when none counts yet. */
-    compulsoryDone: boolean | null;
+    /** What each kind puts into it. */
+    parts: { marked: number | null; done: number | null };
+    passed: { done: number; total: number };
+    compulsory: { done: number; total: number };
     final: number | null;
   };
 }
@@ -482,6 +484,12 @@ export interface CourseMarks {
   activities: MarkedActivity[];
   students: StudentMarks[];
 }
+
+/** `GET /api/homes/:oferta/marks/mine`: published marks only. */
+export type OwnMarks = Omit<CourseMarks, "students"> & {
+  /** Null for staff, who are not in the course. */
+  student: StudentMarks | null;
+};
 
 export interface RepoResource {
   kind: "repo";

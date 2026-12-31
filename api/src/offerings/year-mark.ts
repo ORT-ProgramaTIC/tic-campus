@@ -24,8 +24,11 @@ export interface YearMark {
   /** The average of the marked ones. */
   marked: number | null;
   average: number | null;
-  /** Null when none counts yet. */
-  compulsoryDone: boolean | null;
+  /** What each kind puts into the average; null while none of it counts. */
+  parts: { marked: number | null; done: number | null };
+  /** The marked ones at or above `PASS`, of those with a mark. */
+  passed: { done: number; total: number };
+  compulsory: { done: number; total: number };
   final: number | null;
 }
 
@@ -60,13 +63,16 @@ export function yearMark(
   const share = mean(done);
   // Only what there is weighs: with no class activities yet, the marked ones
   // are the whole mark.
-  const parts = [
-    { value: marked, weight },
-    { value: share && share * 10, weight: 100 - weight },
-  ].flatMap(({ value, weight }) => (value === null ? [] : { value, weight }));
-  const weights = sum(parts.map((one) => one.weight));
+  const weights =
+    (marked === null ? 0 : weight) + (share === null ? 0 : 100 - weight);
+  const part = (value: number | null, weight: number) =>
+    value === null || !weights ? null : (value * weight) / weights;
+  const parts = {
+    marked: part(marked, weight),
+    done: part(share && share * 10, 100 - weight),
+  };
   const average = weights
-    ? clean(sum(parts.map((one) => one.value * one.weight)) / weights)
+    ? clean((parts.marked ?? 0) + (parts.done ?? 0))
     : null;
   const capped =
     numbers.some((value) => value < PASS) || compulsory.includes(false);
@@ -76,7 +82,15 @@ export function yearMark(
     total: done.length,
     marked,
     average,
-    compulsoryDone: compulsory.length ? !compulsory.includes(false) : null,
+    parts,
+    passed: {
+      done: numbers.filter((value) => value >= PASS).length,
+      total: numbers.length,
+    },
+    compulsory: {
+      done: compulsory.filter(Boolean).length,
+      total: compulsory.length,
+    },
     final:
       average === null
         ? null
