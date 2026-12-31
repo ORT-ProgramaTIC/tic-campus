@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import {
   courseMarksQuery,
   useCourseMarksChange,
-  useSetMarks,
+  useSetSection,
 } from "../api/queries.ts";
 import type { MyOffering, StudentMarks } from "../api/types.ts";
 import { formatMark, markTone } from "../activities/mark.ts";
@@ -40,10 +40,10 @@ export function Marks({ offerings }: { offerings: MyOffering[] }) {
 }
 
 function Switch({ offering }: { offering: MyOffering }) {
-  const change = useSetMarks(offering.offeringId);
+  const change = useSetSection(offering.offeringId);
   const name = rotationName(offering);
   // What was pressed, until the answer is back.
-  const on = change.isPending ? change.variables : offering.marks;
+  const on = change.isPending ? change.variables.on : offering.marks;
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
       <span className="font-medium">{name}</span>
@@ -55,7 +55,9 @@ function Switch({ offering }: { offering: MyOffering }) {
           { value: "on", label: "Con notas" },
         ]}
         value={on ? "on" : "off"}
-        onChange={(value) => change.mutate(value === "on")}
+        onChange={(value) =>
+          change.mutate({ section: "marks", on: value === "on" })
+        }
       />
       {change.error && (
         <div className="w-full">

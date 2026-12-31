@@ -150,10 +150,12 @@ export async function writeHome(
   return config;
 }
 
-/** Whether an offering uses marks (F55). None is lost by turning them off. */
-export async function setMarks(
+/** Turn one section on or off, the rest as they are. Nothing is lost by turning
+ *  one off: an offering's marks (F55) are kept too. */
+export async function setSection(
   db: Db,
   homeId: string,
+  section: Section,
   on: boolean,
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -163,11 +165,11 @@ export async function setMarks(
       .where(eq(offeringHome.id, homeId))
       .for("update");
     const rest = (home!.sections ?? [...DEFAULT_SECTIONS]).filter(
-      (section) => section !== "marks",
+      (one) => one !== section,
     );
     await tx
       .update(offeringHome)
-      .set({ sections: on ? [...rest, "marks"] : rest })
+      .set({ sections: on ? [...rest, section] : rest })
       .where(eq(offeringHome.id, homeId));
   });
 }

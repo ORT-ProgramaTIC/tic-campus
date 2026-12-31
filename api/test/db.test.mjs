@@ -62,7 +62,7 @@ import {
 import {
   checkHome,
   DEFAULT_SECTIONS,
-  setMarks,
+  setSection,
   writeHome,
 } from "../dist/offerings/home.js";
 import {
@@ -1082,7 +1082,7 @@ test(
       // Nothing is out now, so neither the mark nor its recuperatorio is theirs.
       const own = async () =>
         (await readOwnMarks(db, homeId, ids.current, ids.student)).student;
-      await setMarks(db, homeId, true);
+      await setSection(db, homeId, "marks", true);
       assert.deepEqual(
         [(await own()).marks, (await own()).redos, (await own()).year.final],
         [[], [], null],
@@ -1139,7 +1139,7 @@ test(
         (await asked(ids.student)).map((one) => one.answer),
         ["Va de nuevo", null],
       );
-      await setMarks(db, homeId, false);
+      await setSection(db, homeId, "marks", false);
       await assert.rejects(own(), { code: "not_found" });
       await redo(again.redos[0].id, { value: 9 });
       assert.equal((await mine()).year.final, 9);
@@ -2813,12 +2813,18 @@ test(
         const sections = async () =>
           (await homeContent(db, ids.current, ids.subject, NONE)).sections;
         assert.equal(await uses(), false);
-        await setMarks(db, home.homeId, true);
-        await setMarks(db, home.homeId, true);
+        await setSection(db, home.homeId, "marks", true);
+        await setSection(db, home.homeId, "marks", true);
         assert.equal(await uses(), true);
         assert.deepEqual(await sections(), ["links", "program", "marks"]);
-        await setMarks(db, home.homeId, false);
+        await setSection(db, home.homeId, "marks", false);
         assert.equal(await uses(), false);
+        assert.deepEqual(await sections(), ["links", "program"]);
+
+        // A page tab, off and on, with the marks left alone.
+        await setSection(db, home.homeId, "program", false);
+        assert.deepEqual(await sections(), ["links"]);
+        await setSection(db, home.homeId, "program", true);
         assert.deepEqual(await sections(), ["links", "program"]);
 
         // Put back what the subtest after this one found.

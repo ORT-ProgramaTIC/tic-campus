@@ -106,7 +106,7 @@ Every item, in order.
 | F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38                  | building | screens next; on the box, waits on D2                       | below                                                           |
 | F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D2                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
-| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | Página is next                                              | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
 
 ---
 
@@ -341,6 +341,13 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   The tab says how many
   wait. A student asks in a popup, from Notas or the activity's own page, and has the history in
   a Revisiones tab of its own. `campus.run_revision`; F29's table goes unused.
+- **A course's page is edited on the page (user, 2026-12-31), amends F14:** no Dashboard ›
+  Página. "Editar página" on Materias › Home shows each article and activity as its state, and
+  opens the same menu as Dashboard › Artículos: publish, schedule, back to draft, nuevo,
+  opcional. Programa and Material are shown or hidden there; Notas keeps its switch in the
+  Dashboard. An activity already published can be hidden too: its repos stay, and marks already
+  published keep showing and counting. Units keep the program's order, so F15's order and
+  hiding per course go unused.
 - **"X de Y actividades de clase" counts what was marked done (user, 2026-12-31)**, whatever a
   recuperatorio did to the average.
 - **Of two recuperatorios over the same activity**, the newest counts.

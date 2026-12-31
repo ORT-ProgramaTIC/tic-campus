@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Check, Pencil } from "lucide-react";
+import { useState } from "react";
 import {
   Link,
   redirect,
@@ -20,6 +22,7 @@ import type {
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
+import { PRIMARY, SECONDARY } from "../activities/ui.ts";
 import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
 import { levelLabel, levelsOf, rotationName } from "../labels.ts";
@@ -240,14 +243,16 @@ function Cards({
 
 function Tab() {
   const { year, subject, offering, tab } = useParams();
+  const [editing, setEditing] = useState(false);
   const path = `/${year}/${subject}/`;
   const ofSubject = (all: OfferingSummary[] = []) =>
     all.filter((one) => one.path.startsWith(path));
   // Theirs, or in a subject they are not in, every course of it.
   const mine = ofSubject(queryClient.getQueryData(myOfferingsQuery.queryKey));
+  const current = ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
   const courses = mine.some((one) => one.path === path + offering)
     ? mine
-    : ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
+    : current;
   const title = TABS.find((one) => one.slug === tab)!.label;
   // Read again on every visit, since a teacher may have just changed it.
   const page = useQuery(offeringQuery(year!, subject!, offering!)).data;
@@ -263,11 +268,29 @@ function Tab() {
   );
   const Page = PAGES[tab!];
   if (!Page || !page) return <Empty title={title}>{nav}</Empty>;
+  // A past year's page stays as it was.
+  const editable =
+    tab === "home" &&
+    page.can.manageOffering &&
+    current.some((one) => one.offeringId === page.offeringId);
+  const Icon = editing ? Check : Pencil;
   return (
     <section>
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {editable && (
+          <button
+            type="button"
+            onClick={() => setEditing(!editing)}
+            className={`${editing ? PRIMARY : SECONDARY} inline-flex items-center gap-2`}
+          >
+            <Icon className="size-4" aria-hidden />
+            {editing ? "Listo" : "Editar página"}
+          </button>
+        )}
+      </div>
       <div className="mt-2">{nav}</div>
-      <Page offering={page} />
+      <Page offering={page} editing={editable && editing} />
     </section>
   );
 }

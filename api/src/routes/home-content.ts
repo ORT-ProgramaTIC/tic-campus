@@ -4,7 +4,12 @@ import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
 import { actorFrom } from "../offerings/access.js";
 import { manageableHome, removeUse, useArticle } from "../offerings/content.js";
-import { checkHome, setMarks, writeHome } from "../offerings/home.js";
+import {
+  checkHome,
+  SECTIONS,
+  setSection,
+  writeHome,
+} from "../offerings/home.js";
 import { isValueType, type ValueType } from "../offerings/results.js";
 
 /**
@@ -134,15 +139,16 @@ export function createHomeContentRoutes(db: Db): Router {
     })();
   });
 
-  router.put("/:offeringId/uses-marks", (req, res, next) => {
+  router.put("/:offeringId/sections/:section", (req, res, next) => {
     void (async () => {
       try {
         const { homeId } = await mustManage(req);
         const { on } = (req.body ?? {}) as { on?: unknown };
-        if (typeof on !== "boolean") {
-          throw new ApiError(400, "invalid_body", "`on` no es válido.");
+        const section = SECTIONS.find((one) => one === req.params.section);
+        if (!section || typeof on !== "boolean") {
+          throw new ApiError(400, "invalid_body", "La sección no es válida.");
         }
-        await setMarks(db, homeId, on);
+        await setSection(db, homeId, section, on);
         res.status(200).json({ on });
       } catch (cause) {
         next(cause);

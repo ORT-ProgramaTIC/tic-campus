@@ -40,6 +40,7 @@ import type {
   NewActivity,
   ReadableArticle,
   ScheduleBody,
+  Section,
   Templates,
   Unit,
 } from "./types.ts";
@@ -382,6 +383,7 @@ const readActivitiesAgain = (client: QueryClient) =>
   Promise.all([
     client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
     client.invalidateQueries({ queryKey: ["articles"] }),
+    client.invalidateQueries({ queryKey: ["offering"] }),
   ]);
 
 export function useCreateActivity() {
@@ -484,13 +486,17 @@ export function useSaveGrading(subjectId: number) {
 }
 
 /** Turns an offering's marks on or off. */
-export function useSetMarks(offeringId: number) {
+export function useSetSection(offeringId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (on: boolean) =>
-      api("PUT", `/api/homes/${offeringId}/uses-marks`, { on }),
-    // Its page's tabs too.
-    onSuccess: () => client.invalidateQueries({ queryKey: ["offerings"] }),
+    mutationFn: ({ section, on }: { section: Section; on: boolean }) =>
+      api("PUT", `/api/homes/${offeringId}/sections/${section}`, { on }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["offerings"] }),
+        // Its page's tabs.
+        client.invalidateQueries({ queryKey: ["offering"] }),
+      ]),
   });
 }
 
@@ -739,7 +745,12 @@ export function useArticlesChange(subjectId: number) {
       body?: unknown;
     }) => api(method, `/api/subjects/${subjectId}/articles/${path}`, body),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: articlesQuery(subjectId).queryKey }),
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: articlesQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({ queryKey: ["offering"] }),
+      ]),
   });
 }
 

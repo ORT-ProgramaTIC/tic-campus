@@ -9,10 +9,7 @@ import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
 import { ArticleList } from "../articles/list.tsx";
 import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
-import { segment, useCourse } from "../course-filter.tsx";
-import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
-import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
 import { StudentPage } from "./marks-student.tsx";
@@ -25,8 +22,8 @@ import { ProgramEditor } from "./program.tsx";
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
  * teacher's subjects plus Proyecto. A subject's tabs work across its
  * offerings; Actividades and Notas can be narrowed to one in the query:
- * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). Página
- * edits one course's page, picked the same way (none or unknown: the first).
+ * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). A
+ * course's page is edited on the page itself, in Materias.
  */
 
 const SUBJECT_TABS = [
@@ -38,7 +35,6 @@ const SUBJECT_TABS = [
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
   { slug: "revisiones", label: "Revisiones", screen: <RevisionsTab /> },
-  { slug: "pagina", label: "Página", screen: <Page /> },
 ];
 
 /** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
@@ -153,22 +149,6 @@ function RevisionsTab() {
 
 function MarksTab() {
   return <Marks offerings={useSubjectOfferings()} />;
-}
-
-function Page() {
-  const offerings = useSubjectOfferings();
-  const course = useCourse(offerings) ?? offerings[0];
-  return (
-    <Empty title="Página">
-      <CourseNav
-        courses={offerings.map((one) => ({
-          label: rotationName(one),
-          to: `?curso=${segment(one)}`,
-          current: one === course,
-        }))}
-      />
-    </Empty>
-  );
 }
 
 export const dashboardRoutes: RouteObject[] = [
