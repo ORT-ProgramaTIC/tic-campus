@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, rememberCsrf } from "./client.ts";
+import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
   Activity,
   IntensificationBody,
@@ -45,19 +45,42 @@ export const queryClient = new QueryClient({
 
 /* ── Reads ──────────────────────────────────────────────────────────────── */
 
+/** Null is nobody signed in: subjects are public (F4). */
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: async () => {
-    const me = await api<Me>("GET", "/api/me");
-    rememberCsrf(me.csrf_token);
-    return me;
+    try {
+      const me = await api<Me>("GET", "/api/me", undefined, {
+        mayBeAnonymous: true,
+      });
+      rememberCsrf(me.csrf_token);
+      return me;
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) return null;
+      throw cause;
+    }
   },
   staleTime: Infinity,
 });
 
+/** For the loader of a page that needs somebody: off to the login if nobody. */
+export async function signedIn(): Promise<Me> {
+  const me = await queryClient.ensureQueryData(meQuery);
+  if (me) return me;
+  try {
+    login();
+  } catch {
+    // Never settle, so nothing renders an error while the page is leaving.
+    return new Promise<never>(() => {});
+  }
+}
+
 export const myOfferingsQuery = queryOptions({
   queryKey: ["offerings", "mine"],
-  queryFn: () => api<MyOffering[]>("GET", "/api/offerings/mine"),
+  queryFn: async () =>
+    (await queryClient.ensureQueryData(meQuery))
+      ? api<MyOffering[]>("GET", "/api/offerings/mine")
+      : [],
 });
 
 /** Every activated offering of the current year (F6). */

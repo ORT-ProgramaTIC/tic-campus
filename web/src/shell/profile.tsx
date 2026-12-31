@@ -1,8 +1,10 @@
 import { LogOut } from "lucide-react";
+import { login } from "../api/client.ts";
 import { useLogout, useMe } from "../api/queries.ts";
 
 /** The caller's display name and initials, shared by the menu and the drawer. */
 export function useName() {
+  // Only drawn for somebody signed in.
   const me = useMe().data!.me;
   const name =
     [me.given_name, me.family_name].filter(Boolean).join(" ") ||
@@ -16,6 +18,23 @@ export function useName() {
     .join("");
   return { name, initials, email: me.email };
 }
+
+/** In the profile's place while nobody is signed in. */
+export const SignIn = () => (
+  <button
+    type="button"
+    onClick={() => {
+      try {
+        login();
+      } catch {
+        // It throws once the page is on its way out.
+      }
+    }}
+    className="rounded-xl bg-lilac-300 px-3 py-1.5 text-sm font-medium text-ink hover:bg-lilac-500 hover:text-white"
+  >
+    Iniciar sesión
+  </button>
+);
 
 /** The avatar and its menu (desktop; the drawer has its own copy). */
 export function Profile() {

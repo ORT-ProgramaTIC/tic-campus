@@ -3,7 +3,7 @@ import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
-import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
+import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
 import { CourseNav } from "../course-nav.tsx";
@@ -115,7 +115,7 @@ export const dashboardRoutes: RouteObject[] = [
     handle: { area: "dashboard" } satisfies Handle,
     // Staff only; anyone else back to Inicio rather than a refusal.
     loader: async () => {
-      const { me } = await queryClient.ensureQueryData(meQuery);
+      const { me } = await signedIn();
       return isStaff(me) ? null : redirect("/");
     },
     children: [

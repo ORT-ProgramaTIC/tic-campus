@@ -1,5 +1,4 @@
 import { createBrowserRouter, redirect } from "react-router";
-import { ApiError } from "./api/client.ts";
 import { meQuery, queryClient } from "./api/queries.ts";
 import { dashboardRoutes } from "./areas/dashboard.tsx";
 import { materiasRoutes } from "./areas/materias.tsx";
@@ -19,24 +18,17 @@ export const router = createBrowserRouter([
   {
     id: "root",
     element: <Shell />,
-    // Signed in or off to the login: every route below needs a session, and
-    // asking once here is what makes the 401 a redirect rather than a screen.
-    loader: async () => {
-      try {
-        return await queryClient.ensureQueryData(meQuery);
-      } catch (cause) {
-        // `api()` already sent the browser to the login. Never settle, so
-        // nothing renders an error for the moment the page is still here.
-        if (cause instanceof ApiError && cause.status === 401) {
-          return new Promise<never>(() => {});
-        }
-        throw cause;
-      }
-    },
+    // Anybody may look at the subjects; a page that needs somebody asks for
+    // the login in its own loader (`signedIn`).
+    loader: () => queryClient.ensureQueryData(meQuery),
     children: [
       {
         index: true,
         handle: { area: "inicio" } satisfies Handle,
+        loader: async () =>
+          (await queryClient.ensureQueryData(meQuery))
+            ? null
+            : redirect("/materias"),
         element: <Empty title="Inicio" />,
       },
       ...proyectoRoutes,

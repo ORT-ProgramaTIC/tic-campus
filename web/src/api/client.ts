@@ -10,7 +10,8 @@
  * - **The error envelope is `{ error: { code, message } }`.** It becomes a
  *   thrown `ApiError` whose `message` is already written for a person.
  * - **A 401 is a login, not an error.** The page goes to `/api/auth/login`
- *   with `next` set to where it was, and comes back there.
+ *   with `next` set to where it was, and comes back there. Only the question
+ *   of whether anybody is signed in (`mayBeAnonymous`) gets it as an answer.
  */
 
 export class ApiError extends Error {
@@ -52,6 +53,7 @@ export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
+  { mayBeAnonymous = false } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
@@ -62,7 +64,7 @@ export async function api<T>(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401) login();
+  if (res.status === 401 && !mayBeAnonymous) login();
 
   const payload: unknown = await res.json().catch(() => null);
   if (!res.ok) {

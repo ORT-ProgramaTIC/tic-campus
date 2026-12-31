@@ -10,6 +10,7 @@ import {
   offeringQuery,
   offeringsQuery,
   queryClient,
+  useMe,
   useMyOfferings,
   useOfferings,
 } from "../api/queries.ts";
@@ -49,7 +50,14 @@ const TABS: { slug: string; label: string; section?: Section }[] = [
 ];
 
 const tabsOf = (offering: ResolvedOffering) =>
-  TABS.filter((tab) => !tab.section || offering.sections.includes(tab.section));
+  TABS.filter(
+    (tab) =>
+      (!tab.section || offering.sections.includes(tab.section)) &&
+      // Marks are the caller's own; staff look at the page as a student sees it.
+      (tab.slug !== "notas" ||
+        offering.can.seeOwnMarks ||
+        offering.can.manageOffering),
+  );
 
 /** Each subject once: through the course on screen, else its first one. */
 function subjectsOf(
@@ -93,8 +101,10 @@ function Subjects() {
   const mine = useMyOfferings().data ?? [];
   const everything = useOfferings().data ?? [];
   const [params, setParams] = useSearchParams();
-  const view =
-    params.get("ver") ?? (subjectsOf(mine).length ? "mias" : "todas");
+  const me = useMe().data;
+  const view = me
+    ? (params.get("ver") ?? (subjectsOf(mine).length ? "mias" : "todas"))
+    : "todas";
 
   // The caller's own course first: a subject opens on it.
   const own = new Set(mine.map((one) => one.offeringId));
@@ -117,18 +127,20 @@ function Subjects() {
   return (
     <>
       <h1 className="text-xl font-semibold">Materias</h1>
-      <div className="mt-4">
-        <Toggle
-          label="Ver"
-          hideLabel
-          options={[
-            { value: "mias", label: "Mis materias" },
-            { value: "todas", label: "Todas" },
-          ]}
-          value={view}
-          onChange={(ver) => setParams({ ver }, { replace: true })}
-        />
-      </div>
+      {me && (
+        <div className="mt-4">
+          <Toggle
+            label="Ver"
+            hideLabel
+            options={[
+              { value: "mias", label: "Mis materias" },
+              { value: "todas", label: "Todas" },
+            ]}
+            value={view}
+            onChange={(ver) => setParams({ ver }, { replace: true })}
+          />
+        </div>
+      )}
       {view === "todas" ? (
         groups.map((group) => (
           <section key={group.title} className="mt-8">
