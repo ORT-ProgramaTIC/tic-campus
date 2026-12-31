@@ -29,6 +29,7 @@ import { rotationName } from "../labels.ts";
 import { BAR, FRAME } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { AnnouncementItem, NewAnnouncement } from "./announcements.tsx";
+import { Calendar } from "./calendar.tsx";
 import { daysLeft, runsIn, toAccept, toMark, upcoming } from "./due.ts";
 import { isProyecto } from "./materias.tsx";
 
@@ -102,32 +103,30 @@ export function Inicio() {
     return `${offering.path}/home${slug ? `/${slug}` : ""}`;
   };
 
-  const due = upcoming(
-    [
-      ...studying.map(({ activity, run }) => {
+  const dated = [
+    ...studying.map(({ activity, run }) => {
+      const offering = byId.get(run.offering_id)!;
+      return {
+        run,
+        title: activity.title,
+        of: offering.subjectName,
+        to: pageOf(activity.id, offering),
+      };
+    }),
+    ...teaching
+      // A draft has nobody working on it.
+      .filter(({ run }) => run.published_at)
+      .map(({ activity, run }) => {
         const offering = byId.get(run.offering_id)!;
         return {
           run,
           title: activity.title,
-          of: offering.subjectName,
-          to: pageOf(activity.id, offering),
+          of: courseName(offering),
+          to: `${dashboard(offering)}/actividades/${activity.id}`,
         };
       }),
-      ...teaching
-        // A draft has nobody working on it.
-        .filter(({ run }) => run.published_at)
-        .map(({ activity, run }) => {
-          const offering = byId.get(run.offering_id)!;
-          return {
-            run,
-            title: activity.title,
-            of: courseName(offering),
-            to: `${dashboard(offering)}/actividades/${activity.id}`,
-          };
-        }),
-    ],
-    now,
-  );
+  ];
+  const due = upcoming(dated, now);
   // An admin is sent every course's. Proyecto's do show.
   const ids = idsOf(offerings.data ?? []);
   const told = (announcements.data ?? []).filter(
@@ -263,6 +262,20 @@ export function Inicio() {
           })}
         </Tile>
         {marking.length === 0 && news}
+        {mine.length > 0 && (
+          <Calendar
+            items={dated}
+            row={({ run, title, of, to }) => (
+              <Row
+                key={`${to} ${run.id}`}
+                to={to}
+                date={run.due_at}
+                title={title}
+                of={of}
+              />
+            )}
+          />
+        )}
         {accept.length > 0 && (
           <Tile title="Por aceptar" icon={ClipboardList} tone="bg-peach-soft">
             {accept.map(({ activity, run }) => {

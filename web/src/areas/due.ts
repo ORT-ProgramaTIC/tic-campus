@@ -66,6 +66,29 @@ export const toMark = (
 const byDue = (a: Dated, b: Dated) =>
   Date.parse(a.run.due_at!) - Date.parse(b.run.due_at!);
 
+/** A month (`2027-05`) as weeks from Monday: its days (`2027-05-01`), after a
+ *  null for each one of the first week that is not its own. */
+export function monthDays(month: string): (string | null)[] {
+  const first = new Date(`${month}-01T00:00:00Z`);
+  const count = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  return [
+    ...Array<null>((first.getUTCDay() + 6) % 7).fill(null),
+    ...Array.from(
+      { length: count },
+      (_, n) => `${month}-${String(n + 1).padStart(2, "0")}`,
+    ),
+  ];
+}
+
+/** The month `by` months away. */
+export function moveMonth(month: string, by: number): string {
+  const moved = new Date(`${month}-01T00:00:00Z`);
+  moved.setUTCMonth(moved.getUTCMonth() + by);
+  return moved.toISOString().slice(0, 7);
+}
+
 /** `Hoy`, `Mañana`, `En 5 días`, by the calendar and not by the hour. */
 export function daysLeft(due: string, now: Date): string {
   const day = (instant: string) =>

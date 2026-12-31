@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   daysLeft,
+  monthDays,
+  moveMonth,
   runsIn,
   toAccept,
   toMark,
@@ -70,4 +72,22 @@ test("days left go by Buenos Aires's calendar", () => {
   assert.equal(daysLeft("2027-05-11T02:59:00Z", NOW), "Hoy");
   assert.equal(daysLeft("2027-05-11T10:00:00Z", NOW), "Mañana");
   assert.equal(daysLeft("2027-05-15T12:00:00Z", NOW), "En 5 días");
+});
+
+test("a month starts under its weekday, Monday first", () => {
+  const may = monthDays("2027-05"); // a Saturday
+  assert.deepEqual(may.slice(0, 6), [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2027-05-01",
+  ]);
+  assert.equal(may.at(-1), "2027-05-31");
+  assert.equal(monthDays("2027-02")[0], "2027-02-01"); // a Monday
+  assert.equal(monthDays("2027-02").length, 28);
+  assert.equal(monthDays("2027-08").indexOf("2027-08-01"), 6); // a Sunday
+  assert.equal(moveMonth("2026-12", 1), "2027-01");
+  assert.equal(moveMonth("2027-01", -1), "2026-12");
 });
