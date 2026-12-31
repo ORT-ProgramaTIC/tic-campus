@@ -21,6 +21,7 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  RunStudent,
   NewActivity,
   ScheduleBody,
   Templates,
@@ -125,6 +126,14 @@ export const activitiesQuery = queryOptions({
   queryKey: ["activities"],
   queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),
 });
+
+/** Under the activities' key, so a change to a team reads it again too. */
+export const runStudentsQuery = (runId: number) =>
+  queryOptions({
+    queryKey: [...activitiesQuery.queryKey, "students", runId],
+    queryFn: () =>
+      api<RunStudent[]>("GET", `/api/registry/activity-runs/${runId}/students`),
+  });
 
 /** Refetched on coming back to the tab: that is where one was just made. */
 export const templatesQuery = (subjectId: number) =>

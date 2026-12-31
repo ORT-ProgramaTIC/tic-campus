@@ -1,4 +1,4 @@
-import type { Activity, ActivityRun } from "../api/types.ts";
+import type { Activity, ActivityRun, RunStudent } from "../api/types.ts";
 
 /** What every version of one activity shares: the first one's id. */
 export const familyOf = (activity: Activity) =>
@@ -37,6 +37,10 @@ export function families(activities: Activity[]): Family[] {
     })
     .sort((a, b) => a.title.localeCompare(b.title, "es", { numeric: true }));
 }
+
+/** `Pérez, Ana`: how a roster reads, in the order the api sends it. */
+export const surnameFirst = (one: Pick<RunStudent, "name" | "surname">) =>
+  [one.surname, one.name].filter(Boolean).join(", ") || "—";
 
 export function stateOf(run: ActivityRun, now: Date): string {
   if (run.ended_at) return "Terminada";

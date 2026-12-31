@@ -16,8 +16,8 @@ import { TeamFields, TemplateField } from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { stateOf } from "./versions.ts";
 
-const CARD = "rounded-3xl border border-line bg-card p-6";
-const LINK =
+export const CARD = "rounded-3xl border border-line bg-card p-6";
+export const LINK =
   "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-lilac-700 hover:bg-lilac-50";
 
 /** One version of an activity: what it is, and the courses that run it. */
@@ -55,7 +55,7 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
   );
 }
 
-const Problem = ({ error }: { error: Error }) => (
+export const Problem = ({ error }: { error: Error }) => (
   // tic-registry's refusals start in lower case.
   <p role="alert" className="text-sm text-red-600 first-letter:uppercase">
     {error.message}
@@ -306,6 +306,7 @@ function Courses({
   const missing = offerings.filter(
     (one) => !activity.runs.some((run) => run.offering_id === one.offeringId),
   );
+  const people = activity.kind === "team" ? "Equipos" : "Estudiantes";
   const now = new Date();
   const close = () => setOpen(null);
 
@@ -338,21 +339,32 @@ function Courses({
                 >
                   {state}
                 </span>
-                {live && open !== run.id && (
+                {open !== run.id && (
                   <div className="flex max-sm:w-full max-sm:justify-end">
-                    <button
-                      type="button"
-                      aria-label={`Editar ${name}`}
-                      onClick={() => setOpen(run.id)}
+                    <Link
+                      to={`cursos/${run.id}`}
+                      aria-label={`${people} de ${name}`}
                       className={LINK}
                     >
-                      Editar
-                    </button>
-                    <Confirm
-                      label="Terminar"
-                      question={`¿Terminar ${activity.title} en ${name}?`}
-                      path={`/activity-runs/${run.id}/end`}
-                    />
+                      {people}
+                    </Link>
+                    {live && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Editar ${name}`}
+                          onClick={() => setOpen(run.id)}
+                          className={LINK}
+                        >
+                          Editar
+                        </button>
+                        <Confirm
+                          label="Terminar"
+                          question={`¿Terminar ${activity.title} en ${name}?`}
+                          path={`/activity-runs/${run.id}/end`}
+                        />
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -506,7 +518,7 @@ function CourseForm({
 }
 
 /** A button for what tic-registry cannot undo: it asks first. */
-function Confirm({
+export function Confirm({
   label,
   question,
   method,

@@ -285,7 +285,17 @@ export interface ActivityGroup {
   accepted_at: string | null;
   setup_done_at: string | null;
   setup_error: string | null;
+  repo_url: string | null;
   members: { user_id: number }[];
+}
+
+/** `GET /api/registry/activity-runs/:id/students`. */
+export interface RunStudent {
+  id: number;
+  name: string | null;
+  surname: string | null;
+  /** False for one still in a team who left the subject. */
+  enrolled: boolean;
 }
 
 export interface ActivityRun {

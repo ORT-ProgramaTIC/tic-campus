@@ -1,5 +1,4 @@
 import {
-  Link,
   redirect,
   useParams,
   useSearchParams,
@@ -7,9 +6,11 @@ import {
 } from "react-router";
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
+import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
+import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
@@ -85,6 +86,10 @@ function OneActivity() {
   return <ActivityPage offerings={useSubjectOfferings()} />;
 }
 
+function OneCourse() {
+  return <TeamsPage offerings={useSubjectOfferings()} />;
+}
+
 /** A per-offering tab: its offering picker, then the screen. */
 function PerOffering({ label }: { label: string }) {
   const offerings = useSubjectOfferings();
@@ -93,20 +98,13 @@ function PerOffering({ label }: { label: string }) {
     offerings.find((one) => offeringSegment(one) === curso) ?? offerings[0];
   return (
     <Empty title={label}>
-      {offerings.length > 1 && (
-        <nav className="mb-3 flex gap-2">
-          {offerings.map((one) => (
-            <Link
-              key={one.offeringId}
-              to={`?curso=${offeringSegment(one)}`}
-              aria-current={one === selected ? "page" : undefined}
-              className="rounded-xl px-3 py-1 text-sm aria-[current=page]:bg-lilac-50 aria-[current=page]:text-lilac-700"
-            >
-              {rotationName(one)}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <CourseNav
+        courses={offerings.map((one) => ({
+          label: rotationName(one),
+          to: `?curso=${offeringSegment(one)}`,
+          current: one === selected,
+        }))}
+      />
     </Empty>
   );
 }
@@ -173,6 +171,10 @@ export const dashboardRoutes: RouteObject[] = [
           },
           { path: "actividades/nueva", element: <NewActivity /> },
           { path: "actividades/:activity", element: <OneActivity /> },
+          {
+            path: "actividades/:activity/cursos/:run",
+            element: <OneCourse />,
+          },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
             element: tab.screen ? (

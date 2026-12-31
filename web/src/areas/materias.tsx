@@ -10,14 +10,16 @@ import type {
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
+import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 
 /**
  * Materias: the caller's subjects, read-only, at F32's stable URL
- * `/:year/:subject/:offering/:tab`. The switcher lists their offerings, the
- * tabs are the home's sections that are on (F14).
+ * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, a
+ * course is picked in the page, and the tabs are the home's sections that are
+ * on (F14).
  */
 
 /**
@@ -51,18 +53,17 @@ interface Data {
 
 const local: Handle["local"] = (data, params): Local => {
   const { offering, mine } = data as Data;
-  const subjects = subjectsOf(mine);
-  // Two offerings of one subject (a teacher of both) need the rotation.
-  const label = (one: OfferingSummary) =>
-    subjects.filter((other) => other.subjectId === one.subjectId).length > 1
-      ? `${one.subjectName} · ${rotationName(one)}`
-      : one.subjectName;
+  // A subject once: through the course on screen, else its first one.
+  const subjects = new Map<number, OfferingSummary>();
+  for (const one of subjectsOf(mine))
+    if (!subjects.has(one.subjectId) || one.offeringId === offering.offeringId)
+      subjects.set(one.subjectId, one);
   return {
     switcher: {
-      label: label(offering),
+      label: offering.subjectName,
       // Same tab on the other subject; its loader falls back if it is off.
-      options: subjects.map((one) => ({
-        label: label(one),
+      options: [...subjects.values()].map((one) => ({
+        label: one.subjectName,
         to: `${one.path}/${params.tab ?? ""}`,
       })),
     },
@@ -74,8 +75,22 @@ const local: Handle["local"] = (data, params): Local => {
 };
 
 function Tab() {
-  const { tab } = useParams();
-  return <Empty title={TABS.find((one) => one.slug === tab)!.label} />;
+  const { year, subject, offering, tab } = useParams();
+  const mine = queryClient.getQueryData(myOfferingsQuery.queryKey) ?? [];
+  const path = `/${year}/${subject}/`;
+  return (
+    <Empty title={TABS.find((one) => one.slug === tab)!.label}>
+      <CourseNav
+        courses={mine
+          .filter((one) => one.path.startsWith(path))
+          .map((one) => ({
+            label: rotationName(one),
+            to: `${one.path}/${tab}`,
+            current: one.path === path + offering,
+          }))}
+      />
+    </Empty>
+  );
 }
 
 export const materiasRoutes: RouteObject[] = [
