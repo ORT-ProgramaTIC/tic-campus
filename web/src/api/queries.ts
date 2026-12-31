@@ -19,6 +19,7 @@ import type {
   Me,
   Grading,
   Material,
+  ActivityRun,
   MyActivity,
   MyOffering,
   MyProjectGrade,
@@ -29,6 +30,8 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  RunMark,
+  RunMarks,
   RunStudent,
   NewActivity,
   ReadableArticle,
@@ -459,6 +462,50 @@ export function useSaveGrading(subjectId: number) {
     },
     onSuccess: () =>
       client.invalidateQueries({ queryKey: gradingQuery(subjectId).queryKey }),
+  });
+}
+
+const runPath = (run: ActivityRun) =>
+  `/api/homes/${run.offering_id}/runs/${run.id}`;
+
+/** One activity's marks in one course (F55). */
+export const runMarksQuery = (run: ActivityRun) =>
+  queryOptions({
+    queryKey: ["run-marks", run.id],
+    queryFn: () => api<RunMarks>("GET", `${runPath(run)}/marks`),
+    // The page's fields start from it, so a visit never starts from an old one.
+    gcTime: 0,
+  });
+
+export function useSaveRunMark(run: ActivityRun, studentId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    // One at a time, so an older one never lands last.
+    scope: { id: `mark-${run.id}-${studentId}` },
+    mutationFn: (mark: Omit<RunMark, "studentId">) =>
+      api("PUT", `${runPath(run)}/marks/${studentId}`, mark),
+    onSuccess: (_saved, mark) =>
+      client.setQueryData(
+        runMarksQuery(run).queryKey,
+        (now) =>
+          now && {
+            ...now,
+            marks: [
+              ...now.marks.filter((one) => one.studentId !== studentId),
+              { ...mark, studentId },
+            ],
+          },
+      ),
+  });
+}
+
+export function usePublishRunMarks(run: ActivityRun) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (published: boolean) =>
+      api("PUT", `${runPath(run)}/published`, { published }),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: runMarksQuery(run).queryKey }),
   });
 }
 

@@ -4,6 +4,11 @@ import type { Db } from "../db/client.js";
 import { contentDisposition } from "../library/uploads.js";
 import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
+import {
+  publishRunMarks,
+  readRunMarks,
+  saveRunMark,
+} from "../offerings/run-marks.js";
 import { actorFrom, capabilitiesFor } from "../offerings/access.js";
 import {
   activeHome,
@@ -312,6 +317,61 @@ export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
    * out loud, because the alternative is a falsy check that eats a legitimate
    * *not done* and a legitimate zero.
    */
+  /** One activity's marks in this course (F55), by tic-registry's run. */
+  router.get("/:offeringId/runs/:runId/marks", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustManage(req);
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        const runId = offeringIdFrom(req.params.runId);
+        res.setHeader("Cache-Control", "no-store");
+        res.status(200).json(await readRunMarks(db, offeringId, runId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/runs/:runId/marks/:studentId", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        await saveRunMark(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.runId),
+          offeringIdFrom(req.params.studentId),
+          req.session!.record.userId,
+          req.body,
+        );
+        res.status(200).json({ saved: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/runs/:runId/published", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        const { published } = (req.body ?? {}) as { published?: unknown };
+        if (typeof published !== "boolean") {
+          throw new ApiError(400, "invalid_body", "`published` no es válido.");
+        }
+        await publishRunMarks(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.runId),
+          published,
+        );
+        res.status(200).json({ published });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
   router.put("/:offeringId/results", (req, res, next) => {
     void (async () => {
       try {

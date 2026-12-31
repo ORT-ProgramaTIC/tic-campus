@@ -30,6 +30,11 @@ import {
   setArchived,
   changeCourse,
 } from "../dist/library/articles.js";
+import {
+  publishRunMarks,
+  readRunMarks,
+  saveRunMark,
+} from "../dist/offerings/run-marks.js";
 import { readGrading, writeGrading } from "../dist/library/grading.js";
 import {
   checkMaterial,
@@ -1003,6 +1008,24 @@ test(
       ]);
       await assert.rejects(grade({}, 999999), { code: "not_found" });
       await assert.rejects(grade({ runId: 999999 }), { code: "not_found" });
+      // Its marks: the last one counts, and the type waits for them to go.
+      const mark = (value, who = ids.student, offering = ids.current) =>
+        saveRunMark(db, offering, run.id, who, ids.teacher, {
+          value,
+          feedback: "Bien",
+        });
+      await mark(4);
+      await mark(8.2);
+      await publishRunMarks(db, ids.current, run.id, true);
+      const marked = await readRunMarks(db, ids.current, run.id);
+      assert.ok(marked.publishedAt);
+      assert.deepEqual(marked.marks, [
+        { studentId: ids.student, value: 8.2, feedback: "Bien" },
+      ]);
+      await assert.rejects(mark(7, 999999), { code: "not_found" });
+      await assert.rejects(mark(7, ids.student, 999999), { code: "not_found" });
+      await assert.rejects(grade(), { code: "has_marks" });
+      await mark(null);
       await grade({ type: null, compulsory: false });
       assert.deepEqual(await readGrading(db, ids.subject), []);
       await root.query("delete from activity_run where activity_id = $1", [

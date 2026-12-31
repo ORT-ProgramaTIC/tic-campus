@@ -61,9 +61,9 @@ the host by `make migrate` and never enters a container.
 of the secrets: it sets no `USER`, so root is the uid that opens them. Adding one means
 chowning both in the same commit (`../DEPLOY-CONVENTIONS.md` §4).
 
-Campus owns twenty-five tables so far — the article library, the program units, the two the
+Campus owns twenty-six tables so far — the article library, the program units, the two the
 login needs, `offering_home` and `offering_article`, the gradebook's four, `result`,
-`official_grade`, `redo_covers`, `run_grading`, `revision_request` and F45's `presentation_block` and
+`official_grade`, `redo_covers`, `run_grading`, `run_result`, `revision_request` and F45's `presentation_block` and
 `presentation` (`api/src/db/schema/`, `docs/FEATURES.md` F37, F45). The barrel `api/src/db/schema/index.ts` is the list: a table
 missing from it is one nothing creates and nothing grants. Schema changes are Drizzle
 migrations:

@@ -21,9 +21,9 @@ import { CARD, Confirm, LINK } from "./page.tsx";
 import { BOX, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { stateOf, surnameFirst } from "./versions.ts";
 
-const ROWS =
+export const ROWS =
   "mt-4 divide-y divide-line rounded-xl border border-line text-sm empty:hidden";
-const PILL = "rounded-full px-2.5 py-0.5 text-xs font-medium";
+export const PILL = "rounded-full px-2.5 py-0.5 text-xs font-medium";
 
 /** Who does an activity in one course: its teams, or each student alone. */
 export function TeamsPage({ offerings }: { offerings: MyOffering[] }) {
@@ -183,7 +183,13 @@ export const RepoLink = ({ url }: { url: string }) => (
 );
 
 /** Its repo, or how making it is going. */
-function Repo({ group, gives }: { group: ActivityGroup; gives: boolean }) {
+export function Repo({
+  group,
+  gives,
+}: {
+  group: ActivityGroup;
+  gives: boolean;
+}) {
   if (group.repo_url) return <RepoLink url={group.repo_url} />;
   if (!gives || !group.accepted_at || group.setup_done_at) return null;
   return group.setup_error ? (

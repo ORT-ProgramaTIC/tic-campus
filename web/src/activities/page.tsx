@@ -364,7 +364,7 @@ function Courses({
                   {state}
                 </span>
                 {open !== run.id && (
-                  <div className="flex max-sm:w-full max-sm:justify-end">
+                  <div className="flex flex-wrap max-sm:w-full max-sm:justify-end">
                     <Link
                       to={`cursos/${run.id}`}
                       aria-label={`${people} de ${name}`}
@@ -372,6 +372,18 @@ function Courses({
                     >
                       {people}
                     </Link>
+                    {gradingOf(run.id).type &&
+                      offerings.some(
+                        (one) => one.offeringId === run.offering_id,
+                      ) && (
+                        <Link
+                          to={`cursos/${run.id}/notas`}
+                          aria-label={`Calificar ${name}`}
+                          className={LINK}
+                        >
+                          Calificar
+                        </Link>
+                      )}
                     {live && (
                       <>
                         <button

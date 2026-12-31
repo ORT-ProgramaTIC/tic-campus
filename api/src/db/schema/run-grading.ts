@@ -1,4 +1,4 @@
-import { boolean, integer, text } from "drizzle-orm/pg-core";
+import { boolean, integer, text, timestamp } from "drizzle-orm/pg-core";
 import { campus } from "./_schema.js";
 
 /**
@@ -13,4 +13,6 @@ export const runGrading = campus.table("run_grading", {
   type: text("type").notNull(),
   /** Only a `done` one can be: not doing it caps the year's mark. */
   compulsory: boolean("compulsory").notNull(),
+  /** Since when students see its marks; null is not yet. */
+  resultsPublishedAt: timestamp("results_published_at", { withTimezone: true }),
 });

@@ -1,6 +1,7 @@
 import { redirect, useParams, type RouteObject } from "react-router";
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
+import { MarkingPage } from "../activities/marking.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
@@ -89,6 +90,10 @@ function OneActivity() {
 
 function OneCourse() {
   return <TeamsPage offerings={useSubjectOfferings()} />;
+}
+
+function OneCourseMarks() {
+  return <MarkingPage offerings={useSubjectOfferings()} />;
 }
 
 function Program() {
@@ -205,6 +210,10 @@ export const dashboardRoutes: RouteObject[] = [
           {
             path: "actividades/:activity/cursos/:run",
             element: <OneCourse />,
+          },
+          {
+            path: "actividades/:activity/cursos/:run/notas",
+            element: <OneCourseMarks />,
           },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,

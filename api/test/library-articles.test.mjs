@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkArticle, checkCourse } from "../dist/library/articles.js";
 import { checkGrading } from "../dist/library/grading.js";
+import { checkRunMark } from "../dist/offerings/run-marks.js";
 import { checkMaterial } from "../dist/library/material.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
@@ -122,4 +123,15 @@ test("only a done / not done activity can be compulsory", () => {
   assert.throws(one({ type: "scale" }), /type/);
   assert.throws(one({ runId: "1" }), /runId/);
   assert.throws(() => checkGrading([]), /lista/);
+});
+
+test("a mark is what its activity takes, and may be only a comment", () => {
+  const mark = (value, type) => checkRunMark({ value, feedback: " a " }, type);
+  assert.deepEqual(mark(7.5, "numeric"), { value: 7.5, feedback: "a" });
+  assert.deepEqual(mark(0, "done"), { value: 0, feedback: "a" });
+  assert.equal(mark(null, "done").value, null);
+  assert.throws(() => mark(0, "numeric"), /1 a 10/);
+  assert.throws(() => mark(7, "done"), /hecha/);
+  assert.throws(() => mark(undefined, "numeric"), /número/);
+  assert.throws(() => checkRunMark({ value: 7 }, "numeric"), /comentario/);
 });

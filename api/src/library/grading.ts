@@ -6,6 +6,7 @@ import {
   directoryOffering,
 } from "../db/schema/directory.js";
 import { runGrading } from "../db/schema/run-grading.js";
+import { currentMarks } from "../offerings/run-marks.js";
 import { ApiError } from "../middleware/errors.js";
 
 /** How a subject's activities are marked, course by course (F55). */
@@ -74,6 +75,23 @@ export async function writeGrading(
   }
   await db.transaction(async (tx) => {
     for (const { runId, type, compulsory } of runs) {
+      const [before] = await tx
+        .select({ type: runGrading.type })
+        .from(runGrading)
+        .where(eq(runGrading.runId, runId))
+        .for("update");
+      // A 1 would turn from done into the lowest mark there is.
+      if (
+        before &&
+        before.type !== type &&
+        (await currentMarks(tx, runId)).some((one) => one.value !== null)
+      ) {
+        throw new ApiError(
+          409,
+          "has_marks",
+          "Ese curso ya tiene notas: borralas para cambiar la calificación.",
+        );
+      }
       if (type === null) {
         await tx.delete(runGrading).where(eq(runGrading.runId, runId));
       } else {

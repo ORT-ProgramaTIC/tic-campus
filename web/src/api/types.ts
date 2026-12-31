@@ -422,6 +422,22 @@ export interface Grading {
   compulsory: boolean;
 }
 
+/** One student's, in one course's activity. */
+export interface RunMark {
+  studentId: number;
+  /** 1 done and 0 not done, when that is how it is marked. Null is unmarked. */
+  value: number | null;
+  feedback: string;
+}
+
+/** `GET /api/homes/:oferta/runs/:run/marks` (F55). */
+export interface RunMarks {
+  type: "done" | "numeric";
+  /** Null while students do not see them. */
+  publishedAt: string | null;
+  marks: RunMark[];
+}
+
 export interface RepoResource {
   kind: "repo";
   template: string | null;

@@ -181,6 +181,7 @@ test("a mark is 1 to 10 with up to two decimals", () => {
   assert.equal(checkMark(1), 1);
   assert.equal(checkMark(10), 10);
   assert.equal(checkMark(7.25), 7.25);
+  assert.equal(checkMark(8.2), 8.2);
   for (const bad of [0, 0.9, 10.1, 11, "8", null, NaN, Infinity]) {
     assert.throws(
       () => checkMark(bad),
