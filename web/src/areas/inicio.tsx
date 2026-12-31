@@ -1,0 +1,361 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { formatDue } from "../activities/dates.ts";
+import { CARD } from "../activities/page.tsx";
+import { PILL } from "../activities/teams.tsx";
+import {
+  activitiesQuery,
+  articlesQuery,
+  courseMarksQuery,
+  myActivitiesQuery,
+  offeringQuery,
+  useMe,
+  useMyOfferings,
+} from "../api/queries.ts";
+import type { MyOffering } from "../api/types.ts";
+import { rotationName } from "../labels.ts";
+import { Problem } from "../problem.tsx";
+import { daysLeft, runsIn, toAccept, toMark, upcoming } from "./due.ts";
+import { isProyecto } from "./materias.tsx";
+
+/**
+ * Inicio: what waits for the caller across their subjects. One page for
+ * everybody: a tile shows for whoever it has something for, so who teaches one
+ * subject and studies another gets both kinds.
+ */
+
+const subjectPath = (offering: MyOffering) =>
+  offering.path.slice(0, offering.path.lastIndexOf("/"));
+const dashboard = (offering: MyOffering) =>
+  `/dashboard${subjectPath(offering)}`;
+const courseName = (offering: MyOffering) =>
+  `${offering.subjectName} · ${rotationName(offering)}`;
+const idsOf = (offerings: MyOffering[]) =>
+  new Set(offerings.map((one) => one.offeringId));
+
+export function Inicio() {
+  const me = useMe().data?.me.id;
+  const offerings = useMyOfferings();
+  const mine = (offerings.data ?? []).filter((one) => !isProyecto(one));
+  const taught = mine.filter((one) => one.roles.includes("teacher"));
+  const studied = mine.filter((one) => one.roles.includes("student"));
+  const byId = new Map(mine.map((one) => [one.offeringId, one]));
+
+  const own = useQuery({ ...myActivitiesQuery, enabled: studied.length > 0 });
+  const all = useQuery({ ...activitiesQuery, enabled: taught.length > 0 });
+  const pages = useQueries({
+    queries: studied.map((one) => {
+      const [year, subject, offering] = one.path.slice(1).split("/");
+      return offeringQuery(year, subject, offering);
+    }),
+  });
+  const marks = useQueries({
+    queries: taught
+      .filter((one) => one.marks)
+      .map((one) => courseMarksQuery(one.offeringId)),
+  });
+  const articles = useQueries({
+    queries: [...new Set(taught.map((one) => one.subjectId))].map((id) =>
+      articlesQuery(id),
+    ),
+  });
+
+  const reads = [offerings, own, all, ...pages, ...marks, ...articles];
+  const error = reads.find((one) => one.error)?.error;
+  // All at once, so no tile moves another while they arrive.
+  if (reads.some((one) => one.isLoading)) return null;
+
+  const now = new Date();
+  const studying = runsIn(own.data ?? [], idsOf(studied));
+  const teaching = runsIn(all.data ?? [], idsOf(taught));
+
+  /** Its page in the course, once it has instructions. */
+  const pageOf = (activityId: number, offering: MyOffering) => {
+    const slug = pages
+      .find((one) => one.data?.offeringId === offering.offeringId)
+      ?.data?.articles.find((one) => one.activityId === activityId)?.slug;
+    return `${offering.path}/home${slug ? `/${slug}` : ""}`;
+  };
+
+  const due = upcoming(
+    [
+      ...studying.map(({ activity, run }) => {
+        const offering = byId.get(run.offering_id)!;
+        return {
+          run,
+          title: activity.title,
+          of: offering.subjectName,
+          to: pageOf(activity.id, offering),
+        };
+      }),
+      ...teaching
+        // A draft has nobody working on it.
+        .filter(({ run }) => run.published_at)
+        .map(({ activity, run }) => {
+          const offering = byId.get(run.offering_id)!;
+          return {
+            run,
+            title: activity.title,
+            of: courseName(offering),
+            to: `${dashboard(offering)}/actividades/${activity.id}`,
+          };
+        }),
+    ],
+    now,
+  );
+  const accept = toAccept(studying, me ?? 0);
+  const fresh = pages.flatMap(({ data }) =>
+    data
+      ? data.articles
+          .filter((one) => one.isNew && one.public)
+          .map((article) => ({ article, page: data }))
+      : [],
+  );
+  const marking = toMark(
+    teaching,
+    marks.flatMap((one) => one.data ?? []),
+    now,
+  );
+  const revisions = taught.filter((one) => one.marks && one.openRevisions > 0);
+  const scheduled = articles
+    .flatMap((one) => one.data ?? [])
+    .filter((one) => !one.archivedAt && one.published)
+    .flatMap((article) =>
+      article.courses
+        .filter(
+          ({ offeringId, publishedAt }) =>
+            taught.some((one) => one.offeringId === offeringId) &&
+            publishedAt &&
+            new Date(publishedAt) > now,
+        )
+        .map((course) => ({ article, course })),
+    )
+    .sort(
+      (a, b) =>
+        Date.parse(a.course.publishedAt!) - Date.parse(b.course.publishedAt!),
+    );
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">Inicio</h1>
+      {error && <Problem error={error} />}
+      {/* Whatever tiles there are fill each row between them. */}
+      <div className="mt-4 flex flex-wrap gap-4">
+        {marking.length > 0 && (
+          <Tile title="A corregir" wide>
+            {marking.map(({ activity, run, marked, total }) => {
+              const offering = byId.get(run.offering_id)!;
+              return (
+                <Row
+                  key={run.id}
+                  to={`${dashboard(offering)}/actividades/${activity.id}/cursos/${run.id}/notas`}
+                  date={run.due_at}
+                  title={activity.title}
+                  of={courseName(offering)}
+                >
+                  <span className="text-sm text-ink-muted tabular-nums">
+                    {marked} de {total}
+                  </span>
+                </Row>
+              );
+            })}
+          </Tile>
+        )}
+        {revisions.length > 0 && (
+          <Tile title="Revisiones">
+            {revisions.map((one) => (
+              <Row
+                key={one.offeringId}
+                to={`${dashboard(one)}/revisiones`}
+                title={one.subjectName}
+                of={rotationName(one)}
+              >
+                <span className="rounded-full bg-lilac-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+                  {one.openRevisions}
+                  <span className="sr-only"> pendientes</span>
+                </span>
+              </Row>
+            ))}
+          </Tile>
+        )}
+        <Tile title="Próximas entregas" wide>
+          {due.map(({ run, title, of, to }) => {
+            const left = daysLeft(run.due_at!, now);
+            return (
+              <Row
+                key={`${to} ${run.id}`}
+                to={to}
+                date={run.due_at}
+                title={title}
+                of={of}
+              >
+                <span
+                  className={`${PILL} ${left.startsWith("En") ? "bg-gray-100 text-gray-700" : "bg-amber-200 text-amber-900"}`}
+                >
+                  {left}
+                </span>
+              </Row>
+            );
+          })}
+        </Tile>
+        {accept.length > 0 && (
+          <Tile title="Por aceptar">
+            {accept.map(({ activity, run }) => {
+              const offering = byId.get(run.offering_id)!;
+              return (
+                <Row
+                  key={run.id}
+                  to={pageOf(activity.id, offering)}
+                  title={activity.title}
+                  of={offering.subjectName}
+                />
+              );
+            })}
+          </Tile>
+        )}
+        {fresh.length > 0 && (
+          <Tile title="Nuevo">
+            {fresh.map(({ article, page }) => (
+              <Row
+                key={`${page.path}/${article.slug}`}
+                to={`${page.path}/home/${article.slug}`}
+                title={article.title}
+                of={page.subjectName}
+              />
+            ))}
+          </Tile>
+        )}
+        {scheduled.length > 0 && (
+          <Tile title="Programado">
+            {scheduled.map(({ article, course }) => {
+              const offering = byId.get(course.offeringId)!;
+              return (
+                <Row
+                  key={`${article.id} ${course.offeringId}`}
+                  to={`${offering.path}/home/${article.slug}`}
+                  date={course.publishedAt}
+                  title={article.title}
+                  of={courseName(offering)}
+                />
+              );
+            })}
+          </Tile>
+        )}
+        {mine.length > 0 && (
+          <Tile title="Mis materias" wide>
+            {[...Map.groupBy(mine, subjectPath).values()].map((courses) => {
+              const teaches = courses.some((one) =>
+                one.roles.includes("teacher"),
+              );
+              return (
+                <li
+                  key={courses[0].path}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3"
+                >
+                  <Link
+                    to={teaches ? dashboard(courses[0]) : courses[0].path}
+                    className="min-w-0 flex-1 font-medium wrap-break-word hover:text-lilac-700"
+                  >
+                    {courses[0].subjectName}
+                  </Link>
+                  <span className="flex flex-wrap gap-2">
+                    {courses.map((one) => (
+                      <Link
+                        key={one.path}
+                        to={one.path}
+                        aria-label={`${one.subjectName} ${rotationName(one)}`}
+                        className="rounded-lg border border-lilac-300 bg-lilac-100 px-3 py-1 text-sm font-medium text-lilac-700 hover:bg-lilac-300 hover:text-ink"
+                      >
+                        {rotationName(one)}
+                      </Link>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </Tile>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Tile({
+  title,
+  wide = false,
+  children,
+}: {
+  title: string;
+  wide?: boolean;
+  children: ReactNode[];
+}) {
+  return (
+    <section
+      className={`${CARD} min-w-0 grow px-0! pb-2! ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
+    >
+      <h2 className="px-6 text-lg font-semibold">{title}</h2>
+      {children.length === 0 ? (
+        <p className="px-6 py-3 text-sm text-ink-muted">No hay entregas.</p>
+      ) : (
+        <ul className="mt-2">{children}</ul>
+      )}
+    </section>
+  );
+}
+
+const DAY = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+
+function Row({
+  to,
+  date,
+  title,
+  of,
+  children,
+}: {
+  to: string;
+  date?: string | null;
+  title: string;
+  /** Its subject, and which course for a teacher. */
+  of: string;
+  children?: ReactNode;
+}) {
+  const parts = date && DAY.formatToParts(new Date(date));
+  const part = (type: string) =>
+    parts && parts.find((one) => one.type === type)?.value;
+  return (
+    <li>
+      <Link
+        to={to}
+        className="flex items-center gap-4 px-6 py-3 hover:bg-lilac-50"
+      >
+        {date && (
+          <time
+            dateTime={date}
+            className="grid size-12 shrink-0 place-content-center rounded-xl bg-lilac-100 text-center leading-none text-lilac-700"
+          >
+            <span className="text-lg font-semibold">{part("day")}</span>
+            <span className="text-xs">{part("month")}</span>
+          </time>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium wrap-break-word">{title}</span>
+          <span className="block text-sm wrap-break-word text-ink-muted">
+            {of}
+            {date && (
+              <span className="whitespace-nowrap">
+                {" "}
+                · {formatDue(date).split(", ").at(-1)}
+              </span>
+            )}
+          </span>
+        </span>
+        {children}
+      </Link>
+    </li>
+  );
+}

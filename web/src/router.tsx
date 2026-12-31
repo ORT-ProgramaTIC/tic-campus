@@ -3,7 +3,7 @@ import { meQuery, queryClient } from "./api/queries.ts";
 import { dashboardRoutes } from "./areas/dashboard.tsx";
 import { materiasRoutes } from "./areas/materias.tsx";
 import { proyectoRoutes } from "./areas/proyecto.tsx";
-import { Empty } from "./empty.tsx";
+import { Inicio } from "./areas/inicio.tsx";
 import type { Handle } from "./shell/nav.ts";
 import { Shell } from "./shell/shell.tsx";
 
@@ -29,7 +29,7 @@ export const router = createBrowserRouter([
           (await queryClient.ensureQueryData(meQuery))
             ? null
             : redirect("/materias"),
-        element: <Empty title="Inicio" />,
+        element: <Inicio />,
       },
       ...proyectoRoutes,
       ...dashboardRoutes,
