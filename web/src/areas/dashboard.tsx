@@ -6,6 +6,7 @@ import {
   type RouteObject,
 } from "react-router";
 import { ActivityList } from "../activities/list.tsx";
+import { ActivityPage } from "../activities/page.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
@@ -78,6 +79,10 @@ function Activities() {
 }
 function NewActivity() {
   return <ActivityWizard offerings={useSubjectOfferings()} />;
+}
+
+function OneActivity() {
+  return <ActivityPage offerings={useSubjectOfferings()} />;
 }
 
 /** A per-offering tab: its offering picker, then the screen. */
@@ -167,6 +172,7 @@ export const dashboardRoutes: RouteObject[] = [
               ),
           },
           { path: "actividades/nueva", element: <NewActivity /> },
+          { path: "actividades/:activity", element: <OneActivity /> },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
             element: tab.screen ? (

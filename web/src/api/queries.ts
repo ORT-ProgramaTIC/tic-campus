@@ -303,6 +303,25 @@ export function useCreateActivity() {
   });
 }
 
+/** One change to an activity or a run of it: `path` is tic-registry's, under
+ *  `/campus`. Settles once the list is read again. */
+export function useActivityChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method = "POST",
+      path,
+      body,
+    }: {
+      method?: "POST" | "PATCH";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/registry${path}`, body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+  });
+}
+
 /** Revoke the session here, then end it at tic-auth too. */
 export function useLogout() {
   return useMutation({

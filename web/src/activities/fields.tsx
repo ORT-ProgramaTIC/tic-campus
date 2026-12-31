@@ -1,0 +1,116 @@
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
+import { templatesQuery } from "../api/queries.ts";
+import type { Activity, RepoResource } from "../api/types.ts";
+import { Toggle } from "../toggle.tsx";
+import { FIELD, SECONDARY } from "./ui.ts";
+
+/** What the wizard and an activity's own page both edit. */
+
+export function TeamFields({
+  studentsForm,
+  maxSize,
+  onChange,
+}: {
+  studentsForm: boolean;
+  /** As typed; empty is no maximum. */
+  maxSize: string;
+  onChange: (change: { studentsForm?: boolean; maxSize?: string }) => void;
+}) {
+  return (
+    <>
+      <Toggle
+        label="Quién arma los equipos"
+        options={[
+          { value: "teacher", label: "Docente" },
+          { value: "students", label: "Estudiantes" },
+        ]}
+        value={studentsForm ? "students" : "teacher"}
+        onChange={(value) => onChange({ studentsForm: value === "students" })}
+      />
+      <label className="block text-sm font-medium">
+        Tamaño máximo{" "}
+        {!studentsForm && <span className="text-ink-muted">(opcional)</span>}
+        <input
+          type="number"
+          min={2}
+          max={100}
+          required={studentsForm}
+          value={maxSize}
+          onChange={(event) => onChange({ maxSize: event.target.value })}
+          className={`${FIELD} sm:w-32`}
+        />
+      </label>
+    </>
+  );
+}
+
+/** No template can be called this: giTIC takes no slash in a repo's name. */
+const EMPTY = "/";
+
+export function TemplateField({
+  subjectId,
+  kind,
+  resources,
+  onChange,
+}: {
+  subjectId: number;
+  kind: Activity["kind"];
+  resources: RepoResource[];
+  onChange: (resources: RepoResource[]) => void;
+}) {
+  const { data, error } = useQuery(templatesQuery(subjectId));
+  const [repo] = resources;
+  const names = data?.templates.map((one) => one.name) ?? [];
+  // The one it has, archived in giTIC since, still works.
+  if (repo?.template && !names.includes(repo.template)) {
+    names.unshift(repo.template);
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block min-w-0 flex-1 basis-64 text-sm font-medium">
+          Repositorio de cada {kind === "team" ? "equipo" : "estudiante"}
+          <select
+            value={repo ? (repo.template ?? EMPTY) : ""}
+            onChange={({ target: { value } }) =>
+              onChange(
+                value
+                  ? [{ kind: "repo", template: value === EMPTY ? null : value }]
+                  : [],
+              )
+            }
+            className={FIELD}
+          >
+            <option value="">Sin repo</option>
+            <option value={EMPTY}>Repo vacío</option>
+            {names.length > 0 && (
+              <optgroup label="Plantillas">
+                {names.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        {data?.new_url && (
+          <a
+            href={data.new_url}
+            target="_blank"
+            rel="noreferrer"
+            className={`${SECONDARY} inline-flex items-center gap-2`}
+          >
+            Nueva plantilla
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error.message}
+        </p>
+      )}
+    </>
+  );
+}

@@ -19,6 +19,19 @@ const SHORT = new Intl.DateTimeFormat("es-AR", {
 export const formatDue = (instant: string | null) =>
   instant ? SHORT.format(new Date(instant)) : "Sin fecha";
 
+/** `Entrega: 7 may, 23:59`. */
+export const dueLabel = (instant: string | null) =>
+  instant ? `Entrega: ${formatDue(instant)}` : "Sin fecha de entrega";
+
+/** An instant as the form holds it; `toInstant`'s way back. */
+export const toLocal = (instant: string | null) =>
+  instant
+    ? new Date(instant)
+        .toLocaleString("sv-SE", { timeZone: ZONE })
+        .slice(0, 16)
+        .replace(" ", "T")
+    : "";
+
 /** Today's date there, as a date input takes it (`sv-SE` writes ISO). */
 export const today = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: ZONE });

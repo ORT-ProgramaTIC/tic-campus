@@ -5,6 +5,7 @@ import {
   blockTime,
   formatDue,
   toInstant,
+  toLocal,
 } from "../src/activities/dates.ts";
 import {
   families,
@@ -84,6 +85,8 @@ test("a typed date is Buenos Aires time, and nothing until complete", () => {
   assert.equal(toInstant("2027-05-07T"), null);
   assert.match(formatDue(toInstant("2027-05-07T23:59")), /^7 may.*23:59$/);
   assert.equal(formatDue(null), "Sin fecha");
+  assert.equal(toLocal("2027-05-08T02:59:00Z"), "2027-05-07T23:59");
+  assert.equal(toLocal(null), "");
 });
 
 test("blocks end 80 minutes after they start, as the api has them", () => {

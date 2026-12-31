@@ -1,17 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import {
-  activitiesQuery,
-  templatesQuery,
-  useCreateActivity,
-} from "../api/queries.ts";
+import { activitiesQuery, useCreateActivity } from "../api/queries.ts";
 import type { Activity, MyOffering, RepoResource } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
-import { formatDue, toInstant, today } from "./dates.ts";
+import { dueLabel, toInstant, today } from "./dates.ts";
+import { TeamFields, TemplateField } from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
 import { families, familyOf, suggestSlug } from "./versions.ts";
 
@@ -441,43 +437,15 @@ function GroupsStep({
         onChange={(kind) => setDraft({ ...draft, kind })}
       />
       {draft.kind === "team" && (
-        <>
-          <Toggle
-            label="Quién arma los equipos"
-            options={[
-              { value: "teacher", label: "Docente" },
-              { value: "students", label: "Estudiantes" },
-            ]}
-            value={draft.studentsForm ? "students" : "teacher"}
-            onChange={(value) =>
-              setDraft({ ...draft, studentsForm: value === "students" })
-            }
-          />
-          <label className="block text-sm font-medium">
-            Tamaño máximo{" "}
-            {!draft.studentsForm && (
-              <span className="text-ink-muted">(opcional)</span>
-            )}
-            <input
-              type="number"
-              min={2}
-              max={100}
-              required={draft.studentsForm}
-              value={draft.maxSize}
-              onChange={(event) =>
-                setDraft({ ...draft, maxSize: event.target.value })
-              }
-              className={`${FIELD} sm:w-32`}
-            />
-          </label>
-        </>
+        <TeamFields
+          studentsForm={draft.studentsForm}
+          maxSize={draft.maxSize}
+          onChange={(change) => setDraft({ ...draft, ...change })}
+        />
       )}
     </div>
   );
 }
-
-/** No template can be called this: giTIC takes no slash in a repo's name. */
-const EMPTY = "/";
 
 function RepoStep({
   all,
@@ -490,61 +458,18 @@ function RepoStep({
   draft: Draft;
   setDraft: (draft: Draft) => void;
 }) {
-  const { data, error } = useQuery(templatesQuery(subjectId));
   const [repo] = draft.resources;
-  const names = data?.templates.map((one) => one.name) ?? [];
-  // The earlier version's, archived in giTIC since, still works.
-  if (repo?.template && !names.includes(repo.template)) {
-    names.unshift(repo.template);
-  }
   const used = new Set(all.map((one) => one.slug));
   const slug = slugOf(draft, all);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block min-w-0 flex-1 basis-64 text-sm font-medium">
-          Repositorio de cada {draft.kind === "team" ? "equipo" : "estudiante"}
-          <select
-            value={repo ? (repo.template ?? EMPTY) : ""}
-            onChange={({ target: { value } }) =>
-              setDraft({
-                ...draft,
-                resources: value
-                  ? [{ kind: "repo", template: value === EMPTY ? null : value }]
-                  : [],
-              })
-            }
-            className={FIELD}
-          >
-            <option value="">Sin repo</option>
-            <option value={EMPTY}>Repo vacío</option>
-            {names.length > 0 && (
-              <optgroup label="Plantillas">
-                {names.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </label>
-        {data?.new_url && (
-          <a
-            href={data.new_url}
-            target="_blank"
-            rel="noreferrer"
-            className={`${SECONDARY} inline-flex items-center gap-2`}
-          >
-            Nueva plantilla
-            <ExternalLink className="size-4" aria-hidden />
-          </a>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error.message}
-        </p>
-      )}
+      <TemplateField
+        subjectId={subjectId}
+        kind={draft.kind}
+        resources={draft.resources}
+        onChange={(resources) => setDraft({ ...draft, resources })}
+      />
       {repo && (
         <div>
           <label className="block text-sm font-medium">
@@ -721,7 +646,7 @@ function ReviewStep({
                   {rotationName(offering)}
                 </span>
                 <span className="text-ink-muted">
-                  {formatDue(dueOf(draft, course))}
+                  {dueLabel(dueOf(draft, course))}
                 </span>
               </li>
             )

@@ -6,20 +6,13 @@ import type { MyOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
 import { Toggle } from "../toggle.tsx";
 import { formatDue } from "./dates.ts";
-import { PRIMARY } from "./ui.ts";
+import { PRIMARY, STATE_TONE } from "./ui.ts";
 import { families, stateOf, viewOf, VIEWS, type View } from "./versions.ts";
 
 const VIEW_LABEL: Record<View, string> = {
   actuales: "Este año",
   anteriores: "Anteriores",
   archivadas: "Archivadas",
-};
-
-const STATE_TONE: Record<string, string> = {
-  Borrador: "bg-gray-100 text-gray-700",
-  Programada: "bg-amber-50 text-amber-700",
-  Publicada: "bg-emerald-50 text-emerald-700",
-  Terminada: "bg-gray-100 text-ink-muted",
 };
 
 /** Dashboard › Actividades: a subject's activities, versions together. */
@@ -80,7 +73,18 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
         <ul className="mt-4 divide-y divide-line">
           {shown.map((family) => (
             <li key={family.id} className="py-4">
-              <h2 className="font-semibold">{family.title}</h2>
+              <h2 className="font-semibold">
+                <Link
+                  to={String(
+                    family.versions.find(
+                      (one) => viewOf(one, thisYear) === view,
+                    )!.id,
+                  )}
+                  className="hover:text-lilac-700"
+                >
+                  {family.title}
+                </Link>
+              </h2>
               <ul>
                 {family.versions
                   .filter((one) => viewOf(one, thisYear) === view)
@@ -90,9 +94,12 @@ export function ActivityList({ offerings }: { offerings: MyOffering[] }) {
                       className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:items-start sm:gap-x-6"
                     >
                       <span className="shrink-0 sm:w-20">
-                        <span className="rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700">
+                        <Link
+                          to={String(one.id)}
+                          className="rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700 hover:bg-lilac-300"
+                        >
                           {one.version}
-                        </span>
+                        </Link>
                       </span>
                       <span className="shrink-0 text-ink-muted sm:w-24">
                         {one.kind === "team" ? "En equipos" : "Individual"}
