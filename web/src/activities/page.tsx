@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Copy, Plus } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   activitiesQuery,
@@ -8,7 +8,9 @@ import {
   useOfferings,
 } from "../api/queries.ts";
 import type { Activity, ActivityRun, MyOffering } from "../api/types.ts";
+import { ConfirmButton } from "../confirm.tsx";
 import { rotationName } from "../labels.ts";
+import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, formatDue, toInstant, today, toLocal } from "./dates.ts";
@@ -54,13 +56,6 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
     </div>
   );
 }
-
-export const Problem = ({ error }: { error: Error }) => (
-  // tic-registry's refusals start in lower case.
-  <p role="alert" className="text-sm text-red-600 first-letter:uppercase">
-    {error.message}
-  </p>
-);
 
 function Details({ activity }: { activity: Activity }) {
   const [editing, setEditing] = useState(false);
@@ -519,11 +514,9 @@ function CourseForm({
 
 /** A button for what tic-registry cannot undo: it asks first. */
 export function Confirm({
-  label,
-  question,
   method,
   path,
-  onDone,
+  ...props
 }: {
   label: string;
   question: string;
@@ -531,60 +524,11 @@ export function Confirm({
   path: string;
   onDone?: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const change = useActivityChange();
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          change.reset();
-          dialog.current?.showModal();
-        }}
-        className="rounded-xl px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
-      >
-        {label}
-      </button>
-      <dialog
-        ref={dialog}
-        aria-label={question}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-6 text-ink backdrop:bg-ink/40"
-      >
-        <p className="font-semibold wrap-break-word">{question}</p>
-        <p className="mt-1 text-sm text-ink-muted">No se puede deshacer.</p>
-        {change.error && (
-          <div className="mt-3">
-            <Problem error={change.error} />
-          </div>
-        )}
-        <div className="mt-6 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => dialog.current?.close()}
-            className={SECONDARY}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={change.isPending}
-            onClick={() =>
-              // The promise, since `mutate`'s callbacks do not run once the
-              // activity is gone and this with it.
-              change.mutateAsync({ method, path }).then(
-                () => {
-                  dialog.current?.close();
-                  onDone?.();
-                },
-                () => {}, // `change.error` shows it
-              )
-            }
-            className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700"
-          >
-            {label}
-          </button>
-        </div>
-      </dialog>
-    </>
+    <ConfirmButton
+      {...props}
+      run={() => change.mutateAsync({ method, path })}
+    />
   );
 }

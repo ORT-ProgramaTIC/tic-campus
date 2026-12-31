@@ -25,6 +25,7 @@ import type {
   NewActivity,
   ScheduleBody,
   Templates,
+  Unit,
 } from "./types.ts";
 
 /**
@@ -165,6 +166,13 @@ export const templatesQuery = (subjectId: number) =>
     queryFn: () =>
       api<Templates>("GET", `/api/registry/subjects/${subjectId}/templates`),
     refetchOnWindowFocus: true,
+  });
+
+/** A subject's program, every year's (F15). */
+export const programQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["program", subjectId],
+    queryFn: () => api<Unit[]>("GET", `/api/subjects/${subjectId}/program`),
   });
 
 export const useMe = () => useQuery(meQuery);
@@ -351,6 +359,38 @@ export function useActivityChange() {
     }) => api(method, `/api/registry${path}`, body),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: activitiesQuery.queryKey }),
+  });
+}
+
+type UnitDraft = Pick<Unit, "title" | "contents"> & { id?: string };
+
+/**
+ * Changes this year's units. The save is the whole list, so `change` gets it
+ * as it is now and not as the screen read it: a colleague's edit survives.
+ */
+export function useSaveProgram(subjectId: number, year: number) {
+  const client = useQueryClient();
+  const query = programQuery(subjectId);
+  return useMutation({
+    mutationFn: async (change: (units: Unit[]) => UnitDraft[]) => {
+      const all = await client.fetchQuery({ ...query, staleTime: 0 });
+      return api("PUT", `/api/subjects/${subjectId}/program`, {
+        units: change(all.filter((one) => one.year === year)).map(
+          ({ id, title, contents }) => ({ id, title, contents }),
+        ),
+      });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: query.queryKey }),
+  });
+}
+
+export function useDeleteUnit(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api("DELETE", `/api/subjects/${subjectId}/program/${id}`),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: programQuery(subjectId).queryKey }),
   });
 }
 

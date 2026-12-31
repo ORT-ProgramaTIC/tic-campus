@@ -231,6 +231,9 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   past years included. Pinning a version per offering was rejected: propagation is the
   reason the library exists.
 
+  **To change, decided 2026-12-31 (user), not built:** articles are per school year too,
+  copied from one to the next as versions, the way activities are (F52).
+
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes
     `article.published_version_id` and nothing else, so every offering using the article —
@@ -444,6 +447,15 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   that unit, and by foreign key every article filed under it — silently, and with no version
   history to recover from, unlike an article (F11). Removing a unit is its own `DELETE`,
   which refuses with a `409` while any offering still files articles under it.
+
+  **Changed 2026-12-31 (user): a program is one school year's.** A change must not rewrite
+  what past years were taught, so "a fix reaches every year's offerings" no longer holds:
+  it reaches every offering of the same year. `program_unit.year` is the directory's year;
+  offerings show, and file articles under, their own year's units only. Writing is for the
+  current year (`is_current`); past years are read-only. A new year starts empty, and
+  Dashboard › Programa offers to copy the last one. Units written before the change took
+  the year they were created in. Rejected: one program frozen at the year's end (something
+  has to freeze it on the right date), and a full history.
 
 ### F17 · No special page types
 

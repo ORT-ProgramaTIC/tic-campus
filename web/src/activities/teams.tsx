@@ -16,7 +16,8 @@ import type {
   RunStudent,
 } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
-import { CARD, Confirm, LINK, Problem } from "./page.tsx";
+import { Problem } from "../problem.tsx";
+import { CARD, Confirm, LINK } from "./page.tsx";
 import { BOX, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { stateOf, surnameFirst } from "./versions.ts";
 

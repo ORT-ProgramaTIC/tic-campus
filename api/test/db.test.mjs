@@ -566,6 +566,48 @@ test(
       },
     );
 
+    await t.test("a program is one year's, and a past one stays", async () => {
+      const {
+        rows: [old],
+      } = await owner.query(
+        `insert into campus.program_unit (subject_id, year, title, contents, position)
+         values ($1, 2026, 'Archivos', '', 0) returning id`,
+        [ids.subject],
+      );
+      const titles = async (offering) =>
+        (await homeContent(db, offering, ids.subject, NONE)).program.map(
+          (unit) => unit.title,
+        );
+      assert.deepEqual(await titles(ids.pastYear), ["Archivos"]);
+      assert.deepEqual(await titles(ids.current), ["Consultas", "Índices"]);
+      assert.deepEqual(
+        (await readProgram(db, ids.subject)).map((unit) => unit.year),
+        [2027, 2027, 2026],
+      );
+
+      await assert.rejects(
+        writeProgram(db, ids.subject, [
+          { id: old.id, title: "Otro", contents: "" },
+        ]),
+        { status: 400, code: "unknown_unit" },
+      );
+      await assert.rejects(deleteUnit(db, ids.subject, old.id), {
+        status: 404,
+      });
+      const home = await activeHome(db, ids.current);
+      await assert.rejects(
+        writeHome(
+          db,
+          home.homeId,
+          checkHome({ sections: [], links: [], unitOrder: [old.id] }),
+        ),
+        { status: 400, code: "unknown_unit" },
+      );
+      await owner.query("delete from campus.program_unit where id = $1", [
+        old.id,
+      ]);
+    });
+
     await t.test(
       "an archived article stops being served everywhere",
       async () => {
@@ -2226,7 +2268,6 @@ test(
         await writeHome(
           db,
           home.homeId,
-          ids.subject,
           checkHome({
             sections: ["links", "program"],
             links: [{ title: "Grupo", url: "https://chat.whatsapp.com/x" }],
@@ -2269,7 +2310,6 @@ test(
           writeHome(
             db,
             home.homeId,
-            ids.subject,
             checkHome({ sections: [], links: [], unitOrder: [randomUUID()] }),
           ),
           { status: 400, code: "unknown_unit" },
@@ -2284,7 +2324,6 @@ test(
         await writeHome(
           db,
           home.homeId,
-          ids.subject,
           checkHome({ sections: [...DEFAULT_SECTIONS], links: [] }),
         );
       },

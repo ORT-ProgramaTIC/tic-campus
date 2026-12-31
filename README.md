@@ -323,8 +323,8 @@ GET    /api/subjects/:id/articles/:slug/versions/:vid  staff     el cuerpo de un
 PUT    /api/subjects/:id/articles/:slug/draft          staff     guardar borrador (F11, F12)
 POST   /api/subjects/:id/articles/:slug/publish        staff     mover el puntero (F8, F11)
 DELETE /api/subjects/:id/articles/:slug                staff     archivar (F36)
-GET    /api/subjects/:id/program                       staff     las unidades (F15)
-PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar (F15)
+GET    /api/subjects/:id/program                       staff     las unidades, de todos los años (F15)
+PUT    /api/subjects/:id/program                       staff     crear/renombrar/reordenar, las del año en curso (F15)
 DELETE /api/subjects/:id/program/:unitId               staff     borrar una unidad (409 si está en uso)
 POST   /api/subjects/:id/uploads                       staff     subir un archivo: multipart, campo «file» (F9)
 GET    /api/subjects/:id/uploads                       staff     los archivos de la materia, del último al primero
@@ -375,7 +375,8 @@ for an exam statement or a solution is most of what somebody fishing wanted to k
 rule is one function, `mayRead`, called by the home's list _and_ by the article page, so
 they cannot disagree.
 
-**The program lives in the library and every offering shows it** (F15). Units are typed once
+**A program is a subject's for one school year, and every offering of that year shows it**
+(F15); past years are read-only. Units are typed once
 and group the offering's articles (F13). An offering reordering or hiding units _for itself_
 is deferred to F14 with the `offering_unit` table it needs — see F15 for why, and for why
 deferring it makes propagation stronger rather than weaker. **`PUT …/program` never

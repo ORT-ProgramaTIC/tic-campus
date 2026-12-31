@@ -10,11 +10,10 @@ import {
 import { directoryOffering } from "../db/schema/directory.js";
 import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
-import { programUnit } from "../db/schema/program-unit.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
 import { ApiError } from "../middleware/errors.js";
-import { readProgram } from "../library/program.js";
+import { readProgram, unitsOfHome } from "../library/program.js";
 import {
   capabilitiesFor,
   NONE,
@@ -102,8 +101,13 @@ export async function homeContent(
         links: offeringHome.links,
         unitOrder: offeringHome.unitOrder,
         hiddenUnits: offeringHome.hiddenUnits,
+        year: directoryOffering.year,
       })
       .from(offeringHome)
+      .innerJoin(
+        directoryOffering,
+        eq(directoryOffering.id, offeringHome.offeringId),
+      )
       .where(
         and(
           eq(offeringHome.offeringId, offeringId),
@@ -150,7 +154,7 @@ export async function homeContent(
     sections: (home?.sections as Section[] | null) ?? [...DEFAULT_SECTIONS],
     links: home?.links ?? [],
     program: arrangeUnits(
-      program,
+      program.filter((unit) => unit.year === home?.year),
       home?.unitOrder ?? [],
       home?.hiddenUnits ?? [],
       can.manageOffering || can.editLibrary,
@@ -285,16 +289,7 @@ export async function useArticle(
   }
 
   if (input.programUnitId !== null) {
-    const [unit] = await db
-      .select({ one: programUnit.id })
-      .from(programUnit)
-      .where(
-        and(
-          eq(programUnit.id, input.programUnitId),
-          eq(programUnit.subjectId, subjectId),
-        ),
-      )
-      .limit(1);
+    const [unit] = await unitsOfHome(db, homeId, [input.programUnitId]);
     if (!unit) {
       throw new ApiError(
         404,

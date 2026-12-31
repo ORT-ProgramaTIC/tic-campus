@@ -11,6 +11,7 @@ import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { ProgramEditor } from "./program.tsx";
 
 /**
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
@@ -22,6 +23,7 @@ import { isProyecto } from "./materias.tsx";
 
 const SUBJECT_TABS = [
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
+  { slug: "programa", label: "Programa", screen: <Program /> },
   { slug: "articulos", label: "Artículos" },
   { slug: "notas", label: "Notas", screen: <Marks /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
@@ -83,6 +85,12 @@ function OneActivity() {
 
 function OneCourse() {
   return <TeamsPage offerings={useSubjectOfferings()} />;
+}
+
+function Program() {
+  const offerings = useSubjectOfferings();
+  // Another subject starts with no form open.
+  return <ProgramEditor key={offerings[0].subjectId} offerings={offerings} />;
 }
 
 function Marks() {

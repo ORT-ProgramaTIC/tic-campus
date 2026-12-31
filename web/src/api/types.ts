@@ -43,6 +43,15 @@ export interface MyOffering extends OfferingSummary {
   openRevisions: number;
 }
 
+/** `GET /api/subjects/:id/program`: every year's units, in order. */
+export interface Unit {
+  id: string;
+  year: number;
+  title: string;
+  /** Markdown. */
+  contents: string;
+}
+
 export interface Capabilities {
   editLibrary: boolean;
   /** Teaches this offering: gates the teacher page. */

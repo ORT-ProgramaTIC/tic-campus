@@ -127,13 +127,8 @@ export function createHomeContentRoutes(db: Db): Router {
   router.put("/:offeringId/home", (req, res, next) => {
     void (async () => {
       try {
-        const { homeId, subjectId } = await mustManage(req);
-        const saved = await writeHome(
-          db,
-          homeId,
-          subjectId,
-          checkHome(req.body),
-        );
+        const { homeId } = await mustManage(req);
+        const saved = await writeHome(db, homeId, checkHome(req.body));
         res.status(200).json(saved);
       } catch (cause) {
         next(cause);
