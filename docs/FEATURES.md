@@ -106,7 +106,7 @@ Every item, in order.
 | F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38      | building | screens next; on the box, waits on D2                       | below                                                           |
 | F53 · A student accepts an activity here, and accepting sets it up step by step          | building | on the box, waits on D2                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17              | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
-| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | building | the overview is next                                        | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | building | the student's Notas is next                                 | below                                                           |
 
 ---
 
@@ -277,8 +277,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26
 
-- [ ] **Status:** building: the setting, the marking page and the
-      switch per offering are built (2026-12-31). Next, the overview, the student's Notas and recuperatorios.
+- [ ] **Status:** building: the setting, the marking page, the switch per offering, the
+      overview and recuperatorios are built (2026-12-31). Next, the student's Notas.
 - **Decision, in short:** the 2026 campus's rule, fixed, with one setting per offering: the
   weight of the marked activities. No formulas for now, and one running mark for the year.
 - **The rule** (from the old campus's `markCalculations.ts`):
@@ -316,6 +316,19 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **Marks are opted in per offering (user, 2026-12-31)**, off by default: the home's `marks`
   section (F14), switched in Dashboard › Notas. Off hides the student's Notas tab, and how the
   course marks an activity and its marking page. Marks already set are kept.
+- **The overview (user, 2026-12-31):** Dashboard › Notas, one course at a time, with the 2026
+  columns and the offering's percentage (`offering_home.marks_weight`). It counts every mark,
+  published or not; a student's own view counts only the published ones. A student opens a page
+  with each activity, in red what pulls the mark down, and there one adds a recuperatorio
+  (`campus.student_redo`). The rule is `api/src/offerings/year-mark.ts`; its result is computed
+  on read and never stored (F40).
+- **Also from the 2026 rule:** compulsory activities stay out of the class count, a
+  recuperatorio over a class activity counts as its tenth (a 7 is 0,7 of one), and with no
+  marked activities the class ones are the whole mark.
+- **Different from 2026, Claude's choice, to confirm with the user:** with no class activities
+  counting, the marked ones are the whole mark. 2026 gave the class part in full, so a lone 6
+  averaged 7,2.
+- **Of two recuperatorios over the same activity**, the newest counts.
 
 ### F28 · Results API
 

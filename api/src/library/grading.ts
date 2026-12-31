@@ -84,7 +84,7 @@ export async function writeGrading(
       if (
         before &&
         before.type !== type &&
-        (await currentMarks(tx, runId)).some((one) => one.value !== null)
+        (await currentMarks(tx, [runId])).some((one) => one.value !== null)
       ) {
         throw new ApiError(
           409,

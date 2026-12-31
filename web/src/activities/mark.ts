@@ -8,5 +8,9 @@ export function parseMark(typed: string): number | null | undefined {
   return value >= 1 && value <= 10 ? value : undefined;
 }
 
+/** With up to two decimals; null is empty. */
 export const formatMark = (value: number | null) =>
-  value === null ? "" : String(value).replace(".", ",");
+  value === null ? "" : String(Number(value.toFixed(2))).replace(".", ",");
+
+export const markTone = (value: number | null) =>
+  value === null ? "" : value < 6 ? "text-red-600" : "text-emerald-700";

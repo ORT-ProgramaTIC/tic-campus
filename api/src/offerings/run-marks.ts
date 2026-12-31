@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db, Tx } from "../db/client.js";
 import {
   directoryActivityRun,
@@ -25,17 +25,22 @@ export interface RunMarks {
   marks: RunMark[];
 }
 
-/** Each student's newest row. One taken back stays, with no value. */
-export function currentMarks(db: Db | Tx, runId: number): Promise<RunMark[]> {
+/** Each student's newest row in each run. One taken back stays, with no value. */
+export function currentMarks(
+  db: Db | Tx,
+  runIds: number[],
+): Promise<(RunMark & { runId: number })[]> {
   return db
-    .selectDistinctOn([runResult.studentId], {
+    .selectDistinctOn([runResult.runId, runResult.studentId], {
+      runId: runResult.runId,
       studentId: runResult.studentId,
       value: runResult.value,
       feedback: runResult.feedback,
     })
     .from(runResult)
-    .where(eq(runResult.runId, runId))
+    .where(inArray(runResult.runId, runIds))
     .orderBy(
+      runResult.runId,
       runResult.studentId,
       desc(runResult.recordedAt),
       desc(runResult.id),
@@ -49,9 +54,12 @@ export async function readRunMarks(
 ): Promise<RunMarks> {
   const [grading, marks] = await Promise.all([
     gradingOf(db, offeringId, runId),
-    currentMarks(db, runId),
+    currentMarks(db, [runId]),
   ]);
-  return { ...grading, marks };
+  return {
+    ...grading,
+    marks: marks.map(({ runId: _, ...mark }) => mark),
+  };
 }
 
 export async function saveRunMark(

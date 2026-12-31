@@ -15,6 +15,7 @@ import { Empty } from "../empty.tsx";
 import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { StudentPage } from "./marks-student.tsx";
 import { Marks } from "./marks.tsx";
 import { MaterialEditor } from "./material.tsx";
 import { ProgramEditor } from "./program.tsx";
@@ -120,6 +121,10 @@ function EditArticle() {
   return <ArticleEditor offerings={useSubjectOfferings()} />;
 }
 
+function OneStudent() {
+  return <StudentPage offerings={useSubjectOfferings()} />;
+}
+
 function MarksTab() {
   return <Marks offerings={useSubjectOfferings()} />;
 }
@@ -213,6 +218,7 @@ export const dashboardRoutes: RouteObject[] = [
             path: "actividades/:activity/cursos/:run/notas",
             element: <OneCourseMarks />,
           },
+          { path: "notas/:course/:student", element: <OneStudent /> },
           ...SUBJECT_TABS.map((tab) => ({
             path: tab.slug,
             element: tab.screen ?? <Empty title={tab.label} />,

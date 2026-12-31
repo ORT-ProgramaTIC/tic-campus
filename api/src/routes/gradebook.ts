@@ -5,6 +5,13 @@ import { contentDisposition } from "../library/uploads.js";
 import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
 import {
+  checkRedo,
+  deleteRedo,
+  readCourseMarks,
+  saveRedo,
+  setMarksWeight,
+} from "../offerings/course-marks.js";
+import {
   publishRunMarks,
   readRunMarks,
   saveRunMark,
@@ -317,6 +324,96 @@ export function createGradebookRoutes(db: Db, yearLock: YearLock): Router {
    * out loud, because the alternative is a falsy check that eats a legitimate
    * *not done* and a legitimate zero.
    */
+  /** The whole course's marks, and what they add up to (F55). */
+  router.get("/:offeringId/marks", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustManage(req);
+        const offeringId = offeringIdFrom(req.params.offeringId);
+        res.setHeader("Cache-Control", "no-store");
+        res.status(200).json(await readCourseMarks(db, homeId, offeringId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:offeringId/marks-weight", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustWrite(req);
+        const { weight } = (req.body ?? {}) as { weight?: unknown };
+        await setMarksWeight(db, homeId, weight);
+        res.status(200).json({ weight });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post("/:offeringId/students/:studentId/redos", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustWrite(req);
+        await saveRedo(
+          db,
+          homeId,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.studentId),
+          null,
+          req.session!.record.userId,
+          checkRedo(req.body),
+        );
+        res.status(200).json({ saved: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(
+    "/:offeringId/students/:studentId/redos/:redoId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const { homeId } = await mustWrite(req);
+          await saveRedo(
+            db,
+            homeId,
+            offeringIdFrom(req.params.offeringId),
+            offeringIdFrom(req.params.studentId),
+            uuidFrom(req.params.redoId),
+            req.session!.record.userId,
+            checkRedo(req.body),
+          );
+          res.status(200).json({ saved: true });
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  router.delete(
+    "/:offeringId/students/:studentId/redos/:redoId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const { homeId } = await mustWrite(req);
+          await deleteRedo(
+            db,
+            homeId,
+            offeringIdFrom(req.params.studentId),
+            uuidFrom(req.params.redoId),
+          );
+          res.status(200).json({ deleted: true });
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
   /** One activity's marks in this course (F55), by tic-registry's run. */
   router.get("/:offeringId/runs/:runId/marks", (req, res, next) => {
     void (async () => {

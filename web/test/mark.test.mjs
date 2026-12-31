@@ -10,5 +10,6 @@ test("a mark is typed with a comma or a dot, from 1 to 10", () => {
     assert.equal(parseMark(bad), undefined, bad);
   }
   assert.equal(formatMark(7.5), "7,5");
+  assert.equal(formatMark(7.53333), "7,53");
   assert.equal(formatMark(null), "");
 });

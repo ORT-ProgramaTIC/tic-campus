@@ -17,6 +17,7 @@ import type {
   IntensificationBody,
   IntensificationPayload,
   Me,
+  CourseMarks,
   Grading,
   Material,
   ActivityRun,
@@ -30,6 +31,7 @@ import type {
   ProjectGradeEntry,
   ProjectGradesPayload,
   ResolvedOffering,
+  Redo,
   RunMark,
   RunMarks,
   RunStudent,
@@ -459,7 +461,12 @@ export function useSaveGrading(subjectId: number) {
       });
     },
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: gradingQuery(subjectId).queryKey }),
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: gradingQuery(subjectId).queryKey,
+        }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
   });
 }
 
@@ -471,6 +478,35 @@ export function useSetMarks(offeringId: number) {
       api("PUT", `/api/homes/${offeringId}/uses-marks`, { on }),
     // Its page's tabs too.
     onSuccess: () => client.invalidateQueries({ queryKey: ["offerings"] }),
+  });
+}
+
+const COURSE_MARKS = ["course-marks"];
+
+/** A course's marks, and what they add up to (F55). */
+export const courseMarksQuery = (offeringId: number) =>
+  queryOptions({
+    queryKey: [...COURSE_MARKS, offeringId],
+    queryFn: () => api<CourseMarks>("GET", `/api/homes/${offeringId}/marks`),
+  });
+
+/** One change to them: the percentage, or a student's recuperatorio. */
+export function useCourseMarksChange(offeringId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: { weight: number } | Omit<Redo, "id">;
+    }) => api(method, `/api/homes/${offeringId}/${path}`, body),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: courseMarksQuery(offeringId).queryKey,
+      }),
   });
 }
 
@@ -493,7 +529,8 @@ export function useSaveRunMark(run: ActivityRun, studentId: number) {
     scope: { id: `mark-${run.id}-${studentId}` },
     mutationFn: (mark: Omit<RunMark, "studentId">) =>
       api("PUT", `${runPath(run)}/marks/${studentId}`, mark),
-    onSuccess: (_saved, mark) =>
+    onSuccess: (_saved, mark) => {
+      void client.invalidateQueries({ queryKey: COURSE_MARKS });
       client.setQueryData(
         runMarksQuery(run).queryKey,
         (now) =>
@@ -504,7 +541,8 @@ export function useSaveRunMark(run: ActivityRun, studentId: number) {
               { ...mark, studentId },
             ],
           },
-      ),
+      );
+    },
   });
 }
 
@@ -514,7 +552,10 @@ export function usePublishRunMarks(run: ActivityRun) {
     mutationFn: (published: boolean) =>
       api("PUT", `${runPath(run)}/published`, { published }),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: runMarksQuery(run).queryKey }),
+      Promise.all([
+        client.invalidateQueries({ queryKey: runMarksQuery(run).queryKey }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
   });
 }
 

@@ -27,3 +27,4 @@ export * from "./upload.js";
 export * from "./material.js";
 export * from "./run-grading.js";
 export * from "./run-result.js";
+export * from "./student-redo.js";

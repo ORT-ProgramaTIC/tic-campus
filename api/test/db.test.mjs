@@ -31,6 +31,13 @@ import {
   changeCourse,
 } from "../dist/library/articles.js";
 import {
+  checkRedo,
+  deleteRedo,
+  readCourseMarks,
+  saveRedo,
+  setMarksWeight,
+} from "../dist/offerings/course-marks.js";
+import {
   publishRunMarks,
   readRunMarks,
   saveRunMark,
@@ -1026,6 +1033,47 @@ test(
       await assert.rejects(mark(7, 999999), { code: "not_found" });
       await assert.rejects(mark(7, ids.student, 999999), { code: "not_found" });
       await assert.rejects(grade(), { code: "has_marks" });
+
+      // The course's: that mark, and then the recuperatorio over it.
+      const { homeId } = await activeHome(db, ids.current);
+      const mine = async () => {
+        const course = await readCourseMarks(db, homeId, ids.current);
+        return course.students.find((one) => one.id === ids.student);
+      };
+      assert.equal((await mine()).year.final, 8);
+      const redo = (id, more) =>
+        saveRedo(
+          db,
+          homeId,
+          ids.current,
+          ids.student,
+          id,
+          ids.teacher,
+          checkRedo({
+            title: "Recu",
+            value: 5.5,
+            feedback: "",
+            covers: [run.id],
+            ...more,
+          }),
+        );
+      await redo(null);
+      const again = await mine();
+      assert.deepEqual([again.redos.length, again.year.final], [1, 4]);
+      await redo(again.redos[0].id, { value: 9 });
+      assert.equal((await mine()).year.final, 9);
+      await assert.rejects(redo(null, { covers: [999999] }), {
+        code: "invalid_body",
+      });
+      await assert.rejects(redo(randomUUID()), { code: "not_found" });
+      await assert.rejects(
+        deleteRedo(db, homeId, ids.teacher, again.redos[0].id),
+        { code: "not_found" },
+      );
+      await deleteRedo(db, homeId, ids.student, again.redos[0].id);
+      assert.equal((await mine()).year.final, 8);
+      await setMarksWeight(db, homeId, 100);
+      await assert.rejects(setMarksWeight(db, homeId, 101), /porcentaje/);
       await mark(null);
       await grade({ type: null, compulsory: false });
       assert.deepEqual(await readGrading(db, ids.subject), []);
@@ -1757,9 +1805,11 @@ test(
 
       // Nothing was stored (F40). The mark is gone the moment nobody computes
       // it, which is what keeps a publish from having to invalidate anything.
+      // `marks_weight` is a setting (F55), not a mark.
       const columns = await svc.query(
         `select column_name from information_schema.columns
-         where table_schema = 'campus' and column_name like '%mark%'`,
+         where table_schema = 'campus' and column_name like '%mark%'
+           and column_name <> 'marks_weight'`,
       );
       assert.deepEqual(columns.rows, [], "no hay columna de nota calculada");
     });

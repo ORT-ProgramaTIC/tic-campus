@@ -1,0 +1,268 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Db } from "../db/client.js";
+import {
+  directoryActivity,
+  directoryActivityRun,
+  directoryEnrollment,
+  directoryUser,
+} from "../db/schema/directory.js";
+import { offeringHome } from "../db/schema/offering-home.js";
+import { runGrading } from "../db/schema/run-grading.js";
+import { studentRedo } from "../db/schema/student-redo.js";
+import { ApiError } from "../middleware/errors.js";
+import { checkMark } from "./gradebook.js";
+import type { Student } from "./results.js";
+import { currentMarks, type RunMark } from "./run-marks.js";
+import { yearMark, type Counted, type YearMark } from "./year-mark.js";
+
+/** A whole course's marks (F55): what counts, each student's, and the year's
+ *  mark they add up to. */
+
+export interface MarkedActivity extends Counted {
+  activityId: number;
+  title: string;
+}
+
+export interface RedoInput {
+  title: string;
+  value: number;
+  feedback: string;
+  /** Runs of this course. */
+  covers: number[];
+}
+
+export interface StudentMarks extends Student {
+  marks: (Omit<RunMark, "studentId"> & { runId: number })[];
+  redos: (RedoInput & { id: string })[];
+  year: YearMark;
+}
+
+export interface CourseMarks {
+  weight: number;
+  activities: MarkedActivity[];
+  students: StudentMarks[];
+}
+
+/** Every mark, published or not: it is the teacher's. */
+export async function readCourseMarks(
+  db: Db,
+  homeId: string,
+  offeringId: number,
+): Promise<CourseMarks> {
+  const [activities, [home], redos, enrolled] = await Promise.all([
+    markedActivities(db, offeringId),
+    db
+      .select({ weight: offeringHome.marksWeight })
+      .from(offeringHome)
+      .where(eq(offeringHome.id, homeId)),
+    db
+      .select()
+      .from(studentRedo)
+      .where(eq(studentRedo.offeringHomeId, homeId))
+      .orderBy(asc(studentRedo.createdAt), asc(studentRedo.id)),
+    db
+      .selectDistinct({ id: directoryEnrollment.studentId })
+      .from(directoryEnrollment)
+      .where(eq(directoryEnrollment.offeringId, offeringId)),
+  ]);
+  const marks = await currentMarks(
+    db,
+    activities.map((one) => one.runId),
+  );
+  const current = new Set(enrolled.map((one) => one.id));
+  // One who left with something here stays on the list.
+  const ids = new Set([
+    ...current,
+    ...marks.filter((one) => one.value !== null).map((one) => one.studentId),
+    ...redos.map((one) => one.studentId),
+  ]);
+  const people = await db
+    .select({
+      id: directoryUser.id,
+      name: directoryUser.name,
+      surname: directoryUser.surname,
+    })
+    .from(directoryUser)
+    .where(inArray(directoryUser.id, [...ids]));
+
+  const { weight } = home!;
+  return {
+    weight,
+    activities,
+    students: people
+      .map((person) => {
+        const mine = marks.filter((one) => one.studentId === person.id);
+        const again = redos.filter((one) => one.studentId === person.id);
+        return {
+          ...person,
+          enrolled: current.has(person.id),
+          marks: mine.map(({ runId, value, feedback }) => ({
+            runId,
+            value,
+            feedback,
+          })),
+          redos: again.map(({ id, title, value, feedback, covers }) => ({
+            id,
+            title,
+            value,
+            feedback,
+            covers,
+          })),
+          year: yearMark(
+            weight,
+            activities,
+            new Map(mine.map((one) => [one.runId, one.value])),
+            again,
+          ),
+        };
+      })
+      .sort(
+        (a, b) =>
+          (a.surname ?? "").localeCompare(b.surname ?? "", "es") ||
+          (a.name ?? "").localeCompare(b.name ?? "", "es"),
+      ),
+  };
+}
+
+async function markedActivities(
+  db: Db,
+  offeringId: number,
+): Promise<MarkedActivity[]> {
+  const rows = await db
+    .select({
+      runId: runGrading.runId,
+      type: runGrading.type,
+      compulsory: runGrading.compulsory,
+      publishedAt: runGrading.resultsPublishedAt,
+      activityId: directoryActivity.id,
+      title: directoryActivity.title,
+    })
+    .from(runGrading)
+    .innerJoin(
+      directoryActivityRun,
+      and(
+        eq(directoryActivityRun.id, runGrading.runId),
+        eq(directoryActivityRun.offeringId, offeringId),
+      ),
+    )
+    .innerJoin(
+      directoryActivity,
+      eq(directoryActivity.id, directoryActivityRun.activityId),
+    )
+    .orderBy(asc(runGrading.runId));
+  return rows.map(({ publishedAt, type, ...row }) => ({
+    ...row,
+    type: type as Counted["type"],
+    published: publishedAt !== null,
+  }));
+}
+
+export async function setMarksWeight(
+  db: Db,
+  homeId: string,
+  weight: unknown,
+): Promise<void> {
+  if (
+    typeof weight !== "number" ||
+    !Number.isInteger(weight) ||
+    weight < 0 ||
+    weight > 100
+  ) {
+    throw invalid("El porcentaje es un número entero de 0 a 100.");
+  }
+  await db
+    .update(offeringHome)
+    .set({ marksWeight: weight })
+    .where(eq(offeringHome.id, homeId));
+}
+
+/** Create a recuperatorio (`id` null) or change one. */
+export async function saveRedo(
+  db: Db,
+  homeId: string,
+  offeringId: number,
+  studentId: number,
+  id: string | null,
+  recordedBy: number,
+  input: RedoInput,
+): Promise<void> {
+  const { activities, students } = await readCourseMarks(
+    db,
+    homeId,
+    offeringId,
+  );
+  if (!students.some((one) => one.id === studentId)) {
+    throw new ApiError(404, "not_found", "Esa persona no cursa la materia.");
+  }
+  const runs = new Set(activities.map((one) => one.runId));
+  if (!input.covers.every((one) => runs.has(one))) {
+    throw invalid("Alguna de esas actividades no lleva nota en este curso.");
+  }
+  if (id === null) {
+    await db
+      .insert(studentRedo)
+      .values({ ...input, offeringHomeId: homeId, studentId, recordedBy });
+    return;
+  }
+  const changed = await db
+    .update(studentRedo)
+    .set({ ...input, recordedBy })
+    .where(redoOf(homeId, studentId, id))
+    .returning({ id: studentRedo.id });
+  if (changed.length === 0) throw noRedo();
+}
+
+export async function deleteRedo(
+  db: Db,
+  homeId: string,
+  studentId: number,
+  id: string,
+): Promise<void> {
+  const removed = await db
+    .delete(studentRedo)
+    .where(redoOf(homeId, studentId, id))
+    .returning({ id: studentRedo.id });
+  if (removed.length === 0) throw noRedo();
+}
+
+const redoOf = (homeId: string, studentId: number, id: string) =>
+  and(
+    eq(studentRedo.id, id),
+    eq(studentRedo.offeringHomeId, homeId),
+    eq(studentRedo.studentId, studentId),
+  );
+
+/** Bodies are client-supplied; this is the whole of what is accepted. */
+export function checkRedo(raw: unknown): RedoInput {
+  const { title, value, feedback, covers } = (raw ?? {}) as Record<
+    string,
+    unknown
+  >;
+  if (typeof title !== "string" || title.trim() === "" || title.length > 200) {
+    throw invalid("El recuperatorio necesita un nombre de hasta 200 letras.");
+  }
+  if (typeof feedback !== "string" || feedback.length > 2000) {
+    throw invalid("El comentario es un texto de hasta 2000 letras.");
+  }
+  if (
+    !Array.isArray(covers) ||
+    covers.length === 0 ||
+    covers.length > 100 ||
+    !covers.every((one) => Number.isInteger(one))
+  ) {
+    throw invalid("Elegí al menos una actividad para recuperar.");
+  }
+  return {
+    title: title.trim(),
+    value: checkMark(value),
+    feedback: feedback.trim(),
+    covers: [...new Set(covers as number[])],
+  };
+}
+
+function invalid(message: string): ApiError {
+  return new ApiError(400, "invalid_body", message);
+}
+
+const noRedo = () =>
+  new ApiError(404, "not_found", "No encontramos ese recuperatorio.");

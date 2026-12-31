@@ -440,6 +440,49 @@ export interface RunMarks {
   marks: RunMark[];
 }
 
+/** A recuperatorio: its mark replaces what the student got in what it covers. */
+export interface Redo {
+  id: string;
+  title: string;
+  value: number;
+  feedback: string;
+  /** Runs. */
+  covers: number[];
+}
+
+export interface MarkedActivity {
+  runId: number;
+  activityId: number;
+  title: string;
+  type: "done" | "numeric";
+  compulsory: boolean;
+  published: boolean;
+}
+
+export interface StudentMarks extends RunStudent {
+  marks: { runId: number; value: number | null; feedback: string }[];
+  /** Oldest first. */
+  redos: Redo[];
+  /** As `api/src/offerings/year-mark.ts` counts it. */
+  year: {
+    done: number;
+    total: number;
+    marked: number | null;
+    average: number | null;
+    /** Null when none counts yet. */
+    compulsoryDone: boolean | null;
+    final: number | null;
+  };
+}
+
+/** `GET /api/homes/:oferta/marks` (F55). */
+export interface CourseMarks {
+  /** The marked activities' percentage. */
+  weight: number;
+  activities: MarkedActivity[];
+  students: StudentMarks[];
+}
+
 export interface RepoResource {
   kind: "repo";
   template: string | null;
