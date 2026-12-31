@@ -15,6 +15,7 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import { optionalSession, requireSession } from "./middleware/session.js";
 import { createAdminOfferingRoutes } from "./routes/admin-offerings.js";
 import { createAuthRoutes, createMeRoute } from "./routes/auth.js";
+import { createAnnouncementRoutes } from "./routes/announcements.js";
 import { createGradebookRoutes } from "./routes/gradebook.js";
 import { createHomeContentRoutes } from "./routes/home-content.js";
 import { createLibraryRoutes } from "./routes/library.js";
@@ -230,6 +231,7 @@ app.use(
 app.use("/api/intensificacion", guard, createIntensificationRoutes(db));
 // The bell (F30). Always the caller's own, so the session is the whole gate.
 app.use("/api/notifications", guard, createNotificationRoutes(db));
+app.use("/api/announcements", guard, createAnnouncementRoutes(db));
 // Activities are tic-registry's (F52); campus relays, and it decides.
 app.use("/api/registry", guard, registry);
 // The bytes of an upload (F9). Public, and with no session middleware at all:

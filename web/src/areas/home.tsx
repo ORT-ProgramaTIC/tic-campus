@@ -16,6 +16,7 @@ import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
 import { homeGroups } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
 import { fileUrl } from "../markdown.tsx";
+import { CourseAnnouncements } from "./announcements.tsx";
 import { EditRows, EditTabs } from "./home-edit.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
@@ -33,8 +34,6 @@ export function HomePage({
 }) {
   const { accepted } = useMine(offering);
   const { loose, units } = homeGroups(offering.articles, offering.program);
-  if (offering.articles.length === 0 && !editing)
-    return <p className="mt-6 text-sm text-ink-muted">No hay artículos.</p>;
   const rows = (articles: HomeArticle[]) =>
     editing ? (
       <EditRows articles={articles} offering={offering} />
@@ -50,10 +49,14 @@ export function HomePage({
   return (
     <div className="mt-6 space-y-4">
       {editing && <EditTabs offering={offering} />}
+      {!editing && <CourseAnnouncements offeringId={offering.offeringId} />}
       {loose.length > 0 && (
         <div className="overflow-hidden rounded-3xl border border-line bg-card">
           {rows(loose)}
         </div>
+      )}
+      {offering.articles.length === 0 && (
+        <p className="text-sm text-ink-muted">No hay artículos.</p>
       )}
       {units.map(({ unit, number, articles }) => {
         const key = `${offering.offeringId} ${unit.id}`;

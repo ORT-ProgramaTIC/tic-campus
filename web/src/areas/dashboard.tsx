@@ -12,6 +12,7 @@ import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
+import { AnnouncementsPage } from "./announcements.tsx";
 import { StudentPage } from "./marks-student.tsx";
 import { Marks } from "./marks.tsx";
 import { Inbox } from "./revisions.tsx";
@@ -31,6 +32,7 @@ const SUBJECT_TABS = [
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
   { slug: "material", label: "Material", screen: <MaterialTab /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
+  { slug: "anuncios", label: "Anuncios", screen: <AnnouncementsTab /> },
   { slug: "notas", label: "Notas", screen: <MarksTab /> },
   // shortcut: shown for every subject; hide it for those that do not opt in
   // once the api says which do.
@@ -141,6 +143,10 @@ function EditArticle() {
 
 function OneStudent() {
   return <StudentPage offerings={useSubjectOfferings()} />;
+}
+
+function AnnouncementsTab() {
+  return <AnnouncementsPage offerings={useSubjectOfferings()} />;
 }
 
 function RevisionsTab() {

@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
+  Megaphone,
   MessageCircleQuestion,
   Sparkles,
   type LucideIcon,
@@ -15,6 +16,7 @@ import { formatDue } from "../activities/dates.ts";
 import { PILL } from "../activities/teams.tsx";
 import {
   activitiesQuery,
+  announcementsQuery,
   articlesQuery,
   courseMarksQuery,
   myActivitiesQuery,
@@ -26,6 +28,7 @@ import type { MyOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
 import { BAR, FRAME } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
+import { AnnouncementItem, NewAnnouncement } from "./announcements.tsx";
 import { daysLeft, runsIn, toAccept, toMark, upcoming } from "./due.ts";
 import { isProyecto } from "./materias.tsx";
 
@@ -45,7 +48,7 @@ const idsOf = (offerings: MyOffering[]) =>
   new Set(offerings.map((one) => one.offeringId));
 
 export function Inicio() {
-  const me = useMe().data?.me.id;
+  const me = useMe().data?.me;
   const offerings = useMyOfferings();
   const mine = (offerings.data ?? []).filter((one) => !isProyecto(one));
   const taught = mine.filter((one) => one.roles.includes("teacher"));
@@ -71,7 +74,18 @@ export function Inicio() {
     ),
   });
 
-  const reads = [offerings, own, all, ...pages, ...marks, ...articles];
+  const announcements = useQuery(announcementsQuery);
+  const posts = taught.length > 0 || !!me?.roles.includes("admin");
+
+  const reads = [
+    offerings,
+    announcements,
+    own,
+    all,
+    ...pages,
+    ...marks,
+    ...articles,
+  ];
   const error = reads.find((one) => one.error)?.error;
   // All at once, so no tile moves another while they arrive.
   if (reads.some((one) => one.isLoading)) return null;
@@ -114,7 +128,12 @@ export function Inicio() {
     ],
     now,
   );
-  const accept = toAccept(studying, me ?? 0);
+  // An admin is sent every course's. Proyecto's do show.
+  const ids = idsOf(offerings.data ?? []);
+  const told = (announcements.data ?? []).filter(
+    (one) => !one.ended && (one.offerings?.some((id) => ids.has(id)) ?? true),
+  );
+  const accept = toAccept(studying, me?.id ?? 0);
   const fresh = pages.flatMap(({ data }) =>
     data
       ? data.articles
@@ -145,6 +164,22 @@ export function Inicio() {
       (a, b) =>
         Date.parse(a.course.publishedAt!) - Date.parse(b.course.publishedAt!),
     );
+
+  const news = (told.length > 0 || posts) && (
+    <Tile
+      title="Anuncios"
+      icon={Megaphone}
+      tone="bg-lilac-300"
+      empty="No hay anuncios."
+      end={posts && <NewAnnouncement dark />}
+    >
+      {told.map((one) => (
+        <li key={one.id} className="px-6 py-3">
+          <AnnouncementItem announcement={one} />
+        </li>
+      ))}
+    </Tile>
+  );
 
   return (
     <>
@@ -177,6 +212,8 @@ export function Inicio() {
             })}
           </Tile>
         )}
+        {/* After the first wide tile, whichever it is. */}
+        {marking.length > 0 && news}
         {revisions.length > 0 && (
           <Tile
             title="Revisiones"
@@ -225,6 +262,7 @@ export function Inicio() {
             );
           })}
         </Tile>
+        {marking.length === 0 && news}
         {accept.length > 0 && (
           <Tile title="Por aceptar" icon={ClipboardList} tone="bg-peach-soft">
             {accept.map(({ activity, run }) => {
@@ -312,6 +350,8 @@ function Tile({
   icon: Icon,
   tone,
   wide = false,
+  end,
+  empty = "No hay entregas.",
   children,
 }: {
   title: string;
@@ -319,22 +359,26 @@ function Tile({
   /** Its icon's square. */
   tone: string;
   wide?: boolean;
+  /** At the bar's other end. */
+  end?: ReactNode;
+  empty?: string;
   children: ReactNode[];
 }) {
   return (
     <section
       className={`${FRAME} grow ${wide ? "basis-full lg:basis-[36rem]" : "basis-full sm:basis-72"}`}
     >
-      <h2 className={BAR}>
+      <div className={BAR}>
         <span
           className={`grid size-8 shrink-0 place-items-center rounded-lg text-onyx ${tone}`}
         >
           <Icon className="size-4.5" aria-hidden />
         </span>
-        {title}
-      </h2>
+        <h2 className="min-w-0 flex-1">{title}</h2>
+        {end}
+      </div>
       {children.length === 0 ? (
-        <p className="px-6 py-5 text-sm text-ink-muted">No hay entregas.</p>
+        <p className="px-6 py-5 text-sm text-ink-muted">{empty}</p>
       ) : (
         <ul className="py-2">{children}</ul>
       )}

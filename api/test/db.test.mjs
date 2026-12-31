@@ -86,6 +86,12 @@ import {
   listRequests,
   myRevisions,
 } from "../dist/offerings/revisions.js";
+import {
+  checkAnnouncement,
+  deleteAnnouncement,
+  listAnnouncements,
+  saveAnnouncement,
+} from "../dist/offerings/announcements.js";
 import { markRead, myNotifications } from "../dist/offerings/notifications.js";
 import {
   canEditIntensification,
@@ -2835,6 +2841,76 @@ test(
         );
       },
     );
+
+    await t.test("announcements reach who they are for (F56)", async () => {
+      const teacher = actor(ids.teacher, ["teacher"]);
+      const other = actor(ids.otherTeacher, ["teacher"]);
+      const admin = actor(ids.admin, ["admin"]);
+      const input = (title, offerings, endsOn = null) =>
+        checkAnnouncement({ title, body: "Texto", offerings, endsOn });
+      const titles = async (who) =>
+        (await listAnnouncements(db, who)).map((one) => one.title);
+
+      await saveAnnouncement(db, teacher, null, input("Aula", [ids.current]));
+      await saveAnnouncement(db, admin, null, input("Escuela", null));
+      await saveAnnouncement(
+        db,
+        teacher,
+        null,
+        input("Vencido", [ids.current], "2020-01-01"),
+      );
+      await assert.rejects(
+        saveAnnouncement(db, teacher, null, input("No", null)),
+        { status: 403 },
+      );
+      await assert.rejects(
+        saveAnnouncement(db, other, null, input("No", [ids.current])),
+        { status: 403 },
+      );
+      await assert.rejects(
+        saveAnnouncement(db, other, null, input("No", [ids.pastYear])),
+        { status: 400 },
+      );
+      assert.throws(() => input("Sin curso", []), /al menos un curso/);
+      assert.throws(() => input("Fecha", null, "2027-02-30"), /fecha/);
+
+      const student = actor(ids.student, ["student"]);
+      assert.deepEqual(await titles(student), ["Escuela", "Aula"]);
+      // Somebody of another course, and a teacher of another year's.
+      assert.deepEqual(await titles(actor(ids.orphanStudent, ["student"])), [
+        "Escuela",
+      ]);
+      assert.deepEqual(await titles(other), ["Escuela"]);
+      assert.deepEqual(await titles(teacher), ["Vencido", "Escuela", "Aula"]);
+      assert.deepEqual(await titles(admin), ["Vencido", "Escuela", "Aula"]);
+
+      const all = await listAnnouncements(db, teacher);
+      const [past, school, room] = all;
+      assert.deepEqual(
+        all.map((one) => [one.ended, one.canEdit]),
+        [
+          [true, true],
+          [false, false],
+          [false, true],
+        ],
+      );
+      await assert.rejects(deleteAnnouncement(db, teacher, school.id), {
+        status: 403,
+      });
+      await saveAnnouncement(
+        db,
+        teacher,
+        room.id,
+        input("Aula 2", [ids.current]),
+      );
+      const [, changed] = await listAnnouncements(db, student);
+      assert.equal(changed.title, "Aula 2");
+      assert.deepEqual(changed.createdAt, room.createdAt);
+      for (const one of [past, school, room]) {
+        await deleteAnnouncement(db, admin, one.id);
+      }
+      assert.deepEqual(await titles(admin), []);
+    });
 
     await t.test(
       "an admin unlocks a past year, and relocks it (F35)",

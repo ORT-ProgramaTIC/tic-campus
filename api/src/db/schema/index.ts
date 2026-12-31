@@ -29,3 +29,4 @@ export * from "./run-grading.js";
 export * from "./run-result.js";
 export * from "./student-redo.js";
 export * from "./run-revision.js";
+export * from "./announcement.js";
