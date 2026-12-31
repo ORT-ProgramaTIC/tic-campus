@@ -313,7 +313,7 @@ export function useActivityChange() {
       path,
       body,
     }: {
-      method?: "POST" | "PATCH";
+      method?: "POST" | "PATCH" | "DELETE";
       path: string;
       body?: unknown;
     }) => api(method, `/api/registry${path}`, body),
