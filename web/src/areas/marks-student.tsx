@@ -18,6 +18,7 @@ import { surnameFirst } from "../activities/versions.ts";
 import { ConfirmButton } from "../confirm.tsx";
 import { segment } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
+import { Panel } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { Activities, LISTS, Summary } from "./marks-summary.tsx";
 
@@ -117,8 +118,7 @@ function Redos({
 
   if (data.activities.length === 0) return null;
   return (
-    <section className={CARD}>
-      <h2 className="text-lg font-semibold">Recuperatorios</h2>
+    <Panel title="Recuperatorios">
       <ul className={ROWS}>
         {student.redos.map((redo) => (
           <li key={redo.id} className="px-4 py-3">
@@ -195,7 +195,7 @@ function Redos({
           Agregar recuperatorio
         </button>
       )}
-    </section>
+    </Panel>
   );
 }
 

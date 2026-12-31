@@ -197,6 +197,13 @@
       "when": 1798739782646,
       "tag": "0027_run_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798743206491,
+      "tag": "0028_announcement",
+      "breakpoints": true
     }
   ]
 }

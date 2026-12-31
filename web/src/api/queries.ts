@@ -12,6 +12,8 @@ import type { Typed } from "../year-list.tsx";
 import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
   Activity,
+  Announcement,
+  AnnouncementBody,
   Article,
   ArticleBody,
   ArticleDetail,
@@ -174,6 +176,32 @@ export const intensificationQuery = queryOptions({
 });
 
 /** Every activity of the subjects the caller teaches, any year (F52). */
+/** None for whoever is not signed in. */
+export const announcementsQuery = queryOptions({
+  queryKey: ["announcements"],
+  queryFn: async () =>
+    (await queryClient.ensureQueryData(meQuery))
+      ? api<Announcement[]>("GET", "/api/announcements")
+      : [],
+});
+
+export function useAnnouncementsChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      id,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      id?: string;
+      body?: AnnouncementBody;
+    }) => api(method, `/api/announcements${id ? `/${id}` : ""}`, body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: announcementsQuery.queryKey }),
+  });
+}
+
 export const activitiesQuery = queryOptions({
   queryKey: ["activities"],
   queryFn: () => api<Activity[]>("GET", "/api/registry/activities"),

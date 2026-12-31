@@ -13,6 +13,7 @@ import type {
   Revision,
   StudentMarks,
 } from "../api/types.ts";
+import { Panel } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { AskRevision } from "./revisions.tsx";
 
@@ -62,8 +63,7 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
           own
         />
         {student.redos.length > 0 && (
-          <section className={CARD}>
-            <h2 className="text-lg font-semibold">Recuperatorios</h2>
+          <Panel title="Recuperatorios">
             <ul className={ROWS}>
               {student.redos.map((redo) => (
                 <li key={redo.id} className="px-4 py-3">
@@ -91,7 +91,7 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </Panel>
         )}
       </div>
     </div>
@@ -241,13 +241,14 @@ function Average({ student }: { student: StudentMarks }) {
     { label: "Actividades de clase", value: parts.done, tone: "bg-sky-400" },
   ];
   return (
-    <section className={CARD}>
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-semibold">Nota promedio</h2>
-        <span className="text-2xl font-semibold tabular-nums">
+    <Panel
+      title="Nota promedio"
+      end={
+        <span className="text-2xl/7 tabular-nums">
           {formatMark(average) || "—"}
         </span>
-      </div>
+      }
+    >
       <div className="mt-4 px-2" aria-hidden>
         <div className="relative h-10">
           {SCALE.map((n) => (
@@ -296,7 +297,7 @@ function Average({ student }: { student: StudentMarks }) {
           </div>
         ))}
       </dl>
-    </section>
+    </Panel>
   );
 }
 
@@ -333,8 +334,7 @@ export function Activities({
     const some = activities.filter(has);
     return (
       some.length > 0 && (
-        <section key={title} className={CARD}>
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <Panel key={title} title={title}>
           <ul className={ROWS}>
             {some.map((one) => (
               <ActivityRow
@@ -354,7 +354,7 @@ export function Activities({
               </ActivityRow>
             ))}
           </ul>
-        </section>
+        </Panel>
       )
     );
   });

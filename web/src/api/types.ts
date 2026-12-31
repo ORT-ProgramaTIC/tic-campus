@@ -160,6 +160,30 @@ export interface ResolvedOffering extends OfferingSummary {
   articles: HomeArticle[];
 }
 
+/* ── Announcements (`api/src/offerings/announcements.ts`, F56) ───────────── */
+
+/** `GET /api/announcements`: the caller's, the newest first. */
+export interface Announcement {
+  id: string;
+  title: string;
+  /** Markdown. */
+  body: string;
+  /** Null is the whole school. */
+  offerings: number[] | null;
+  /** `YYYY-MM-DD`, the last day it shows. */
+  endsOn: string | null;
+  createdAt: string;
+  author: string;
+  /** Only who can edit it still gets one that ended. */
+  ended: boolean;
+  canEdit: boolean;
+}
+
+export type AnnouncementBody = Pick<
+  Announcement,
+  "title" | "body" | "offerings" | "endsOn"
+>;
+
 /* ── Presentations (`api/src/offerings/presentations.ts`, F45) ────────────── */
 
 export type PresentationState =
