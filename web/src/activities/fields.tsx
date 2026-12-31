@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { templatesQuery } from "../api/queries.ts";
-import type { Activity, RepoResource } from "../api/types.ts";
+import type { Activity, Grading, RepoResource } from "../api/types.ts";
 import { Toggle } from "../toggle.tsx";
 import { FIELD, SECONDARY } from "./ui.ts";
 
@@ -41,6 +41,52 @@ export function TeamFields({
           className={`${FIELD} sm:w-32`}
         />
       </label>
+    </>
+  );
+}
+
+export const NOT_MARKED: Grading = { type: null, compulsory: false };
+
+const TYPES = [
+  { value: "none", label: "Sin nota" },
+  { value: "done", label: "Hecha / no hecha" },
+  { value: "numeric", label: "Nota 1 a 10" },
+] as const;
+
+export const gradingLabel = ({ type, compulsory }: Grading) =>
+  TYPES.find((one) => one.value === (type ?? "none"))!.label +
+  (compulsory ? " · Obligatoria" : "");
+
+export function GradingFields({
+  value,
+  onChange,
+}: {
+  value: Grading;
+  onChange: (value: Grading) => void;
+}) {
+  return (
+    <>
+      <Toggle
+        label="Calificación"
+        options={[...TYPES]}
+        value={value.type ?? "none"}
+        onChange={(type) =>
+          onChange({ type: type === "none" ? null : type, compulsory: false })
+        }
+      />
+      {value.type === "done" && (
+        <Toggle
+          label="Obligatoria"
+          options={[
+            { value: "no", label: "No" },
+            { value: "yes", label: "Sí" },
+          ]}
+          value={value.compulsory ? "yes" : "no"}
+          onChange={(compulsory) =>
+            onChange({ ...value, compulsory: compulsory === "yes" })
+          }
+        />
+      )}
     </>
   );
 }

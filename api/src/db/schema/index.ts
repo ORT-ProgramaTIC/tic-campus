@@ -25,3 +25,4 @@ export * from "./revision-request.js";
 export * from "./session.js";
 export * from "./upload.js";
 export * from "./material.js";
+export * from "./run-grading.js";

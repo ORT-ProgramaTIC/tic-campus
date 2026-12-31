@@ -13,6 +13,7 @@ import {
   setArchived,
   changeCourse,
 } from "../library/articles.js";
+import { checkGrading, readGrading, writeGrading } from "../library/grading.js";
 import {
   checkMaterial,
   deleteMaterial,
@@ -286,6 +287,29 @@ export function createLibraryRoutes(
       })();
     },
   );
+
+  router.get("/:subjectId/grading", (req, res, next) => {
+    void (async () => {
+      try {
+        res.status(200).json(await readGrading(db, await mustEdit(req)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:subjectId/grading", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const { runs } = (req.body ?? {}) as { runs?: unknown };
+        await writeGrading(db, subjectId, checkGrading(runs));
+        res.status(200).json(await readGrading(db, subjectId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
 
   router.get("/:subjectId/program", (req, res, next) => {
     void (async () => {

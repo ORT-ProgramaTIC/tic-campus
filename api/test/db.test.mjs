@@ -30,6 +30,7 @@ import {
   setArchived,
   changeCourse,
 } from "../dist/library/articles.js";
+import { readGrading, writeGrading } from "../dist/library/grading.js";
 import {
   checkMaterial,
   deleteMaterial,
@@ -984,6 +985,26 @@ test(
       await assert.rejects(deleteUnit(db, ids.subject, unit.id), {
         code: "unit_in_use",
       });
+      // F55: how its one course marks it.
+      const {
+        rows: [run],
+      } = await root.query(
+        "select id from activity_run where activity_id = $1",
+        [activity.id],
+      );
+      const grade = (more, subject = ids.subject) =>
+        writeGrading(db, subject, [
+          { runId: run.id, type: "done", compulsory: true, ...more },
+        ]);
+      await grade();
+      await grade({ type: "numeric", compulsory: false });
+      assert.deepEqual(await readGrading(db, ids.subject), [
+        { runId: run.id, type: "numeric", compulsory: false },
+      ]);
+      await assert.rejects(grade({}, 999999), { code: "not_found" });
+      await assert.rejects(grade({ runId: 999999 }), { code: "not_found" });
+      await grade({ type: null, compulsory: false });
+      assert.deepEqual(await readGrading(db, ids.subject), []);
       await root.query("delete from activity_run where activity_id = $1", [
         activity.id,
       ]);

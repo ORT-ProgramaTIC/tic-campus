@@ -5,13 +5,16 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   activitiesQuery,
   articlesQuery,
+  gradingQuery,
   useActivityChange,
   useOfferings,
+  useSaveGrading,
 } from "../api/queries.ts";
 import type {
   Activity,
   ActivityRun,
   Article,
+  Grading,
   MyOffering,
 } from "../api/types.ts";
 import { ConfirmButton } from "../confirm.tsx";
@@ -21,7 +24,13 @@ import { Toggle } from "../toggle.tsx";
 import { Instructions } from "./instructions.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, formatDue, toInstant, today, toLocal } from "./dates.ts";
-import { TeamFields, TemplateField } from "./fields.tsx";
+import {
+  GradingFields,
+  NOT_MARKED,
+  TeamFields,
+  TemplateField,
+  gradingLabel,
+} from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { stateOf } from "./versions.ts";
 
@@ -300,6 +309,10 @@ function Courses({
   closed: boolean;
 }) {
   const everyone = useOfferings();
+  const { subjectId } = offerings[0];
+  const gradings = useQuery(gradingQuery(subjectId));
+  const gradingOf = (runId: number) =>
+    gradings.data?.find((one) => one.runId === runId) ?? NOT_MARKED;
   // A run's id, or "new".
   const [open, setOpen] = useState<number | "new" | null>(null);
   const courses = new Map(
@@ -319,6 +332,7 @@ function Courses({
     <section className={CARD}>
       <h2 className="text-lg font-semibold">Cursos</h2>
       {everyone.error && <Problem error={everyone.error} />}
+      {gradings.error && <Problem error={gradings.error} />}
       <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
         {activity.runs.map((run) => {
           const course = courses.get(run.offering_id);
@@ -330,9 +344,14 @@ function Courses({
           return (
             <li key={run.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="w-16 shrink-0 font-medium">{name}</span>
+                <span className="w-8 shrink-0 font-medium sm:w-16">{name}</span>
                 <span className="min-w-0 flex-1 text-ink-muted">
                   {dueLabel(run.due_at)}
+                  {gradings.data && (
+                    <span className="block">
+                      {gradingLabel(gradingOf(run.id))}
+                    </span>
+                  )}
                   {state === "Programada" && (
                     <span className="block">
                       Publicación: {formatDue(run.published_at)}
@@ -373,9 +392,12 @@ function Courses({
                   </div>
                 )}
               </div>
-              {live && open === run.id && (
+              {live && open === run.id && gradings.data && (
                 <CourseForm
                   run={run}
+                  subjectId={subjectId}
+                  activityId={activity.id}
+                  before={gradingOf(run.id)}
                   path={`/activity-runs/${run.id}`}
                   close={close}
                 />
@@ -386,10 +408,16 @@ function Courses({
         {activity.runs.length === 0 && (
           <li className="px-4 py-3 text-ink-muted">Sin cursos</li>
         )}
-        {open === "new" && (
+        {open === "new" && gradings.data && (
           <li className="px-4 py-3">
             <CourseForm
               missing={missing}
+              subjectId={subjectId}
+              activityId={activity.id}
+              // The other courses' is the likely one.
+              before={
+                activity.runs[0] ? gradingOf(activity.runs[0].id) : NOT_MARKED
+              }
               path={`/activities/${activity.id}/runs`}
               close={close}
             />
@@ -415,19 +443,25 @@ function Courses({
 
 type Publish = "draft" | "now" | "later";
 
-/** A run's two dates; without a `run`, a new one for a `missing` course. */
+/** A run's dates and how it is marked; without a `run`, a new one for a `missing` course. */
 function CourseForm({
   run,
   missing,
+  subjectId,
+  activityId,
+  before,
   path,
   close,
 }: {
   run?: ActivityRun;
   missing?: MyOffering[];
+  subjectId: number;
+  activityId: number;
+  before: Grading;
   path: string;
   close: () => void;
 }) {
-  const [offering, setOffering] = useState(missing?.[0].offeringId);
+  const [offering, setOffering] = useState(missing?.[0]?.offeringId);
   const [due, setDue] = useState(toLocal(run?.due_at ?? null));
   const [publish, setPublish] = useState<Publish>(
     run?.published_at ? "later" : "draft",
@@ -440,33 +474,51 @@ function CourseForm({
   const [published] = useState(
     !!run?.published_at && new Date(run.published_at) <= new Date(),
   );
+  const [grading, setGrading] = useState(before);
   const change = useActivityChange();
+  const saveGrading = useSaveGrading(subjectId);
+  /** A new run saved, and its grading not: only that is left to do. */
+  const [made, setMade] = useState<number | null>(null);
 
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    change.mutate(
-      {
-        method: run ? "PATCH" : "POST",
-        path,
-        body: {
-          ...(!run && { offering_id: offering }),
-          due_at: toInstant(due),
-          ...(!published && {
-            published_at:
-              publish === "draft"
-                ? null
-                : publish === "now"
-                  ? new Date().toISOString()
-                  : toInstant(publishAt),
-          }),
-        },
-      },
-      { onSuccess: close },
-    );
+    try {
+      let runId = run?.id ?? made;
+      if (run || made === null) {
+        const saved = await change.mutateAsync({
+          method: run ? "PATCH" : "POST",
+          path,
+          body: {
+            ...(!run && { offering_id: offering }),
+            due_at: toInstant(due),
+            ...(!published && {
+              published_at:
+                publish === "draft"
+                  ? null
+                  : publish === "now"
+                    ? new Date().toISOString()
+                    : toInstant(publishAt),
+            }),
+          },
+        });
+        runId ??= saved!.id;
+        setMade(runId);
+      }
+      if (
+        grading.type !== before.type ||
+        grading.compulsory !== before.compulsory ||
+        (!run && grading.type)
+      ) {
+        await saveGrading.mutateAsync({ activityId, runId: runId!, grading });
+      }
+    } catch {
+      return; // Each one's `error` is on screen.
+    }
+    close();
   };
 
   return (
-    <form onSubmit={save} className="space-y-5 py-3">
+    <form onSubmit={(event) => void save(event)} className="space-y-5 py-3">
       {missing && (
         <label className="block text-sm font-medium">
           Curso
@@ -494,6 +546,7 @@ function CourseForm({
           onChange={setDue}
         />
       </div>
+      <GradingFields value={grading} onChange={setGrading} />
       {!published && (
         <Toggle<Publish>
           label="Publicación"
@@ -520,7 +573,11 @@ function CourseForm({
         </div>
       )}
       {change.error && <Problem error={change.error} />}
-      <FormButtons pending={change.isPending} close={close} />
+      {saveGrading.error && <Problem error={saveGrading.error} />}
+      <FormButtons
+        pending={change.isPending || saveGrading.isPending}
+        close={close}
+      />
     </form>
   );
 }

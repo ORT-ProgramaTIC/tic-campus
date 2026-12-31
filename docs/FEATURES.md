@@ -106,7 +106,7 @@ Every item, in order.
 | F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38      | building | screens next; on the box, waits on D2                       | below                                                           |
 | F53 · A student accepts an activity here, and accepting sets it up step by step          | building | on the box, waits on D2                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17              | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
-| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | decided  | screens to agree first                                      | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | building | the marking page is next                                    | below                                                           |
 
 ---
 
@@ -277,7 +277,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26
 
-- [ ] **Status:** decided (2026-12-31), unbuilt. The marking screens are still to agree.
+- [ ] **Status:** building: how each course marks an activity is set (2026-12-31). Next, the
+      marking page, then the overview and the student's Notas.
 - **Decision, in short:** the 2026 campus's rule, fixed, with one setting per offering: the
   weight of the marked activities. No formulas for now, and one running mark for the year.
 - **The rule** (from the old campus's `markCalculations.ts`):
@@ -299,8 +300,16 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   7. Exams are marked too, and get a design session of their own.
 - **What it fixes:** the old campus showed 10 to a student with nothing marked. With nothing
   counting yet there is no mark.
-- **To settle while building:** the marking screens; whether a recuperatorio below 6 over a
-  compulsory activity leaves it not done.
+- **The setting:** `campus.run_grading`, one row per marked run: `done` or `numeric`, and
+  whether a `done` one is compulsory. The wizard gives every course the same one, a new version
+  copies it, and each course's form changes its own.
+- **The screens (user, 2026-12-31):** an activity is marked from its page, one course at a time:
+  its students, grouped by team, each with a mark and a comment. A mark corrected after
+  publishing shows at once. Dashboard › Notas is an overview by course, not where one marks.
+- **Recuperatorios stay as in the 2026 campus (user, 2026-12-31):** one per student, not an
+  activity: a name, a mark, a comment and the activities it covers, which get a "Recuperado"
+  tag. Below 6, a compulsory activity it covers stays not done. This drops F23's shape.
+- **To settle while building:** changing how an activity is marked once it has marks.
 
 ### F28 · Results API
 

@@ -414,6 +414,14 @@ export interface ActivityRun<Group = ActivityGroup> {
   groups: Group[];
 }
 
+/** `GET /api/subjects/:id/grading` (F55): a run not listed is not marked. */
+export interface Grading {
+  /** Done or not done, or a mark from 1 to 10. Null is not marked. */
+  type: "done" | "numeric" | null;
+  /** Only a `done` one can be. */
+  compulsory: boolean;
+}
+
 export interface RepoResource {
   kind: "repo";
   template: string | null;

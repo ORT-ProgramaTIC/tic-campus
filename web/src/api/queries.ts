@@ -17,6 +17,7 @@ import type {
   IntensificationBody,
   IntensificationPayload,
   Me,
+  Grading,
   Material,
   MyActivity,
   MyOffering,
@@ -380,7 +381,7 @@ export function useCreateActivity() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: NewActivity) =>
-      api<Activity>("POST", "/api/registry/activities", body),
+      api<{ id: number }>("POST", "/api/registry/activities", body),
     onSuccess: () => readActivitiesAgain(client),
   });
 }
@@ -398,7 +399,7 @@ export function useActivityChange() {
       method?: "POST" | "PATCH" | "DELETE";
       path: string;
       body?: unknown;
-    }) => api(method, `/api/registry${path}`, body),
+    }) => api<{ id: number } | null>(method, `/api/registry${path}`, body),
     onSuccess: () => readActivitiesAgain(client),
   });
 }
@@ -419,6 +420,45 @@ export function useMyTeamChange(runId: number) {
     // Also when refused: somebody took the last place, or accepted first.
     onSettled: () =>
       client.invalidateQueries({ queryKey: myActivitiesQuery.queryKey }),
+  });
+}
+
+/** How a subject's activities are marked, by run (F55). */
+export const gradingQuery = (subjectId: number) =>
+  queryOptions({
+    queryKey: ["grading", subjectId],
+    queryFn: () =>
+      api<(Grading & { runId: number })[]>(
+        "GET",
+        `/api/subjects/${subjectId}/grading`,
+      ),
+  });
+
+export function useSaveGrading(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    /** One run, or without it every run of the activity. */
+    mutationFn: async ({
+      activityId,
+      runId,
+      grading,
+    }: {
+      activityId: number;
+      runId?: number;
+      grading: Grading;
+    }) => {
+      // Creating an activity answers without its runs.
+      const runIds = runId
+        ? [runId]
+        : (await client.fetchQuery(activitiesQuery))
+            .find((one) => one.id === activityId)!
+            .runs.map((run) => run.id);
+      return api("PUT", `/api/subjects/${subjectId}/grading`, {
+        runs: runIds.map((id) => ({ ...grading, runId: id })),
+      });
+    },
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: gradingQuery(subjectId).queryKey }),
   });
 }
 

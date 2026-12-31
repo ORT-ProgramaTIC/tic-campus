@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkArticle, checkCourse } from "../dist/library/articles.js";
+import { checkGrading } from "../dist/library/grading.js";
 import { checkMaterial } from "../dist/library/material.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
@@ -110,4 +111,15 @@ test("a card links to the web and nowhere else", () => {
   assert.throws(card({ title: " " }), /título/);
   assert.throws(card({ imageId: "x" }), /imageId/);
   assert.throws(() => checkMaterial({}), /lista/);
+});
+
+test("only a done / not done activity can be compulsory", () => {
+  const one = (more) => () =>
+    checkGrading([{ runId: 1, type: "done", compulsory: true, ...more }]);
+  assert.deepEqual(one()(), [{ runId: 1, type: "done", compulsory: true }]);
+  assert.throws(one({ type: "numeric" }), /obligatoria/);
+  assert.throws(one({ type: null }), /obligatoria/);
+  assert.throws(one({ type: "scale" }), /type/);
+  assert.throws(one({ runId: "1" }), /runId/);
+  assert.throws(() => checkGrading([]), /lista/);
 });

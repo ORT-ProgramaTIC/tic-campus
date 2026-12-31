@@ -4,13 +4,16 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   activitiesQuery,
   articlesQuery,
+  gradingQuery,
   programQuery,
   useCreateActivity,
+  useSaveGrading,
   useSaveInstructions,
 } from "../api/queries.ts";
 import type {
   Activity,
   Article,
+  Grading,
   MyOffering,
   RepoResource,
   Unit,
@@ -22,7 +25,13 @@ import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, toInstant, today } from "./dates.ts";
-import { TeamFields, TemplateField } from "./fields.tsx";
+import {
+  GradingFields,
+  NOT_MARKED,
+  TeamFields,
+  TemplateField,
+  gradingLabel,
+} from "./fields.tsx";
 import { useInstructions } from "./instructions.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
 import { families, familyOf, suggestSlug } from "./versions.ts";
@@ -58,6 +67,9 @@ interface Draft {
   /** Every ticked course's deadline, unless it has its own. */
   due: string;
   courses: { id: number; due: string | null }[];
+  /** Every course's; its own page sets one apart. Null follows the version it
+   *  starts from. */
+  grading: Grading | null;
   /** Null publishes right away. */
   publishAt: string | null;
 }
@@ -74,6 +86,7 @@ const blank = (year: string): Draft => ({
   slug: null,
   due: "",
   courses: [],
+  grading: null,
   publishAt: null,
 });
 
@@ -113,7 +126,9 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
   const activities = useQuery(activitiesQuery);
   const articles = useQuery(articlesQuery(subjectId));
   const program = useQuery(programQuery(subjectId));
-  const error = activities.error ?? articles.error ?? program.error;
+  const grading = useQuery(gradingQuery(subjectId));
+  const error =
+    activities.error ?? articles.error ?? program.error ?? grading.error;
   const from = Number(useSearchParams()[0].get("desde"));
   const year = useParams().year!;
 
@@ -124,7 +139,9 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       </p>
     );
   }
-  if (!activities.data || !articles.data || !program.data) return null;
+  if (!activities.data || !articles.data || !program.data || !grading.data) {
+    return null;
+  }
   const all = activities.data.filter((one) => one.subject_id === subjectId);
   const start = all.find((one) => one.id === from);
   return (
@@ -134,6 +151,7 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       all={all}
       articles={articles.data}
       program={program.data}
+      gradings={grading.data}
       year={year}
       offerings={offerings}
       initial={start ? versionOf(start, all, year) : blank(year)}
@@ -145,6 +163,7 @@ function Wizard({
   all,
   articles,
   program,
+  gradings,
   year,
   offerings,
   initial,
@@ -152,6 +171,7 @@ function Wizard({
   all: Activity[];
   articles: Article[];
   program: Unit[];
+  gradings: (Grading & { runId: number })[];
   year: string;
   offerings: MyOffering[];
   initial: Draft;
@@ -162,9 +182,11 @@ function Wizard({
   const create = useCreateActivity();
   const subjectId = offerings[0].subjectId;
   const instructions = useSaveInstructions(subjectId);
-  /** Created, and its instructions not saved: only that is left to do. */
+  const saveGrading = useSaveGrading(subjectId);
+  /** Created, and the rest not saved: only that is left to do. */
   const [made, setMade] = useState<number | null>(null);
-  const pending = create.isPending || instructions.isPending;
+  const pending =
+    create.isPending || saveGrading.isPending || instructions.isPending;
   const navigate = useNavigate();
   const copied = useInstructions(
     subjectId,
@@ -174,6 +196,12 @@ function Wizard({
     program,
   );
   const content = draft.content ?? copied.content;
+  const grading =
+    draft.grading ??
+    gradings.find(({ runId }) =>
+      draft.from?.runs.some((run) => run.id === runId),
+    ) ??
+    NOT_MARKED;
   const units = program.filter((one) => one.year === Number(year));
   const leaving = useUnsaved(draft !== initial);
 
@@ -202,6 +230,10 @@ function Wizard({
           })
         ).id;
       setMade(activityId);
+      // First, because saving it twice is harmless.
+      if (grading.type) {
+        await saveGrading.mutateAsync({ activityId, grading });
+      }
       await instructions.mutateAsync({
         activityId,
         body: { ...content, baseVersionId: null },
@@ -270,6 +302,7 @@ function Wizard({
           {step === 4 && (
             <CoursesStep
               offerings={offerings}
+              grading={grading}
               draft={draft}
               setDraft={setDraft}
             />
@@ -279,6 +312,7 @@ function Wizard({
               all={all}
               unit={unitLabel(content?.unitId ?? null, units)}
               written={!!content?.body.trim()}
+              grading={grading}
               offerings={offerings}
               draft={draft}
               setDraft={setDraft}
@@ -288,6 +322,12 @@ function Wizard({
         {last && create.error && (
           <p role="alert" className="mt-6 text-sm text-red-600">
             {create.error.message}
+          </p>
+        )}
+        {last && saveGrading.error && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            La actividad se creó, pero su calificación no se guardó:{" "}
+            {saveGrading.error.message}
           </p>
         )}
         {last && instructions.error && (
@@ -330,7 +370,7 @@ function Wizard({
               {!last
                 ? "Siguiente"
                 : made !== null
-                  ? "Guardar instrucciones"
+                  ? "Reintentar"
                   : draft.publishAt === null
                     ? "Publicar"
                     : "Programar"}
@@ -584,10 +624,12 @@ function RepoStep({
 
 function CoursesStep({
   offerings,
+  grading,
   draft,
   setDraft,
 }: {
   offerings: MyOffering[];
+  grading: Grading;
   draft: Draft;
   setDraft: (draft: Draft) => void;
 }) {
@@ -610,6 +652,10 @@ function CoursesStep({
           onChange={(due) => setDraft({ ...draft, due })}
         />
       </div>
+      <GradingFields
+        value={grading}
+        onChange={(grading) => setDraft({ ...draft, grading })}
+      />
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm font-medium">Cursos</legend>
         <ul className="divide-y divide-line rounded-xl border border-line">
@@ -679,6 +725,7 @@ function ReviewStep({
   all,
   unit,
   written,
+  grading,
   offerings,
   draft,
   setDraft,
@@ -686,6 +733,7 @@ function ReviewStep({
   all: Activity[];
   unit: string;
   written: boolean;
+  grading: Grading;
   offerings: MyOffering[];
   draft: Draft;
   setDraft: (draft: Draft) => void;
@@ -719,6 +767,7 @@ function ReviewStep({
         "Sin repo"
       ),
     ],
+    ["Calificación", gradingLabel(grading)],
     [
       "Cursos",
       <ul key="courses">
