@@ -1,23 +1,31 @@
-import { Link, redirect, useParams, type RouteObject } from "react-router";
+import {
+  Link,
+  redirect,
+  useParams,
+  useSearchParams,
+  type RouteObject,
+} from "react-router";
 import {
   myOfferingsQuery,
   offeringQuery,
+  offeringsQuery,
   queryClient,
   useMyOfferings,
+  useOfferings,
 } from "../api/queries.ts";
 import type {
-  MyOffering,
   OfferingSummary,
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
 import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
-import { rotationName } from "../labels.ts";
+import { levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
+import { Toggle } from "../toggle.tsx";
 
 /**
- * Materias: a list of the caller's subjects, then each one, read-only, at F32's stable URL
+ * Materias: a list of subjects, the caller's or all of them, then each one, read-only, at F32's stable URL
  * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, the tabs
  * are the home's sections that are on (F14). Each page is one course's: who is
  * in several of one subject picks which.
@@ -38,16 +46,18 @@ const TABS: { slug: string; label: string; section?: Section }[] = [
   { slug: "programa", label: "Programa", section: "program" },
   { slug: "material", label: "Material", section: "articles" },
   { slug: "notas", label: "Notas", section: "marks" },
-  { slug: "links", label: "Links", section: "links" },
 ];
 
 const tabsOf = (offering: ResolvedOffering) =>
   TABS.filter((tab) => !tab.section || offering.sections.includes(tab.section));
 
 /** Each subject once: through the course on screen, else its first one. */
-function subjectsOf(mine: MyOffering[], current?: number): OfferingSummary[] {
+function subjectsOf(
+  offerings: OfferingSummary[],
+  current?: number,
+): OfferingSummary[] {
   const subjects = new Map<number, OfferingSummary>();
-  for (const one of mine)
+  for (const one of offerings)
     if (
       !isProyecto(one) &&
       (!subjects.has(one.subjectId) || one.offeringId === current)
@@ -58,7 +68,7 @@ function subjectsOf(mine: MyOffering[], current?: number): OfferingSummary[] {
 
 interface Data {
   offering: ResolvedOffering;
-  mine: MyOffering[];
+  mine: OfferingSummary[];
 }
 
 const local: Handle["local"] = (data, params): Local => {
@@ -80,16 +90,67 @@ const local: Handle["local"] = (data, params): Local => {
 };
 
 function Subjects() {
-  const { data } = useMyOfferings();
-  const subjects = subjectsOf(data ?? []);
+  const mine = useMyOfferings().data ?? [];
+  const everything = useOfferings().data ?? [];
+  const [params, setParams] = useSearchParams();
+  const view =
+    params.get("ver") ?? (subjectsOf(mine).length ? "mias" : "todas");
+
+  // The caller's own course first: a subject opens on it.
+  const own = new Set(mine.map((one) => one.offeringId));
+  const all = [
+    ...mine,
+    ...everything.filter((one) => !own.has(one.offeringId)),
+  ];
+  const levels = [...new Set(all.flatMap(levelsOf))].sort();
+  const groups = [
+    ...levels.map((level) => ({
+      title: levelLabel(level),
+      subjects: subjectsOf(all.filter((one) => levelsOf(one).includes(level))),
+    })),
+    {
+      title: "Otras",
+      subjects: subjectsOf(all.filter((one) => levelsOf(one).length === 0)),
+    },
+  ].filter((group) => group.subjects.length > 0);
+
   return (
     <>
       <h1 className="text-xl font-semibold">Materias</h1>
-      {subjects.length === 0 && (
-        <p className="mt-4 text-sm text-ink-muted">No hay materias.</p>
+      <div className="mt-4">
+        <Toggle
+          label="Ver"
+          hideLabel
+          options={[
+            { value: "mias", label: "Mis materias" },
+            { value: "todas", label: "Todas" },
+          ]}
+          value={view}
+          onChange={(ver) => setParams({ ver }, { replace: true })}
+        />
+      </div>
+      {view === "todas" ? (
+        groups.map((group) => (
+          <section key={group.title} className="mt-8">
+            <h2 className="text-lg font-semibold">{group.title}</h2>
+            <Cards subjects={group.subjects} />
+          </section>
+        ))
+      ) : (
+        <Cards subjects={subjectsOf(mine)} />
       )}
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {subjects.map((one) => (
+    </>
+  );
+}
+
+function Cards({ subjects }: { subjects: OfferingSummary[] }) {
+  if (subjects.length === 0)
+    return <p className="mt-4 text-sm text-ink-muted">No hay materias.</p>;
+  return (
+    <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {[...subjects]
+        .sort((a, b) => a.subjectName.localeCompare(b.subjectName, "es"))
+        .map((one) => (
           <li key={one.subjectId}>
             <Link
               to={one.path}
@@ -99,26 +160,29 @@ function Subjects() {
             </Link>
           </li>
         ))}
-      </ul>
-    </>
+    </ul>
   );
 }
 
 function Tab() {
   const { year, subject, offering, tab } = useParams();
   const path = `/${year}/${subject}/`;
-  const mine = queryClient.getQueryData(myOfferingsQuery.queryKey) ?? [];
+  const ofSubject = (all: OfferingSummary[] = []) =>
+    all.filter((one) => one.path.startsWith(path));
+  // Theirs, or in a subject they are not in, every course of it.
+  const mine = ofSubject(queryClient.getQueryData(myOfferingsQuery.queryKey));
+  const courses = mine.some((one) => one.path === path + offering)
+    ? mine
+    : ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
   return (
     <Empty title={TABS.find((one) => one.slug === tab)!.label}>
       <CourseNav
         // Same tab on the other course; its loader falls back if it is off.
-        courses={mine
-          .filter((one) => one.path.startsWith(path))
-          .map((one) => ({
-            label: rotationName(one),
-            to: `${one.path}/${tab}`,
-            current: one.path === path + offering,
-          }))}
+        courses={courses.map((one) => ({
+          label: rotationName(one),
+          to: `${one.path}/${tab}`,
+          current: one.path === path + offering,
+        }))}
       />
     </Empty>
   );
@@ -129,7 +193,11 @@ export const materiasRoutes: RouteObject[] = [
     path: "materias",
     handle: { area: "materias" } satisfies Handle,
     element: <Subjects />,
-    loader: () => queryClient.ensureQueryData(myOfferingsQuery),
+    loader: () =>
+      Promise.all([
+        queryClient.ensureQueryData(myOfferingsQuery),
+        queryClient.ensureQueryData(offeringsQuery),
+      ]),
   },
   {
     path: ":year/:subject/:offering",
@@ -140,6 +208,7 @@ export const materiasRoutes: RouteObject[] = [
           offeringQuery(params.year!, params.subject!, params.offering!),
         ),
         queryClient.ensureQueryData(myOfferingsQuery),
+        queryClient.ensureQueryData(offeringsQuery),
       ]);
       return { offering, mine };
     },

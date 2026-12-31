@@ -50,6 +50,17 @@ export const roundLabel = (round: number) => `${round}ª ronda`;
 
 const ORDINAL = ["", "1er", "2do", "3er", "4to", "5to", "6to"];
 
+/** The school years an offering's courses are in: `NR4A` → 4. */
+export const levelsOf = (offering: Pick<OfferingSummary, "courseNames">) => [
+  ...new Set(
+    offering.courseNames.flatMap((name) => name.match(/\d/)?.map(Number) ?? []),
+  ),
+];
+
+/** `3` → `3er año`. */
+export const levelLabel = (level: number) =>
+  `${ORDINAL[level] ?? `${level}°`} año`;
+
 /** `3` → `3er bloque`. */
 export const blockLabel = (block: number) =>
   `${ORDINAL[block] ?? `${block}°`} bloque`;
