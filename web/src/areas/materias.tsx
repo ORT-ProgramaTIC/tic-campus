@@ -1,9 +1,4 @@
-import {
-  redirect,
-  useNavigate,
-  useParams,
-  type RouteObject,
-} from "react-router";
+import { redirect, useParams, type RouteObject } from "react-router";
 import {
   myOfferingsQuery,
   offeringQuery,
@@ -15,8 +10,9 @@ import type {
   ResolvedOffering,
   Section,
 } from "../api/types.ts";
-import { CourseSelect } from "../course-filter.tsx";
+import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
+import { rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 
 /**
@@ -80,18 +76,19 @@ const local: Handle["local"] = (data, params): Local => {
 
 function Tab() {
   const { year, subject, offering, tab } = useParams();
-  const navigate = useNavigate();
   const path = `/${year}/${subject}/`;
-  const courses = (
-    queryClient.getQueryData(myOfferingsQuery.queryKey) ?? []
-  ).filter((one) => one.path.startsWith(path));
+  const mine = queryClient.getQueryData(myOfferingsQuery.queryKey) ?? [];
   return (
     <Empty title={TABS.find((one) => one.slug === tab)!.label}>
-      <CourseSelect
-        courses={courses}
-        value={courses.find((one) => one.path === path + offering)}
+      <CourseNav
         // Same tab on the other course; its loader falls back if it is off.
-        onChange={(one) => one && void navigate(`${one.path}/${tab}`)}
+        courses={mine
+          .filter((one) => one.path.startsWith(path))
+          .map((one) => ({
+            label: rotationName(one),
+            to: `${one.path}/${tab}`,
+            current: one.path === path + offering,
+          }))}
       />
     </Empty>
   );

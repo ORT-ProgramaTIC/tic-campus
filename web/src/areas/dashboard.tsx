@@ -5,8 +5,10 @@ import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { meQuery, myOfferingsQuery, queryClient } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
-import { CourseFilter } from "../course-filter.tsx";
+import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
+import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
+import { rotationName } from "../labels.ts";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
 
@@ -92,9 +94,17 @@ function Marks() {
 }
 
 function Page() {
+  const offerings = useSubjectOfferings();
+  const course = useCourse(offerings) ?? offerings[0];
   return (
     <Empty title="Página">
-      <CourseFilter courses={useSubjectOfferings()} single />
+      <CourseNav
+        courses={offerings.map((one) => ({
+          label: rotationName(one),
+          to: `?curso=${segment(one)}`,
+          current: one === course,
+        }))}
+      />
     </Empty>
   );
 }
