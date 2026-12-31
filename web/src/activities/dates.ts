@@ -22,3 +22,20 @@ export const formatDue = (instant: string | null) =>
 /** Today's date there, as a date input takes it (`sv-SE` writes ISO). */
 export const today = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: ZONE });
+
+/** When each of the school's six blocks starts. The api's own copy, with the
+ *  ends, is in `api/src/offerings/presentations.ts`. */
+export const BLOCKS = ["07:45", "09:20", "10:55", "13:10", "14:40", "16:10"];
+const BLOCK_MINUTES = 80;
+
+export type Edge = "start" | "end";
+
+/** A block's start, or its end 80 minutes later. */
+export function blockTime(start: string, edge: Edge): string {
+  if (edge === "start") return start;
+  const [hours, minutes] = start.split(":").map(Number);
+  const end = hours * 60 + minutes + BLOCK_MINUTES;
+  return [Math.floor(end / 60), end % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+}

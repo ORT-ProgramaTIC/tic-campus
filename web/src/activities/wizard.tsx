@@ -598,6 +598,7 @@ function CoursesStep({
         </p>
         <DateField
           label="Fecha de entrega"
+          edge="end"
           value={draft.due}
           onChange={(due) => setDraft({ ...draft, due })}
         />
@@ -637,13 +638,6 @@ function CoursesStep({
                   />
                   {name}
                 </label>
-                {course && course.due !== null && (
-                  <DateField
-                    label={`Fecha de entrega de ${name}`}
-                    value={course.due}
-                    onChange={(due) => setDue(id, due)}
-                  />
-                )}
                 {course && (
                   <button
                     type="button"
@@ -654,6 +648,16 @@ function CoursesStep({
                   >
                     {course.due === null ? "Otra fecha" : "Misma fecha"}
                   </button>
+                )}
+                {course && course.due !== null && (
+                  <div className="w-full pb-2">
+                    <DateField
+                      edge="end"
+                      label={`Fecha de entrega de ${name}`}
+                      value={course.due}
+                      onChange={(due) => setDue(id, due)}
+                    />
+                  </div>
                 )}
               </li>
             );
@@ -756,7 +760,7 @@ function ReviewStep({
           label="Fecha de publicación"
           value={draft.publishAt}
           onChange={(publishAt) => setDraft({ ...draft, publishAt })}
-          startTime="08:00"
+          edge="start"
           required
           min={today()}
         />
