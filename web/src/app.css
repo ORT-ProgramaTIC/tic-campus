@@ -75,3 +75,72 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/* A teacher's Markdown (`markdown.tsx`): the tags carry no classes. */
+@layer components {
+  .markdown {
+    overflow-wrap: break-word;
+
+    > * + * {
+      @apply mt-3;
+    }
+    :is(h2, h3, h4, h5, h6) {
+      @apply font-semibold text-ink;
+    }
+    h2 {
+      @apply mt-8 text-xl;
+    }
+    h3 {
+      @apply mt-6 text-lg;
+    }
+    > :first-child {
+      @apply mt-0;
+    }
+    ul {
+      @apply list-disc pl-5;
+    }
+    ol {
+      @apply list-decimal pl-5;
+    }
+    li + li,
+    li > :is(ul, ol) {
+      @apply mt-1;
+    }
+    li::marker {
+      @apply text-lilac-500;
+    }
+    .contains-task-list {
+      @apply list-none pl-0;
+    }
+    a {
+      @apply font-medium text-lilac-700 underline underline-offset-2;
+    }
+    code {
+      @apply rounded-md bg-lilac-50 px-1.5 py-0.5 font-mono text-[0.9em];
+    }
+    pre {
+      @apply overflow-x-auto rounded-2xl bg-onyx p-4 text-sm text-white;
+    }
+    pre code {
+      @apply bg-transparent p-0;
+    }
+    blockquote {
+      @apply border-l-4 border-lilac-300 pl-4 text-ink-muted;
+    }
+    table {
+      @apply block w-fit max-w-full overflow-x-auto;
+    }
+    :is(th, td) {
+      @apply border border-line px-3 py-1.5 text-left;
+    }
+    th {
+      @apply bg-canvas font-semibold;
+    }
+    img {
+      @apply max-w-full rounded-2xl;
+    }
+    hr {
+      @apply border-line;
+    }
+  }
+}

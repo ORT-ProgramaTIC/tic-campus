@@ -63,14 +63,14 @@ export interface Capabilities {
 export type Section =
   "program" | "articles" | "links" | "marks" | "presentations";
 
-/** `GET /api/offerings/:year/:subject/:offering`. `program` and `articles`
- *  are the home's content, which no presentations screen reads; typed loosely
- *  until a screen does. */
+/** `GET /api/offerings/:year/:subject/:offering`. `articles` is typed
+ *  loosely until a screen reads it. */
 export interface ResolvedOffering extends OfferingSummary {
   can: Capabilities;
   sections: Section[];
   links: { title: string; url: string }[];
-  program: unknown[];
+  /** In this offering's order. Hidden ones come only to staff. */
+  program: (Unit & { hidden: boolean })[];
   articles: unknown[];
 }
 

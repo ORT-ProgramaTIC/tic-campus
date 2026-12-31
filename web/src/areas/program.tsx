@@ -5,8 +5,9 @@ import { useSearchParams } from "react-router";
 import { CARD, LINK } from "../activities/page.tsx";
 import { BOX, FIELD, PRIMARY, SECONDARY } from "../activities/ui.ts";
 import { programQuery, useDeleteUnit, useSaveProgram } from "../api/queries.ts";
-import type { MyOffering, Unit } from "../api/types.ts";
+import type { MyOffering, ResolvedOffering, Unit } from "../api/types.ts";
 import { ConfirmButton } from "../confirm.tsx";
+import { Text } from "../markdown.tsx";
 import { moved } from "../order.ts";
 import { Problem } from "../problem.tsx";
 
@@ -102,9 +103,9 @@ export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {
                     {at + 1}. {unit.title}
                   </h2>
                   {unit.contents && (
-                    <p className="mt-1 text-sm wrap-break-word whitespace-pre-line text-ink-muted">
-                      {unit.contents}
-                    </p>
+                    <div className="mt-1 text-sm text-ink-muted">
+                      <Text under={2}>{unit.contents}</Text>
+                    </div>
                   )}
                 </div>
                 {open && (
@@ -243,5 +244,29 @@ function UnitForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** Materias › Programa: a card per unit, as a student sees it. */
+export function ProgramPage({ offering }: { offering: ResolvedOffering }) {
+  const units = offering.program.filter((one) => !one.hidden);
+  if (units.length === 0)
+    return <p className="mt-6 text-sm text-ink-muted">No hay unidades.</p>;
+  return (
+    <ol className="mt-6 grid gap-4 md:grid-cols-2">
+      {units.map((unit, at) => (
+        <li key={unit.id} className={CARD}>
+          <p className="text-sm font-medium text-lilac-700">Unidad {at + 1}</p>
+          <h2 className="mt-1 text-lg font-semibold wrap-break-word">
+            {unit.title}
+          </h2>
+          {unit.contents && (
+            <div className="mt-3 text-sm text-ink-muted">
+              <Text under={2}>{unit.contents}</Text>
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }

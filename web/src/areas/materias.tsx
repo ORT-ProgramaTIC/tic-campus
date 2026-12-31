@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   Link,
   redirect,
@@ -24,6 +25,7 @@ import { Empty } from "../empty.tsx";
 import { levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 import { Toggle } from "../toggle.tsx";
+import { ProgramPage } from "./program.tsx";
 
 /**
  * Materias: a list of subjects, the caller's or all of them, then each one, read-only, at F32's stable URL
@@ -232,17 +234,26 @@ function Tab() {
   const courses = mine.some((one) => one.path === path + offering)
     ? mine
     : ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
+  const title = TABS.find((one) => one.slug === tab)!.label;
+  // Read again on every visit, since a teacher may have just changed it.
+  const page = useQuery(offeringQuery(year!, subject!, offering!)).data;
+  const nav = (
+    <CourseNav
+      // Same tab on the other course; its loader falls back if it is off.
+      courses={courses.map((one) => ({
+        label: rotationName(one),
+        to: `${one.path}/${tab}`,
+        current: one.path === path + offering,
+      }))}
+    />
+  );
+  if (tab !== "programa" || !page) return <Empty title={title}>{nav}</Empty>;
   return (
-    <Empty title={TABS.find((one) => one.slug === tab)!.label}>
-      <CourseNav
-        // Same tab on the other course; its loader falls back if it is off.
-        courses={courses.map((one) => ({
-          label: rotationName(one),
-          to: `${one.path}/${tab}`,
-          current: one.path === path + offering,
-        }))}
-      />
-    </Empty>
+    <section>
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="mt-2">{nav}</div>
+      <ProgramPage offering={page} />
+    </section>
   );
 }
 
