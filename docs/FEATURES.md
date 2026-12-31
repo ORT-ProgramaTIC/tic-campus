@@ -50,62 +50,63 @@ This file follows the family's record rules, `../../tic-platform/RECORD-CONVENTI
 
 Every item, in order.
 
-| Item                                                                                | Status   | Notes                                                       | Where                                                           |
-| ----------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
-| F1 · What tic-campus is for                                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F2 · Explicit non-goals                                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F3 · Login, through tic-auth                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F4 · Anonymous read                                                                 | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F5 · Roles and permissions, derived from the directory                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F6 · "Mis materias"                                                                 | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F7 · Articles are Markdown, stored in the database                                  | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F8 · Subject library, used by offerings                                             | done     | articles per school year since 2026-12-31                   | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F9 · Uploads                                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F10 · Embeds                                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F11 · Drafts and revision history                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F12 · Several teachers editing                                                      | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F13 · Units                                                                         | done     | an article names its unit since 2026-12-31                  | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F14 · One configured home per offering                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F15 · Program                                                                       | done     | one per school year since 2026-12-31                        | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F16 · Calendar                                                                      | decided  | deferred until after launch                                 | below                                                           |
-| F17 · No special page types                                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F18 · An activity is an article                                                     | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F19 · Value types                                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F20 · The mark formula                                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F21 · Terms and the final                                                           | done     | term dates arrive with F16                                  | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F22 · Official term grade                                                           | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F23 · Redos                                                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F24 · Publishing and what students see                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F25 · Due dates and grading                                                         | decided  | deferred with F16                                           | below                                                           |
-| F26 · Grid editor                                                                   | building | API built (slice 7); the grid screen is for the 2027 launch | below                                                           |
-| F27 · CSV / XLSX import and export                                                  | done     | CSV only, no XLSX                                           | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F28 · Results API                                                                   | decided  | deferred until after launch                                 | below                                                           |
-| F29 · Revision requests                                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F30 · In-app notifications                                                          | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F31 · tic-platform compliance                                                       | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F32 · Public URLs                                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F33 · Mobile-first student views                                                    | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F34 · An admin activates offerings                                                  | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F35 · Past years: public and read-only                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F36 · Keys and conventions                                                          | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F37 · The tables                                                                    | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F38 · A result is a record of what a student did                                    | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F39 · Groups, terms and scales are rows                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F40 · Formulas are text, validated on save                                          | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F41 · Campus keeps its own audit log                                                | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F42 · Admin-level values live in code, not a settings table                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F43 · A brand redesign, not today's identity                                        | open     |                                                             | below                                                           |
-| F44 · The interface is built by hand                                                | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F45 · Presentation schedule                                                         | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F46 · The Proyecto grade table                                                      | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F47 · Notas: the staff tab                                                          | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F48 · Notas: search                                                                 | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F49 · Track colours                                                                 | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F50 · Nota: the student tab                                                         | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F51 · URL segments come from the registry's slugs, amends F32                       | decided  | waits on tic-registry F2                                    | below                                                           |
-| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38 | building | screens next; on the box, waits on D2                       | below                                                           |
-| F53 · A student accepts an activity here, and accepting sets it up step by step     | building | on the box, waits on D2                                     | below                                                           |
-| F54 · Proyecto is its own global section, hung from the project, amends F17         | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
+| Item                                                                                     | Status   | Notes                                                       | Where                                                           |
+| ---------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
+| F1 · What tic-campus is for                                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F2 · Explicit non-goals                                                                  | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F3 · Login, through tic-auth                                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F4 · Anonymous read                                                                      | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F5 · Roles and permissions, derived from the directory                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F6 · "Mis materias"                                                                      | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F7 · Articles are Markdown, stored in the database                                       | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F8 · Subject library, used by offerings                                                  | done     | articles per school year since 2026-12-31                   | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F9 · Uploads                                                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F10 · Embeds                                                                             | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F11 · Drafts and revision history                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F12 · Several teachers editing                                                           | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F13 · Units                                                                              | done     | an article names its unit since 2026-12-31                  | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F14 · One configured home per offering                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F15 · Program                                                                            | done     | one per school year since 2026-12-31                        | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F16 · Calendar                                                                           | decided  | deferred until after launch                                 | below                                                           |
+| F17 · No special page types                                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F18 · An activity is an article                                                          | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F19 · Value types                                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F20 · The mark formula                                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F21 · Terms and the final                                                                | done     | term dates arrive with F16                                  | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F22 · Official term grade                                                                | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F23 · Redos                                                                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F24 · Publishing and what students see                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F25 · Due dates and grading                                                              | decided  | deferred with F16                                           | below                                                           |
+| F26 · Grid editor                                                                        | building | API built (slice 7); the grid screen is for the 2027 launch | below                                                           |
+| F27 · CSV / XLSX import and export                                                       | done     | CSV only, no XLSX                                           | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F28 · Results API                                                                        | decided  | deferred until after launch                                 | below                                                           |
+| F29 · Revision requests                                                                  | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F30 · In-app notifications                                                               | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F31 · tic-platform compliance                                                            | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F32 · Public URLs                                                                        | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F33 · Mobile-first student views                                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F34 · An admin activates offerings                                                       | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F35 · Past years: public and read-only                                                   | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F36 · Keys and conventions                                                               | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F37 · The tables                                                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F38 · A result is a record of what a student did                                         | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F39 · Groups, terms and scales are rows                                                  | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F40 · Formulas are text, validated on save                                               | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F41 · Campus keeps its own audit log                                                     | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F42 · Admin-level values live in code, not a settings table                              | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F43 · A brand redesign, not today's identity                                             | open     |                                                             | below                                                           |
+| F44 · The interface is built by hand                                                     | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F45 · Presentation schedule                                                              | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F46 · The Proyecto grade table                                                           | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F47 · Notas: the staff tab                                                               | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F48 · Notas: search                                                                      | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F49 · Track colours                                                                      | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F50 · Nota: the student tab                                                              | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
+| F51 · URL segments come from the registry's slugs, amends F32                            | decided  | waits on tic-registry F2                                    | below                                                           |
+| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38      | building | screens next; on the box, waits on D2                       | below                                                           |
+| F53 · A student accepts an activity here, and accepting sets it up step by step          | building | on the box, waits on D2                                     | below                                                           |
+| F54 · Proyecto is its own global section, hung from the project, amends F17              | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26 | decided  | screens to agree first                                      | below                                                           |
 
 ---
 
@@ -259,6 +260,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F26 · Grid editor
 
+> **Amended by F55** · Marking is not done in the grid; it can be an overview
+
 - [x] **Status:** decided
 - **Decision, in short:** A spreadsheet-like grid of students × activities per offering: keyboard
   navigation, paste from the clipboard, a bulk "mark all done". Teachers of the offering and
@@ -271,6 +274,33 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   whole grid in one read — groups, terms, scales, the presets, the activities,
   the roster and the marks — and `PUT …/results` saves every touched cell in one
   call. The screen is a person's (F44); what this slice owes it is a shape.
+
+### F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26
+
+- [ ] **Status:** decided (2026-12-31), unbuilt. The marking screens are still to agree.
+- **Decision, in short:** the 2026 campus's rule, fixed, with one setting per offering: the
+  weight of the marked activities. No formulas for now, and one running mark for the year.
+- **The rule** (from the old campus's `markCalculations.ts`):
+  1. Class activities (done / not done): done ÷ total × 10, weighing the rest.
+  2. Marked activities (1–10): their average, weighing the offering's percentage (70 by default).
+  3. The sum, rounded to a whole number, never below 1.
+  4. Never above 4 while a marked activity is below 6 or a compulsory one is not done.
+- **Decision (user, 2026-12-31):**
+  1. The 6 to pass and the cap at 4 are the same for every subject, for now.
+  2. **A recuperatorio always replaces** what it covers, higher or lower. F23's `max` and
+     `average` policies go unused.
+  3. While a revision is open the original mark keeps counting, for student and teacher alike.
+  4. A class activity with nothing recorded is left out until its marks are published; from
+     then on it counts as not done.
+  5. The teacher chooses which activities are marked, and how. Marks are per student, never per
+     team, and are published for the whole offering at once.
+  6. **Marking is not done in a grid** (F26): marking one activity takes more than one cell. A
+     grid can be an overview.
+  7. Exams are marked too, and get a design session of their own.
+- **What it fixes:** the old campus showed 10 to a student with nothing marked. With nothing
+  counting yet there is no mark.
+- **To settle while building:** the marking screens; whether a recuperatorio below 6 over a
+  compulsory activity leaves it not done.
 
 ### F28 · Results API
 

@@ -549,6 +549,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 
 ### F20 · The mark formula
 
+> **Amended by F55** · One fixed rule for every subject, no formulas for now
+
 - [x] **Status:** built (slice 8)
 - **Decision:** Each offering has a formula over **named groups**, built from aggregate
   helpers: `avg`, `done_ratio`, `drop_lowest`, `min`, `max`, `round`, `if`. For example
@@ -609,6 +611,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   no activity list behind it; the error says so.
 
 ### F21 · Terms and the final
+
+> **Amended by F55** · One running mark for the year
 
 - [x] **Status:** built (slice 7), except the dates; the formula is slice 8's
 - **Decision:** Every activity belongs to a term. The formula (F20) runs per term, and the
@@ -681,6 +685,8 @@ observation, suggestion)` plus `recorded_by`/`recorded_at`, ~~unique on the firs
   the same two, so what a teacher can write and what the grid shows them cannot disagree.
 
 ### F23 · Redos
+
+> **Amended by F55** · A recuperatorio always replaces
 
 - [x] **Status:** built (slice 10)
 - **Decision:** A redo is an activity that **covers N others**, and its result replaces
