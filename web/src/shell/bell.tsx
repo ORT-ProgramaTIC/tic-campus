@@ -10,6 +10,7 @@ import { Link } from "react-router";
 import { formatDue } from "../activities/dates.ts";
 import { useBell, useOfferings, useSeeBell } from "../api/queries.ts";
 import type { Notification } from "../api/types.ts";
+import { POPOVER } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 
 const KINDS: Record<
@@ -74,7 +75,7 @@ export function Bell() {
           // Popovers default to `inset: 0`, and that `left: 0` beats `right`.
           left: "auto",
         }}
-        className="m-0 mt-2 max-h-[min(32rem,calc(100dvh-5rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border-2 border-onyx bg-onyx text-sm text-ink ring-2 shadow-2xl ring-white shadow-onyx/40 open:flex"
+        className={`${POPOVER} max-h-[min(32rem,calc(100dvh-5rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden bg-onyx text-sm text-ink open:flex`}
       >
         <h2 className="shrink-0 px-4 py-3 text-base font-semibold text-white">
           Notificaciones

@@ -34,8 +34,7 @@ const SUBJECT_TABS = [
   { slug: "programa", label: "Programa", screen: <Program /> },
   { slug: "anuncios", label: "Anuncios", screen: <AnnouncementsTab /> },
   { slug: "notas", label: "Notas", screen: <MarksTab /> },
-  // shortcut: shown for every subject; hide it for those that do not opt in
-  // once the api says which do.
+  // Only where some course uses marks.
   { slug: "revisiones", label: "Revisiones", screen: <RevisionsTab /> },
 ];
 
@@ -199,10 +198,13 @@ export const dashboardRoutes: RouteObject[] = [
             const offerings = data as MyOffering[];
             const path = `/${params.year}/${params.subject}`;
             const base = `/dashboard${path}`;
-            const current = offerings.find((one) => subjectPath(one) === path);
+            const own = offerings.filter((one) => subjectPath(one) === path);
             return {
-              switcher: switcherOf(offerings, current?.subjectName ?? ""),
-              tabs: SUBJECT_TABS.map((tab) => ({
+              switcher: switcherOf(offerings, own[0]?.subjectName ?? ""),
+              tabs: SUBJECT_TABS.filter(
+                ({ slug }) =>
+                  slug !== "revisiones" || own.some((one) => one.marks),
+              ).map((tab) => ({
                 label: tab.label,
                 to: `${base}/${tab.slug}`,
                 badge: tab.slug === "revisiones" && <Waiting path={path} />,

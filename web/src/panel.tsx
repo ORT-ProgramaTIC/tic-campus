@@ -6,6 +6,10 @@ export const BAR =
 export const FRAME =
   "overflow-hidden rounded-3xl border border-line bg-card min-w-0";
 
+/** What opens from the header. White around the black, to show over a `BAR`. */
+export const POPOVER =
+  "m-0 mt-2 rounded-2xl border-2 border-onyx ring-2 ring-white shadow-2xl shadow-onyx/40";
+
 export function Panel({
   title,
   end,

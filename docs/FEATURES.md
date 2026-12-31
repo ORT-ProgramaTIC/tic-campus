@@ -67,7 +67,7 @@ Every item, in order.
 | F13 · Units                                                                                          | done     | an article names its unit since 2026-12-31                  | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F14 · One configured home per offering                                                               | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F15 · Program                                                                                        | done     | one per school year since 2026-12-31                        | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
-| F16 · Calendar                                                                                       | decided  | deferred until after launch                                 | below                                                           |
+| F16 · Calendar                                                                                       | decided  | due dates built in Inicio; events after launch              | below                                                           |
 | F17 · No special page types                                                                          | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F18 · An activity is an article                                                                      | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F19 · Value types                                                                                    | done     |                                                             | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
@@ -136,6 +136,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **Decision, in short:** A campus-wide calendar of activity due dates (F18) and teacher-added events;
   school-wide events come from a directory view proposed to tic-auth. Deferred until after
   launch, when it becomes the only reader of `due_at` (F25).
+- **Amended 2026-12-31:** a first one is built, a tile in Inicio with the due dates of the
+  caller's activities (tic-registry's, F52), by month; a day pressed lists its own. No events
+  and none per course yet, which is what stays deferred.
 - **Decision:** Upcoming activity due dates (from F18) plus teacher-added events (exams,
   field trips).
   **School-wide events (holidays, school events) belong to the directory**, not campus.
