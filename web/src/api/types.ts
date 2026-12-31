@@ -379,14 +379,27 @@ export interface RunStudent {
   enrolled: boolean;
 }
 
-export interface ActivityRun {
+/** A group as its students are sent it: without why its set-up failed. */
+export interface MyGroup extends Omit<
+  ActivityGroup,
+  "setup_error" | "members"
+> {
+  members: { user_id: number; name: string | null; surname: string | null }[];
+}
+
+/** `GET /api/registry/my/activities`. */
+export interface MyActivity extends Omit<Activity, "runs"> {
+  runs: ActivityRun<MyGroup>[];
+}
+
+export interface ActivityRun<Group = ActivityGroup> {
   id: number;
   offering_id: number;
   due_at: string | null;
   /** Null is a draft, a future date is scheduled. */
   published_at: string | null;
   ended_at: string | null;
-  groups: ActivityGroup[];
+  groups: Group[];
 }
 
 export interface RepoResource {

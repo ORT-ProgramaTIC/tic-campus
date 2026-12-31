@@ -15,6 +15,7 @@ import type {
   IntensificationBody,
   IntensificationPayload,
   Me,
+  MyActivity,
   MyOffering,
   MyProjectGrade,
   OfferingSummary,
@@ -169,7 +170,7 @@ export const activitiesQuery = queryOptions({
 /** The published activities of the courses the caller is a student of. */
 export const myActivitiesQuery = queryOptions({
   queryKey: ["my-activities"],
-  queryFn: () => api<Activity[]>("GET", "/api/registry/my/activities"),
+  queryFn: () => api<MyActivity[]>("GET", "/api/registry/my/activities"),
 });
 
 /** Under the activities' key, so a change to a team reads it again too. */
@@ -403,6 +404,25 @@ export function useActivityChange() {
       body?: unknown;
     }) => api(method, `/api/registry${path}`, body),
     onSuccess: () => readActivitiesAgain(client),
+  });
+}
+
+/** What a student does in a run of theirs (F53): their team, or accepting. */
+export function useMyTeamChange(runId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) => api(method, `/api/registry/my/runs/${runId}/${path}`, body),
+    // Also when refused: somebody took the last place, or accepted first.
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: myActivitiesQuery.queryKey }),
   });
 }
 

@@ -170,22 +170,21 @@ const Accepted = ({ group }: { group?: ActivityGroup }) => (
   </span>
 );
 
+export const RepoLink = ({ url }: { url: string }) => (
+  <a
+    href={url}
+    target="_blank"
+    rel="noreferrer"
+    className="inline-flex min-w-0 items-center gap-1.5 text-sm text-lilac-700 hover:underline"
+  >
+    <span className="min-w-0 font-mono break-all">{url.split("/").at(-1)}</span>
+    <ExternalLink className="size-4 shrink-0" aria-hidden />
+  </a>
+);
+
 /** Its repo, or how making it is going. */
 function Repo({ group, gives }: { group: ActivityGroup; gives: boolean }) {
-  if (group.repo_url)
-    return (
-      <a
-        href={group.repo_url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-w-0 items-center gap-1.5 text-sm text-lilac-700 hover:underline"
-      >
-        <span className="min-w-0 font-mono break-all">
-          {group.repo_url.split("/").at(-1)}
-        </span>
-        <ExternalLink className="size-4 shrink-0" aria-hidden />
-      </a>
-    );
+  if (group.repo_url) return <RepoLink url={group.repo_url} />;
   if (!gives || !group.accepted_at || group.setup_done_at) return null;
   return group.setup_error ? (
     <span className="text-sm text-red-600">Sin repo: {group.setup_error}</span>
@@ -219,7 +218,7 @@ function NewTeam({ runId }: { runId: number }) {
   );
 }
 
-const TeamName = ({
+export const TeamName = ({
   value,
   onChange,
   children,

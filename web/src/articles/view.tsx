@@ -8,6 +8,7 @@ export function ArticleView({
   imageId,
   body,
   children,
+  box,
 }: {
   title: string;
   subtitle: string;
@@ -15,6 +16,8 @@ export function ArticleView({
   body: string;
   /** Under the title. */
   children?: ReactNode;
+  /** Between the header and the text. */
+  box?: ReactNode;
 }) {
   return (
     <article>
@@ -36,6 +39,7 @@ export function ArticleView({
           {children && <div className="mt-3">{children}</div>}
         </div>
       </header>
+      {box && <div className="mt-6 empty:hidden">{box}</div>}
       <div className="mt-8">
         <Text under={1}>{body}</Text>
       </div>

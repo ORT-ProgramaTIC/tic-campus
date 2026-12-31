@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, ClipboardList, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { ActivityBox } from "../activities/box.tsx";
 import { dueLabel } from "../activities/dates.ts";
+import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
 import { STATE_TONE } from "../activities/ui.ts";
 import {
@@ -21,7 +23,7 @@ const toggled = new Map<string, boolean>();
 
 /** Materias › Home: a course's articles and activities, by unit (F13). */
 export function HomePage({ offering }: { offering: ResolvedOffering }) {
-  const accepted = useAccepted(offering);
+  const { accepted } = useMine(offering);
   const { loose, units } = homeGroups(offering.articles, offering.program);
   if (offering.articles.length === 0)
     return <p className="mt-6 text-sm text-ink-muted">No hay artículos.</p>;
@@ -157,26 +159,27 @@ function Facts({
   );
 }
 
-/** Whether the caller's team accepted an activity; null when that is not a
- *  question: an article, somebody else's course, or tic-registry is away. */
-function useAccepted(offering: ResolvedOffering | undefined) {
+/** What tic-registry has of the caller in a course's activities. `of` answers
+ *  null when there is nothing: an article, or somebody else's course. */
+function useMine(offering: ResolvedOffering | undefined) {
   const me = useMe().data?.me.id;
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     ...myActivitiesQuery,
     enabled: !!offering?.can.seeOwnMarks,
   });
-  return (article: HomeArticle): boolean | null => {
+  const of = (article: HomeArticle) => {
+    const activity =
+      article.activityId && data?.find((one) => one.id === article.activityId);
     const run =
-      article.activityId &&
-      data
-        ?.find((one) => one.id === article.activityId)
-        ?.runs.find((one) => one.offering_id === offering?.offeringId);
-    if (!run) return null;
-    return run.groups.some(
-      (group) =>
-        group.accepted_at && group.members.some((one) => one.user_id === me),
-    );
+      activity &&
+      activity.runs.find((one) => one.offering_id === offering?.offeringId);
+    return me && run ? { activity, run, me } : null;
   };
+  const accepted = (article: HomeArticle): boolean | null => {
+    const mine = of(article);
+    return mine && !!groupOf(mine.run, mine.me)?.accepted_at;
+  };
+  return { of, accepted, error };
 }
 
 /** `/:year/:subject/:offering/home/:article`. */
@@ -186,7 +189,8 @@ export function ArticlePage() {
   const { data: article, error } = useQuery(
     readableArticleQuery(`/${year}/${subject}/${offering}`, slug!),
   );
-  const accepted = useAccepted(page);
+  const { of, accepted, error: away } = useMine(page);
+  const mine = article && of(article);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Link to=".." relative="path" className={LINK}>
@@ -196,7 +200,16 @@ export function ArticlePage() {
       {error && <Problem error={error} />}
       {article && (
         <div className={CARD}>
-          <ArticleView {...article}>
+          <ArticleView
+            {...article}
+            box={
+              mine ? (
+                <ActivityBox {...mine} />
+              ) : (
+                article.activityId && away && <Problem error={away} />
+              )
+            }
+          >
             <Facts article={article} accepted={accepted(article)} />
           </ArticleView>
         </div>
