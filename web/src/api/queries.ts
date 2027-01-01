@@ -106,6 +106,13 @@ export const myOfferingsQuery = queryOptions({
       : [],
 });
 
+/** What the Dashboard lists: an admin is a teacher of every course there.
+ *  Under `mine`'s key, so what reads that again reads this too. */
+export const managedOfferingsQuery = queryOptions({
+  queryKey: [...myOfferingsQuery.queryKey, "managed"],
+  queryFn: () => api<MyOffering[]>("GET", "/api/offerings/managed"),
+});
+
 /** Every activated offering of the current year (F6). */
 export const offeringsQuery = queryOptions({
   queryKey: ["offerings", "current"],

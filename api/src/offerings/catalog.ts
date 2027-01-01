@@ -155,6 +155,8 @@ export async function listMine(
   db: Db,
   actor: Actor,
   year: number | undefined,
+  /** For the Dashboard: an admin manages every course as its teacher does. */
+  managed = false,
 ): Promise<MyOffering[]> {
   const asTeacher = actor.roles.includes("teacher") || actor.isAdmin;
   const asStudent = actor.roles.includes("student");
@@ -162,12 +164,15 @@ export async function listMine(
 
   // `sql`false`` rather than an omitted branch: the shape of the row stays the
   // same either way, so the mapping below has no case to miss.
-  const teaches = asTeacher
-    ? sql<boolean>`exists (
+  const teaches =
+    managed && actor.isAdmin
+      ? sql<boolean>`true`
+      : asTeacher
+        ? sql<boolean>`exists (
         select 1 from ${directoryTeacherOffering}
         where ${directoryTeacherOffering.teacherId} = ${actor.userId}
           and ${directoryTeacherOffering.offeringId} = ${directoryOffering.id})`
-    : sql<boolean>`false`;
+        : sql<boolean>`false`;
   const studies = asStudent
     ? sql<boolean>`exists (
         select 1 from ${directoryEnrollment}

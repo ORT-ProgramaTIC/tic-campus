@@ -18,7 +18,7 @@ import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
 import { ArticleList } from "../articles/list.tsx";
 import {
   examsQuery,
-  myOfferingsQuery,
+  managedOfferingsQuery,
   queryClient,
   signedIn,
 } from "../api/queries.ts";
@@ -35,7 +35,7 @@ import { ProgramEditor } from "./program.tsx";
 
 /**
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
- * teacher's subjects plus Proyecto. A subject's tabs work across its
+ * teacher's subjects plus Proyecto; an admin's, every subject. A subject's tabs work across its
  * offerings; Actividades and Notas can be narrowed to one in the query:
  * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). A
  * course's page is edited on the page itself, in Materias.
@@ -57,9 +57,9 @@ const SUBJECT_TABS = [
 const subjectPath = (offering: MyOffering) =>
   offering.path.slice(0, offering.path.lastIndexOf("/"));
 
-/** The offerings the caller teaches, Proyecto's left for its own entry. */
+/** The offerings the caller teaches, or all for an admin, Proyecto's left for its own entry. */
 async function taught() {
-  const mine = await queryClient.ensureQueryData(myOfferingsQuery);
+  const mine = await queryClient.ensureQueryData(managedOfferingsQuery);
   return mine.filter(
     (one) => one.roles.includes("teacher") && !isProyecto(one),
   );
@@ -109,7 +109,7 @@ function useSubjectOfferings(): MyOffering[] {
 }
 
 function useTaught(path: string): MyOffering[] {
-  return (useQuery(myOfferingsQuery).data ?? []).filter(
+  return (useQuery(managedOfferingsQuery).data ?? []).filter(
     (one) => one.roles.includes("teacher") && subjectPath(one) === path,
   );
 }
@@ -212,7 +212,7 @@ export const dashboardRoutes: RouteObject[] = [
     children: [
       {
         index: true,
-        // The first subject taught, else Proyecto (an admin who teaches none).
+        // The first subject taught, else Proyecto.
         loader: async () =>
           redirect(subjects(await taught())[0]?.to ?? "/dashboard/proyecto"),
       },

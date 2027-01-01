@@ -103,6 +103,15 @@ export function createOfferingRoutes(
     })();
   });
 
+  router.get("/managed", guard, (req, res, next) => {
+    const { record } = req.session!;
+    const actor = actorFrom(record.userId, record.claims);
+    listMine(db, actor, undefined, true).then(
+      (all) => res.status(200).json(all),
+      next,
+    );
+  });
+
   /**
    * A public URL, resolved (F32) — with what this caller may do with it (F5).
    *
