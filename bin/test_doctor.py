@@ -175,8 +175,8 @@ class TestChecks(unittest.TestCase):
             )
             return _severities(doctor.check_auth_reachable(ctx))
 
-        self.assertEqual(auth('{"ok":true,"url":"http://tic-proxy/.well-known/jwks.json","kids":["a1"]}'), ["ok"])
-        # The Host header did not reach tic-proxy: its default server answers 200 with a
+        self.assertEqual(auth('{"ok":true,"url":"http://tic-edge/.well-known/jwks.json","kids":["a1"]}'), ["ok"])
+        # The Host header did not reach tic-edge: its default server answers 200 with a
         # body that is not a key set, which is why the probe fails on the `kid` and not on
         # the status — and why this check reads its verdict and not node's exit code.
         self.assertEqual(auth('{"ok":false,"error":"contestó, pero sin ninguna clave"}', rc=1), ["fail"])

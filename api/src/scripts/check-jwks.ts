@@ -2,8 +2,8 @@ import { assertKeySetUsable } from "../auth/jwks.js";
 import { loadConfig } from "../config.js";
 
 /**
- * Can this process read tic-auth's key set, through tic-proxy, with the `Host`
- * header that makes tic-proxy answer as tic-auth?
+ * Can this process read tic-auth's key set, through tic-edge, with the `Host`
+ * header that makes tic-edge answer as tic-auth?
  *
  * **One probe, two callers** — `make smoke` and `bin/doctor.py`'s
  * `auth-reachable` — so the smoke test, the doctor and the application cannot

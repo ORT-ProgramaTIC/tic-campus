@@ -54,9 +54,9 @@ client) are in `../README.md`, "Deploy".
 
 ### D2 · Campus calls tic-registry as itself
 
-- **Assumed:** tic-auth gives campus a `client_credentials` token with `activities:act`, tic-proxy
+- **Assumed:** tic-auth gives campus a `client_credentials` token with `activities:act`, tic-edge
   carries it to tic-registry, and the new secret still signs people in.
-- **Why not verified locally:** the real client, its secrets, and tic-proxy.
+- **Why not verified locally:** the real client, its secrets, and tic-edge.
 - **Check**, as root, in `/opt/tic-auth`. The old secret keeps working until step 6:
   1. `docker compose exec -T app python -m scripts.manage_clients set-grants --client-id tic-campus --grant authorization_code --grant refresh_token --grant client_credentials`
   2. `docker compose exec -T app python -m scripts.manage_clients set-scopes --client-id tic-campus --scope activities:act`
@@ -66,7 +66,7 @@ client) are in `../README.md`, "Deploy".
   6. `docker compose exec -T app python -m scripts.manage_clients list-secrets --client-id tic-campus`,
      then `revoke-secret` with the old one's prefix.
 - **If it fails:** `docker logs tic-campus-api` has a `registry:` line. `tic-auth` in it is 1 to 3;
-  a 401 or 403 is the scope or the audience; `not JSON` is the `Host` tic-proxy was sent.
+  a 401 or 403 is the scope or the audience; `not JSON` is the `Host` tic-edge was sent.
 - **Source:** F52
 
 ### D3 · The 2027 campus, tried whole on the box

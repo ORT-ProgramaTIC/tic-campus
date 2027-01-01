@@ -50,7 +50,7 @@ export interface YearLock {
  * **Two base URLs, and they are not interchangeable.** `issuer` is where a
  * person's *browser* goes — `/authorize` and `/logout` — and it is also the
  * `iss` this process asserts byte for byte. `internalBaseUrl` is where *this
- * process* reaches `/token` and `/revoke`, which is `http://tic-proxy`, because
+ * process* reaches `/token` and `/revoke`, which is `http://tic-edge`, because
  * `https://tic-auth.ort.edu.ar` does not resolve from inside the VM at all:
  * both FortiWeb addresses time out, measured 2026-09-05.
  */
@@ -58,7 +58,7 @@ export interface AuthConfig {
   issuer: string;
   internalBaseUrl: string;
   jwksUrl: string;
-  /** tic-proxy dispatches on it. Omitting it does not error — it serves the
+  /** tic-edge dispatches on it. Omitting it does not error — it serves the
    *  wrong thing, which is why every check here asserts a `kid` and not a 200. */
   jwksHostHeader: string;
   clientId: string;
@@ -82,7 +82,7 @@ export interface AuthConfig {
   /** How long to serve cached claims after tic-auth could not be reached. An
    *  outage must not turn one renewal into one failing call per request. */
   refreshRetrySeconds: number;
-  /** tic-registry (F52), by the same tic-proxy hop and its own `Host`. Under
+  /** tic-registry (F52), by the same tic-edge hop and its own `Host`. Under
    *  `auth` because calling it takes this client's credentials. */
   registryBaseUrl: string;
   registryHost: string;
@@ -181,7 +181,7 @@ function loadAuth(
   const jwksUrl = withDefault(
     env,
     "TIC_AUTH_JWKS_URL",
-    "http://tic-proxy/.well-known/jwks.json",
+    "http://tic-edge/.well-known/jwks.json",
   );
 
   // The JWKS fetched from the issuer's own hostname is the configuration that
@@ -190,7 +190,7 @@ function loadAuth(
   if (production && new URL(jwksUrl).host === new URL(issuer).host) {
     throw new Error(
       `TIC_AUTH_JWKS_URL apunta a ${new URL(jwksUrl).host}, que es el host del issuer: ` +
-        "desde adentro de la VM eso no resuelve. Va por http://tic-proxy con " +
+        "desde adentro de la VM eso no resuelve. Va por http://tic-edge con " +
         "TIC_AUTH_JWKS_HOST_HEADER.",
     );
   }
@@ -200,7 +200,7 @@ function loadAuth(
     internalBaseUrl: withDefault(
       env,
       "TIC_AUTH_INTERNAL_BASE_URL",
-      "http://tic-proxy",
+      "http://tic-edge",
     ),
     jwksUrl,
     jwksHostHeader: withDefault(
@@ -218,7 +218,7 @@ function loadAuth(
     registryBaseUrl: withDefault(
       env,
       "TIC_REGISTRY_INTERNAL_BASE_URL",
-      "http://tic-proxy",
+      "http://tic-edge",
     ).replace(/\/$/, ""),
     registryHost: withDefault(
       env,

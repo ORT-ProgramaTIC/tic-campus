@@ -34,7 +34,7 @@ services:
     # the volume, but every article that pointed at one is broken.
     volumes:
       - uploads:/var/lib/tic-campus/uploads
-    # `tic-db` for the database; the edge network is how tic-proxy reaches the
+    # `tic-db` for the database; the edge network is how tic-edge reaches the
     # stack. `web` stays off `tic-db`: nginx has no business there.
     networks: [tic-campus-edge, tic-db]
     healthcheck:
