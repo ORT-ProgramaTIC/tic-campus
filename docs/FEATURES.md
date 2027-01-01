@@ -110,6 +110,7 @@ Every item, in order.
 | F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
 | F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
 | F58 · Exams                                                                                          | building | the room (on IT)                                            | below                                                           |
+| F59 · A file repository per subject                                                                  | decided  | for March 2027                                              | below                                                           |
 
 ---
 
@@ -412,6 +413,30 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   lists the runs that can read theirs, below the topics on the exam's page in Home. Public like
   the rest once published. One added to a course already published shows at once.
 - **An absence** is `run_result.absent`: with a 1, or in a recuperatorio with no mark.
+
+### F59 · A file repository per subject
+
+- [ ] **Status:** decided (2027-01-01), for March 2027; not built. The list and its folders were
+      started and stopped, untested, in the local branch `feature/archivos`, with one level of folders.
+- **Decision, in short:** a Dashboard tab, Archivos, with every file uploaded to the subject
+  (F9), for its teachers only. Students still get files through what links to them.
+- **Decision (user, 2027-01-01):**
+  1. Teachers only: the list has the files of unpublished exams too (F58).
+  2. Its own tab, "Archivos".
+  3. Folders, inside one another to any depth.
+  4. A file can be deleted or replaced, with a warning first.
+  5. Search.
+  6. Deleting a folder deletes all that is in it, after a warning that lists which files are in
+     use and where.
+  7. Our own, not a ready-made one: a complete app (Nextcloud, FileBrowser Quantum) brings its
+     own permissions, and a React component (SVAR) only the screen. Neither knows where a file
+     is used.
+  8. The editor's file button also picks one already uploaded.
+  9. A replaced file keeps its link, so everything that links to it shows the new one.
+- **To mind:** F9 has no delete because nothing knows where a file is used: finding out means
+  looking for its id in articles, activities, exam papers, announcements, and the images of
+  articles and material. Files are served as never changing, cached for a year, so replacing
+  one needs that to change.
 
 ### F28 · Results API
 
