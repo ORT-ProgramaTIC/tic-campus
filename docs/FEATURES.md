@@ -109,7 +109,7 @@ Every item, in order.
 | F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
 | F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
 | F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
-| F58 · Exams                                                                                          | building | the exam paper                                              | below                                                           |
+| F58 · Exams                                                                                          | building | the room (on IT)                                            | below                                                           |
 
 ---
 
@@ -386,7 +386,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F58 · Exams
 
-- [ ] **Status:** building: all but the exam paper is built (2027-01-01).
+- [ ] **Status:** built for exams on paper (2027-01-01); the room setup waits on IT.
 - **Decision, in short:** exams are on paper for now. One is an individual activity with no
   repo and nothing to accept, which `campus.exam` names as an exam, with its own Dashboard tab.
   Locking a room's computers down waits on which system IT will use to switch it.
@@ -398,7 +398,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
      names what it replaces and does not count on its own. The whole course sits it, unless
      the teacher picks who does. Who is absent from it keeps the mark they had.
   5. It takes one school block. Students see its date and its topics in advance.
-  6. The teacher can upload the paper, hidden until they publish it.
+  6. What is asked ("Enunciado") is a text, for an exam read in campus, or a PDF in one. Each
+     course has its own, or several, or shares one. Each course publishes its own, by hand.
 - **How it is kept:** the run's `due_at` is when it starts; a block lasts 80 minutes, so its end
   is not stored, and one at any other hour shows only its start. Its topics are the activity's
   instructions, so it has a page in the course's Home.
@@ -406,6 +407,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   never another recuperatorio. `campus.exam_students` lists who sits it; no row is everybody.
   Those who do not are not told of it in Inicio, the bell or Notas; its page in Home is public,
   like the rest, and never says who sits it. One given by hand to a student (F55) stays.
+- **What is asked** is `campus.exam_paper`, with the runs it is for; `exam_papers_published`
+  lists the runs that can read theirs, below the topics on the exam's page in Home. Public like
+  the rest once published. One added to a course already published shows at once.
 - **An absence** is `run_result.absent`: with a 1, or in a recuperatorio with no mark.
 
 ### F28 · Results API

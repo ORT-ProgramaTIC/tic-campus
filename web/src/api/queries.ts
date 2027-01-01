@@ -15,6 +15,7 @@ import type {
   Announcement,
   AnnouncementBody,
   Bell,
+  ExamPapers,
   Findable,
   Article,
   ArticleBody,
@@ -246,6 +247,40 @@ export function useSaveExam(subjectId: number) {
         client.invalidateQueries({ queryKey: examsQuery.queryKey }),
         client.invalidateQueries({ queryKey: COURSE_MARKS }),
       ]),
+  });
+}
+
+export const examPapersQuery = (subjectId: number, activityId: number) =>
+  queryOptions({
+    queryKey: ["exam-papers", subjectId, activityId],
+    queryFn: () =>
+      api<ExamPapers>(
+        "GET",
+        `/api/subjects/${subjectId}/exams/${activityId}/papers`,
+      ),
+  });
+
+export function usePapersChange(subjectId: number, activityId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) =>
+      api(
+        method,
+        `/api/subjects/${subjectId}/exams/${activityId}/${path}`,
+        body,
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: examPapersQuery(subjectId, activityId).queryKey,
+      }),
   });
 }
 

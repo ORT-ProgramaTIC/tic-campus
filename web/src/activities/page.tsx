@@ -24,6 +24,7 @@ import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { Instructions } from "./instructions.tsx";
+import { Papers } from "./papers.tsx";
 import { DateField } from "./date-field.tsx";
 import {
   dueLabel,
@@ -69,6 +70,15 @@ export function ActivityPage({
     (one) => one.id === id && one.subject_id === subjectId,
   );
   const article = articles.data?.find((one) => one.activityId === id);
+  const everyone = useOfferings();
+  const nameOf = (offeringId: number) => {
+    const course = [...offerings, ...(everyone.data ?? [])].find(
+      (one) => one.offeringId === offeringId,
+    );
+    // shortcut: a past year's course has no name here, add it when the api
+    // lists them.
+    return course ? rotationName(course) : "Otro año";
+  };
 
   return (
     <div className="space-y-4">
@@ -101,10 +111,15 @@ export function ActivityPage({
             offerings={offerings}
             article={article}
           />
+          {exam && (
+            <Papers activity={activity} offerings={offerings} nameOf={nameOf} />
+          )}
+          {everyone.error && <Problem error={everyone.error} />}
           <Courses
             exam={exam}
             activity={activity}
             offerings={offerings}
+            nameOf={nameOf}
             closed={!!article && article.year !== offerings[0].year}
           />
         </div>
@@ -386,15 +401,16 @@ function Courses({
   exam,
   activity,
   offerings,
+  nameOf,
   closed,
 }: {
   exam: boolean;
   activity: Activity;
   offerings: MyOffering[];
+  nameOf: (offeringId: number) => string;
   /** Of a past year: another course takes a new version. */
   closed: boolean;
 }) {
-  const everyone = useOfferings();
   const { subjectId } = offerings[0];
   const gradings = useQuery(gradingQuery(subjectId));
   const retake = !!useQuery(examsQuery).data?.get(activity.id)?.length;
@@ -402,12 +418,6 @@ function Courses({
     gradings.data?.find((one) => one.runId === runId) ?? NOT_MARKED;
   // A run's id, or "new".
   const [open, setOpen] = useState<number | "new" | null>(null);
-  const courses = new Map(
-    [...(everyone.data ?? []), ...offerings].map((one) => [
-      one.offeringId,
-      one,
-    ]),
-  );
   const missing = offerings.filter(
     (one) => !activity.runs.some((run) => run.offering_id === one.offeringId),
   );
@@ -418,17 +428,13 @@ function Courses({
   return (
     <section className={CARD}>
       <h2 className="text-lg font-semibold">Cursos</h2>
-      {everyone.error && <Problem error={everyone.error} />}
       {gradings.error && <Problem error={gradings.error} />}
       <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
         {activity.runs.map((run) => {
-          const course = courses.get(run.offering_id);
           const marks = !!offerings.find(
             (one) => one.offeringId === run.offering_id,
           )?.marks;
-          // shortcut: a past year's course has no name here, add it when the
-          // api lists them.
-          const name = course ? rotationName(course) : "Otro año";
+          const name = nameOf(run.offering_id);
           const state = stateOf(run, now);
           const live = !run.ended_at && !activity.archived_at;
           return (

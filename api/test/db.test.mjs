@@ -50,8 +50,13 @@ import {
 } from "../dist/offerings/run-marks.js";
 import {
   excusedRuns,
+  checkPaper,
+  deletePaper,
+  examPapers,
+  publishPapers,
   readExams,
   saveExam,
+  savePaper,
   setExamStudents,
 } from "../dist/library/exams.js";
 import { readGrading, writeGrading } from "../dist/library/grading.js";
@@ -1243,6 +1248,47 @@ test(
         ...four.slice(2),
       ]);
       assert.equal((await search(found.slug))[0].kind, "exam");
+
+      // What is asked stays out of a course's page until published in it.
+      const papersSeen = async () =>
+        (await readableArticle(db, ids.current, found.slug, NONE)).papers.map(
+          (one) => one.title,
+        );
+      const {
+        rows: [taken],
+      } = await root.query(
+        "select id from activity_run where activity_id = $1 and offering_id = $2",
+        [activity.id, ids.current],
+      );
+      const paper = (title, runs = [taken.id]) =>
+        checkPaper({ title, body: "¿Qué es una tabla?", runs });
+      const exam = [db, ids.subject, activity.id];
+      await savePaper(...exam, null, paper("Tema 1"));
+      await savePaper(...exam, null, paper("Tema 2"));
+      assert.deepEqual(await papersSeen(), [], "hidden");
+      await publishPapers(...exam, taken.id, true);
+      await publishPapers(...exam, taken.id, true);
+      assert.deepEqual(await papersSeen(), ["Tema 1", "Tema 2"]);
+      const { papers, published } = await examPapers(...exam);
+      assert.deepEqual(published, [taken.id]);
+      await savePaper(...exam, papers[0].id, paper("Tema A"));
+      await deletePaper(...exam, papers[1].id);
+      assert.deepEqual(await papersSeen(), ["Tema A"]);
+      await svc.query("update campus.exam_paper set runs = '{999999}'");
+      assert.deepEqual(await papersSeen(), [], "another course's");
+      await svc.query("update campus.exam_paper set runs = $1", [[taken.id]]);
+      await publishPapers(...exam, taken.id, false);
+      assert.deepEqual(await papersSeen(), []);
+      await assert.rejects(savePaper(...exam, null, paper("x", [999999])), {
+        status: 400,
+      });
+      await assert.rejects(examPapers(db, ids.subject + 9999, activity.id), {
+        status: 404,
+      });
+      await assert.rejects(publishPapers(...exam, 999999, true), {
+        status: 404,
+      });
+      assert.throws(() => paper("x", []), { status: 400 });
 
       const { asOf, unread } = await bell();
       assert.equal(unread, 4);

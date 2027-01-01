@@ -1,12 +1,18 @@
-import { and, arrayContains, eq, inArray, not } from "drizzle-orm";
+import { and, arrayContains, asc, eq, inArray, not, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
   directoryActivity,
   directoryActivityRun,
   directoryEnrollment,
 } from "../db/schema/directory.js";
-import { exam, examStudents } from "../db/schema/exam.js";
+import {
+  exam,
+  examPaper,
+  examPapersPublished,
+  examStudents,
+} from "../db/schema/exam.js";
 import { ApiError } from "../middleware/errors.js";
+import { checkArticle } from "./articles.js";
 
 export interface Exam {
   activityId: number;
@@ -112,6 +118,166 @@ export async function excusedRuns(db: Db, userId: number): Promise<number[]> {
     )
     .where(not(arrayContains(examStudents.students, [userId])));
   return rows.map((one) => one.id);
+}
+
+export interface Paper {
+  id: string;
+  title: string;
+  /** Markdown. */
+  body: string;
+}
+
+const PAPER = {
+  id: examPaper.id,
+  title: examPaper.title,
+  body: examPaper.body,
+};
+
+/** An exam's papers, hidden ones too: for who teaches the subject. */
+export async function examPapers(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+): Promise<{ papers: (Paper & { runs: number[] })[]; published: number[] }> {
+  const runs = await runsOfExam(db, subjectId, activityId);
+  const [papers, published] = await Promise.all([
+    db
+      .select({ ...PAPER, runs: examPaper.runs })
+      .from(examPaper)
+      .where(eq(examPaper.activityId, activityId))
+      .orderBy(asc(examPaper.createdAt)),
+    db
+      .select()
+      .from(examPapersPublished)
+      .where(inArray(examPapersPublished.runId, runs)),
+  ]);
+  return { papers, published: published.map((one) => one.runId) };
+}
+
+/** What a course can read of an activity's papers: none until published. */
+export const publishedPapers = (
+  db: Db,
+  offeringId: number,
+  activityId: number,
+): Promise<Paper[]> =>
+  db
+    .select(PAPER)
+    .from(examPaper)
+    .innerJoin(
+      directoryActivityRun,
+      and(
+        eq(directoryActivityRun.activityId, examPaper.activityId),
+        eq(directoryActivityRun.offeringId, offeringId),
+      ),
+    )
+    .innerJoin(
+      examPapersPublished,
+      eq(examPapersPublished.runId, directoryActivityRun.id),
+    )
+    .where(
+      and(
+        eq(examPaper.activityId, activityId),
+        sql`${directoryActivityRun.id} = any(${examPaper.runs})`,
+      ),
+    )
+    .orderBy(asc(examPaper.createdAt));
+
+/**
+ * `id` null creates it.
+ *
+ * shortcut: the last save wins, add a base version as articles have when two
+ * teachers write the same paper at once.
+ */
+export async function savePaper(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+  id: string | null,
+  input: Omit<Paper, "id"> & { runs: number[] },
+): Promise<void> {
+  const mine = await runsOfExam(db, subjectId, activityId);
+  if (!input.runs.every((one) => mine.includes(one))) {
+    throw invalid("Alguno de esos cursos no tiene este examen.");
+  }
+  if (id === null) {
+    await db.insert(examPaper).values({ activityId, ...input });
+    return;
+  }
+  const saved = await db
+    .update(examPaper)
+    .set(input)
+    .where(and(eq(examPaper.id, id), eq(examPaper.activityId, activityId)))
+    .returning({ id: examPaper.id });
+  if (!saved.length) throw noPaper();
+}
+
+export async function deletePaper(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+  id: string,
+): Promise<void> {
+  await runsOfExam(db, subjectId, activityId);
+  const gone = await db
+    .delete(examPaper)
+    .where(and(eq(examPaper.id, id), eq(examPaper.activityId, activityId)))
+    .returning({ id: examPaper.id });
+  if (!gone.length) throw noPaper();
+}
+
+export async function publishPapers(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+  runId: number,
+  published: boolean,
+): Promise<void> {
+  const mine = await runsOfExam(db, subjectId, activityId);
+  if (!mine.includes(runId)) throw noPaper();
+  await (published
+    ? db.insert(examPapersPublished).values({ runId }).onConflictDoNothing()
+    : db
+        .delete(examPapersPublished)
+        .where(eq(examPapersPublished.runId, runId)));
+}
+
+/** Refuses an activity that is not an exam of this subject. */
+async function runsOfExam(
+  db: Db,
+  subjectId: number,
+  activityId: number,
+): Promise<number[]> {
+  const rows = await db
+    .select({ run: directoryActivityRun.id })
+    .from(exam)
+    .innerJoin(directoryActivity, eq(directoryActivity.id, exam.activityId))
+    .leftJoin(
+      directoryActivityRun,
+      eq(directoryActivityRun.activityId, exam.activityId),
+    )
+    .where(
+      and(
+        eq(exam.activityId, activityId),
+        eq(directoryActivity.subjectId, subjectId),
+      ),
+    );
+  if (!rows.length) {
+    throw new ApiError(404, "not_found", "No encontramos ese examen.");
+  }
+  return rows.flatMap((one) => one.run ?? []);
+}
+
+const noPaper = () =>
+  new ApiError(404, "not_found", "No encontramos ese enunciado.");
+
+export function checkPaper(
+  raw: unknown,
+): Omit<Paper, "id"> & { runs: number[] } {
+  const { title, body } = checkArticle(raw);
+  if (!body.trim()) throw invalid("Falta el texto.");
+  const runs = checkIds(((raw ?? {}) as { runs?: unknown }).runs);
+  if (!runs.length) throw invalid("Elegí al menos un curso.");
+  return { title, body, runs };
 }
 
 /** Bodies are client-supplied; this is the whole of what is accepted. */

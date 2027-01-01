@@ -114,6 +114,21 @@ export interface HomeArticle {
 /** `GET /api/offerings/:year/:subject/:offering/:article`. */
 export interface ReadableArticle extends HomeArticle {
   body: string;
+  /** What was asked in an exam (F58), once published in this course. */
+  papers: ExamPaper[];
+}
+
+export interface ExamPaper {
+  id: string;
+  title: string;
+  /** Markdown. */
+  body: string;
+}
+
+/** `GET /api/subjects/:id/exams/:activityId/papers`, by runs. */
+export interface ExamPapers {
+  papers: (ExamPaper & { runs: number[] })[];
+  published: number[];
 }
 
 export interface ArticleDetail extends Article {

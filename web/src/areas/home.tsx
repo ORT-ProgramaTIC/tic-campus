@@ -16,7 +16,7 @@ import {
 import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
 import { homeGroups } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
-import { fileUrl } from "../markdown.tsx";
+import { fileUrl, Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
 import { EditRows, EditTabs } from "./home-edit.tsx";
 import { AskRevision } from "./revisions.tsx";
@@ -256,6 +256,15 @@ export function ArticlePage() {
           >
             <Facts article={article} accepted={accepted(article)} />
           </ArticleView>
+          {article.papers.map((one) => (
+            <section
+              key={one.id}
+              className="mt-8 border-t border-line pt-8 wrap-break-word"
+            >
+              <h2 className="mb-4 text-xl font-semibold">{one.title}</h2>
+              <Text under={2}>{one.body}</Text>
+            </section>
+          ))}
         </div>
       )}
     </div>

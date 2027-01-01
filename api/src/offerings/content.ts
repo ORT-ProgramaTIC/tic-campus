@@ -18,7 +18,7 @@ import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
-import { readExams } from "../library/exams.js";
+import { publishedPapers, readExams, type Paper } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import { readMaterial, type Material } from "../library/material.js";
 import { readProgram } from "../library/program.js";
@@ -154,6 +154,8 @@ export async function homeContent(
 
 export interface ReadableArticle extends HomeArticle {
   body: string;
+  /** What was asked in an exam (F58), once published in this course. */
+  papers: Paper[];
 }
 
 /** One article of one offering, by its URL's last segment (F32). */
@@ -169,7 +171,14 @@ export async function readableArticle(
   // confirm the article exists, which for a solution is most of the answer.
   if (!use || use.body === null || !mayRead(use, can)) return null;
 
-  return { ...asHomeArticle(use), body: use.body };
+  return {
+    ...asHomeArticle(use),
+    body: use.body,
+    papers:
+      use.activityId === null
+        ? []
+        : await publishedPapers(db, offeringId, use.activityId),
+  };
 }
 
 /** What the header's search looks in (F57): one entry however many offerings

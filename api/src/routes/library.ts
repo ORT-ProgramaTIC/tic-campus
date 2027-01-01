@@ -13,7 +13,15 @@ import {
   setArchived,
   changeCourse,
 } from "../library/articles.js";
-import { checkCovers, saveExam } from "../library/exams.js";
+import {
+  checkCovers,
+  checkPaper,
+  deletePaper,
+  examPapers,
+  publishPapers,
+  saveExam,
+  savePaper,
+} from "../library/exams.js";
 import { checkGrading, readGrading, writeGrading } from "../library/grading.js";
 import {
   checkMaterial,
@@ -305,6 +313,87 @@ export function createLibraryRoutes(
       }
     })();
   });
+
+  const PAPERS = "/:subjectId/exams/:activityId/papers";
+
+  router.get(PAPERS, (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const activityId = subjectIdFrom(req.params.activityId);
+        res.status(200).json(await examPapers(db, subjectId, activityId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post(PAPERS, (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const activityId = subjectIdFrom(req.params.activityId);
+        await savePaper(db, subjectId, activityId, null, checkPaper(req.body));
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(`${PAPERS}/:paperId`, (req, res, next) => {
+    void (async () => {
+      try {
+        await savePaper(
+          db,
+          await mustEdit(req),
+          subjectIdFrom(String(req.params.activityId)),
+          uuidFrom(String(req.params.paperId)),
+          checkPaper(req.body),
+        );
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.delete(`${PAPERS}/:paperId`, (req, res, next) => {
+    void (async () => {
+      try {
+        await deletePaper(
+          db,
+          await mustEdit(req),
+          subjectIdFrom(String(req.params.activityId)),
+          uuidFrom(String(req.params.paperId)),
+        );
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(
+    "/:subjectId/exams/:activityId/papers-published/:runId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          await publishPapers(
+            db,
+            await mustEdit(req),
+            subjectIdFrom(req.params.activityId),
+            subjectIdFrom(req.params.runId),
+            (req.body as { published?: unknown } | undefined)?.published ===
+              true,
+          );
+          res.status(204).end();
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
 
   router.get("/:subjectId/grading", (req, res, next) => {
     void (async () => {

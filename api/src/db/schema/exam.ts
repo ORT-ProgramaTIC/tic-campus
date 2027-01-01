@@ -1,4 +1,4 @@
-import { integer } from "drizzle-orm/pg-core";
+import { index, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { campus } from "./_schema.js";
 
 /**
@@ -17,4 +17,27 @@ export const exam = campus.table("exam", {
 export const examStudents = campus.table("exam_students", {
   runId: integer("run_id").primaryKey(),
   students: integer("students").array().notNull(),
+});
+
+/** What is asked in an exam: a text, with any files in it. */
+export const examPaper = campus.table(
+  "exam_paper",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: integer("activity_id").notNull(),
+    title: text("title").notNull(),
+    /** Markdown. */
+    body: text("body").notNull(),
+    /** The courses that sit this one. */
+    runs: integer("runs").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("exam_paper_activity_idx").on(t.activityId)],
+);
+
+/** A course that can read its papers. No row is hidden. */
+export const examPapersPublished = campus.table("exam_papers_published", {
+  runId: integer("run_id").primaryKey(),
 });
