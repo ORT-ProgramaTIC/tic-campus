@@ -4088,7 +4088,7 @@ test(
     );
 
     await t.test(
-      "intensificación: teachers edit any offering, students read their own",
+      "intensificación: teachers edit any offering, everybody reads all of it",
       async () => {
         assert.equal(
           await canEditIntensification(db, actor(ids.teacher, ["teacher"])),
@@ -4162,24 +4162,19 @@ test(
           { id: ids.teacher, name: "Docente, Ana" },
         ]);
 
+        // "Mis materias": the current offerings a student is enrolled in.
         const mine = await enrolledOfferingIds(db, ids.student);
         assert.deepEqual(mine.sort(), [ids.current, ids.optional].sort());
         assert.deepEqual(
-          await listEntries(
-            db,
-            offerings,
-            await enrolledOfferingIds(db, ids.orphanStudent),
-          ),
+          await enrolledOfferingIds(db, ids.orphanStudent),
           [],
-          "enrolled in nothing current, shown nothing",
-        );
-        assert.deepEqual(
-          (await listEntries(db, offerings, [ids.current])).map((e) => e.id),
-          [id],
+          "enrolled in nothing current",
         );
 
         await updateEntry(db, id, { note: "Traer la carpeta", ambito: null });
-        const [edited] = await listEntries(db, offerings, [ids.current]);
+        const edited = (await listEntries(db, offerings)).find(
+          (e) => e.id === id,
+        );
         assert.deepEqual(
           [edited.note, edited.ambito],
           ["Traer la carpeta", null],
