@@ -251,7 +251,6 @@ function Form({
                     else next.delete(one.offeringId);
                     setChosen(next);
                   }}
-                  className="size-4 accent-lilac-700"
                 />
                 {courseName(one)}
               </label>

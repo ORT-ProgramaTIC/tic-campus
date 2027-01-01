@@ -41,7 +41,6 @@ export function Picks({
                     i === 0 && value.length === 0 ? missing : "",
                   )
                 }
-                className="size-4 accent-lilac-700"
               />
               <span className="min-w-0 flex-1 wrap-break-word">{label}</span>
               {end}

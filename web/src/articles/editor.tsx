@@ -390,7 +390,6 @@ function Courses({
                         : courses.filter((one) => one.id !== id),
                     )
                   }
-                  className="size-4 accent-lilac-700"
                 />
                 {name}
               </label>
@@ -413,7 +412,6 @@ function Courses({
                         onChange={(event) =>
                           set({ [key]: event.target.checked })
                         }
-                        className="size-4 accent-lilac-700"
                       />
                       {label}
                     </label>
