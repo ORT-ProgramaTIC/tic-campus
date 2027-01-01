@@ -6,6 +6,7 @@ import {
   directoryEnrollment,
   directoryUser,
 } from "../db/schema/directory.js";
+import { exam, examStudents } from "../db/schema/exam.js";
 import { offeringHome } from "../db/schema/offering-home.js";
 import { runGrading } from "../db/schema/run-grading.js";
 import { studentRedo } from "../db/schema/student-redo.js";
@@ -24,6 +25,9 @@ export interface MarkedActivity extends Counted {
   title: string;
   revisions: boolean;
   revisionsUntil: Date | null;
+  /** An exam that is a recuperatorio (F58): the runs of this course it covers.
+   *  Null is any other activity. */
+  covers: number[] | null;
 }
 
 export interface RedoInput {
@@ -34,16 +38,24 @@ export interface RedoInput {
   covers: number[];
 }
 
+/** One given by hand, or what came of sitting one that is an exam (`runId`). */
+type StudentRedo = RedoInput & { id: string; runId: number | null };
+
 export interface StudentMarks extends Student {
   marks: (Omit<RunMark, "studentId"> & { runId: number })[];
-  redos: (RedoInput & { id: string })[];
+  /** Oldest first. */
+  redos: StudentRedo[];
   year: YearMark;
 }
 
 export interface CourseMarks {
   weight: number;
-  /** `opensAt` is when students see the activity; null is a draft. */
-  activities: (MarkedActivity & { opensAt?: Date | null })[];
+  /** `opensAt` is when students see the activity; null is a draft.
+   *  `students` is who sits it, when not everybody. Both for its teachers. */
+  activities: (MarkedActivity & {
+    opensAt?: Date | null;
+    students?: number[] | null;
+  })[];
   students: StudentMarks[];
   revisions: RunRevision[];
 }
@@ -79,7 +91,9 @@ export async function readCourseMarks(
   // One who left with something here stays on the list.
   const ids = new Set([
     ...current,
-    ...marks.filter((one) => one.value !== null).map((one) => one.studentId),
+    ...marks
+      .filter((one) => one.value !== null || one.absent)
+      .map((one) => one.studentId),
     ...redos.map((one) => one.studentId),
   ]);
   const people = await db
@@ -94,30 +108,54 @@ export async function readCourseMarks(
   const { weight } = home!;
   return {
     weight,
-    activities,
+    activities: activities.map(({ dueAt: _, ...one }) => one),
     revisions,
     students: people
       .map((person) => {
         const mine = marks.filter((one) => one.studentId === person.id);
-        const again = redos.filter((one) => one.studentId === person.id);
-        return {
-          ...person,
-          enrolled: current.has(person.id),
-          marks: mine.map(({ runId, value, feedback }) => ({
-            runId,
-            value,
-            feedback,
-          })),
-          redos: again.map(({ id, title, value, feedback, covers }) => ({
+        const again: StudentRedo[] = [
+          ...redos.filter((one) => one.studentId === person.id),
+          ...activities.flatMap(({ runId, title, covers, dueAt }) => {
+            const sat = mine.find((one) => one.runId === runId);
+            return covers && sat && sat.value !== null
+              ? [
+                  {
+                    id: `run-${runId}`,
+                    runId,
+                    title,
+                    value: sat.value,
+                    feedback: sat.feedback,
+                    covers,
+                    // With no date yet, the last word.
+                    createdAt: dueAt ?? new Date(8.64e15),
+                  },
+                ]
+              : [];
+          }),
+        ]
+          .map((one) => ({ runId: null, ...one }))
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .map(({ id, runId, title, value, feedback, covers }) => ({
             id,
+            runId,
             title,
             value,
             feedback,
             covers,
+          }));
+        return {
+          ...person,
+          enrolled: current.has(person.id),
+          marks: mine.map(({ runId, value, absent, feedback }) => ({
+            runId,
+            value,
+            absent,
+            feedback,
           })),
+          redos: again,
           year: yearMark(
             weight,
-            activities,
+            activities.filter((one) => one.covers === null),
             new Map(mine.map((one) => [one.runId, one.value])),
             again,
           ),
@@ -151,10 +189,16 @@ export async function readOwnMarks(
   }
   const course = await readCourseMarks(db, homeId, offeringId);
   const now = new Date();
+  const student = course.students.find((one) => one.id === studentId);
+  const marked = new Set(student?.marks.map((one) => one.runId));
   const activities = course.activities
     .filter((one) => one.published || (one.opensAt && one.opensAt <= now))
-    .map(({ opensAt: _, ...one }) => one);
-  const student = course.students.find((one) => one.id === studentId);
+    .filter(
+      ({ runId, students }) =>
+        !students || students.includes(studentId) || marked.has(runId),
+    )
+    // Who else sits it is not theirs to know.
+    .map(({ opensAt: _, students: __, ...one }) => one);
   const shown = new Set(activities.map((one) => one.runId));
   const revisions = course.revisions.filter(
     (one) => shown.has(one.runId) && one.students.includes(studentId),
@@ -167,6 +211,7 @@ export async function readOwnMarks(
   const marks = student.marks.filter((one) => out.has(one.runId));
   // One that covers nothing published would tell of a mark that is not out.
   const redos = student.redos
+    .filter((one) => one.runId === null || out.has(one.runId))
     .map((one) => ({ ...one, covers: one.covers.filter((r) => out.has(r)) }))
     .filter((one) => one.covers.length > 0);
   return {
@@ -179,7 +224,7 @@ export async function readOwnMarks(
       redos,
       year: yearMark(
         weight,
-        published,
+        published.filter((one) => one.covers === null),
         new Map(marks.map((one) => [one.runId, one.value])),
         redos,
       ),
@@ -190,7 +235,13 @@ export async function readOwnMarks(
 async function markedActivities(
   db: Db,
   offeringId: number,
-): Promise<(MarkedActivity & { opensAt: Date | null })[]> {
+): Promise<
+  (MarkedActivity & {
+    opensAt: Date | null;
+    dueAt: Date | null;
+    students: number[] | null;
+  })[]
+> {
   const rows = await db
     .select({
       runId: runGrading.runId,
@@ -202,6 +253,9 @@ async function markedActivities(
       opensAt: directoryActivityRun.publishedAt,
       activityId: directoryActivity.id,
       title: directoryActivity.title,
+      dueAt: directoryActivityRun.dueAt,
+      covers: exam.covers,
+      students: examStudents.students,
     })
     .from(runGrading)
     .innerJoin(
@@ -218,9 +272,16 @@ async function markedActivities(
         isNull(directoryActivity.archivedAt),
       ),
     )
+    .leftJoin(exam, eq(exam.activityId, directoryActivity.id))
+    .leftJoin(examStudents, eq(examStudents.runId, runGrading.runId))
     .orderBy(asc(runGrading.runId));
-  return rows.map(({ publishedAt, type, ...row }) => ({
+  return rows.map(({ publishedAt, type, covers, ...row }) => ({
     ...row,
+    covers: covers?.length
+      ? rows
+          .filter((one) => covers.includes(one.activityId))
+          .map((one) => one.runId)
+      : null,
     type: type as Counted["type"],
     published: publishedAt !== null,
   }));
@@ -263,7 +324,9 @@ export async function saveRedo(
   if (!students.some((one) => one.id === studentId)) {
     throw new ApiError(404, "not_found", "Esa persona no cursa la materia.");
   }
-  const runs = new Set(activities.map((one) => one.runId));
+  const runs = new Set(
+    activities.filter((one) => one.covers === null).map((one) => one.runId),
+  );
   if (!input.covers.every((one) => runs.has(one))) {
     throw invalid("Alguna de esas actividades no lleva nota en este curso.");
   }

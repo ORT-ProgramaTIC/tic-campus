@@ -8,7 +8,9 @@ import { PILL, ROWS } from "../activities/teams.tsx";
 import { STATE_TONE } from "../activities/ui.ts";
 import { ownMarksQuery } from "../api/queries.ts";
 import type {
+  CourseMarks,
   MarkedActivity,
+  Redo,
   ResolvedOffering,
   Revision,
   StudentMarks,
@@ -26,6 +28,17 @@ import { AskRevision } from "./revisions.tsx";
 /** The cards under the summary; an odd last one takes the row. */
 export const LISTS =
   "grid gap-4 lg:grid-cols-2 lg:*:last:odd:col-span-2 *:min-w-0";
+
+/** A recuperatorio that is an exam is among the activities. */
+export const byHand = (redo: Redo) => redo.runId === null;
+
+export const sits = (
+  { runId, students }: CourseMarks["activities"][number],
+  student: StudentMarks,
+) =>
+  !students ||
+  students.includes(student.id) ||
+  student.marks.some((one) => one.runId === runId);
 
 /** Materias › Notas. */
 export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
@@ -62,10 +75,10 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
           )}
           own
         />
-        {student.redos.length > 0 && (
+        {student.redos.some(byHand) && (
           <Panel title="Recuperatorios">
             <ul className={ROWS}>
-              {student.redos.map((redo) => (
+              {student.redos.filter(byHand).map((redo) => (
                 <li key={redo.id} className="px-4 py-3">
                   <div className="flex items-center gap-4">
                     <span className="min-w-0 flex-1 font-medium wrap-break-word">
@@ -409,6 +422,9 @@ function ActivityRow({
               En revisión
             </span>
           )}
+          {activity.covers && (
+            <span className={`${PILL} bg-onyx text-white`}>Recuperatorio</span>
+          )}
           {redo && (
             <span className={`${PILL} bg-lilac-100 text-lilac-700`}>
               Recuperado: {formatMark(redo.value)}
@@ -424,15 +440,17 @@ function ActivityRow({
                 : "font-semibold"
           }`}
         >
-          {value === null
-            ? !numeric && activity.published && !redo
-              ? "No hecha"
-              : "Sin calificar"
-            : numeric
-              ? formatMark(value)
-              : value === 1
-                ? "Hecha"
-                : "No hecha"}
+          {mark?.absent
+            ? "Ausente"
+            : value === null
+              ? !numeric && activity.published && !redo
+                ? "No hecha"
+                : "Sin calificar"
+              : numeric
+                ? formatMark(value)
+                : value === 1
+                  ? "Hecha"
+                  : "No hecha"}
         </span>
       </div>
       {mark?.feedback && (

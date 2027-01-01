@@ -18,9 +18,10 @@ import { surnameFirst } from "../activities/versions.ts";
 import { ConfirmButton } from "../confirm.tsx";
 import { segment } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
+import { Picks } from "../picks.tsx";
 import { Panel } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
-import { Activities, LISTS, Summary } from "./marks-summary.tsx";
+import { Activities, byHand, LISTS, sits, Summary } from "./marks-summary.tsx";
 
 /** One student's year in a course (F55): each mark, what they add up to, and
  *  their recuperatorios. */
@@ -86,7 +87,7 @@ function Course({
       <Summary student={student} />
       <div className={LISTS}>
         <Activities
-          activities={data.activities}
+          activities={data.activities.filter((one) => sits(one, student))}
           student={student}
           linkOf={(one) =>
             `../actividades/${one.activityId}/cursos/${one.runId}/notas`
@@ -116,16 +117,18 @@ function Redos({
   const titleOf = (runId: number) =>
     data.activities.find((one) => one.runId === runId)?.title;
 
-  if (data.activities.length === 0) return null;
+  const coverable = data.activities.filter((one) => !one.covers);
+
+  if (coverable.length === 0) return null;
   return (
     <Panel title="Recuperatorios">
       <ul className={ROWS}>
-        {student.redos.map((redo) => (
+        {student.redos.filter(byHand).map((redo) => (
           <li key={redo.id} className="px-4 py-3">
             {open === redo.id ? (
               <RedoForm
                 redo={redo}
-                activities={data.activities}
+                activities={coverable}
                 offeringId={offeringId}
                 path={path}
                 close={close}
@@ -177,7 +180,7 @@ function Redos({
         {open === "new" && (
           <li className="px-4 py-3">
             <RedoForm
-              activities={data.activities}
+              activities={coverable}
               offeringId={offeringId}
               path={path}
               close={close}
@@ -268,37 +271,13 @@ function RedoForm({
           />
         </label>
       </div>
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 font-medium">Actividades que recupera</legend>
-        <ul className="divide-y divide-line rounded-xl border border-line">
-          {activities.map(({ runId, title }, i) => (
-            <li key={runId}>
-              <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5">
-                <input
-                  type="checkbox"
-                  checked={covers.includes(runId)}
-                  onChange={(event) =>
-                    setCovers(
-                      event.target.checked
-                        ? [...covers, runId]
-                        : covers.filter((one) => one !== runId),
-                    )
-                  }
-                  ref={(input) =>
-                    input?.setCustomValidity(
-                      i === 0 && covers.length === 0
-                        ? "Elegí al menos una actividad."
-                        : "",
-                    )
-                  }
-                  className="size-4 accent-lilac-700"
-                />
-                <span className="min-w-0 wrap-break-word">{title}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </fieldset>
+      <Picks
+        legend="Actividades que recupera"
+        missing="Elegí al menos una actividad."
+        options={activities.map((one) => ({ id: one.runId, label: one.title }))}
+        value={covers}
+        onChange={setCovers}
+      />
       <label className="block font-medium">
         Comentario <span className="text-ink-muted">(opcional)</span>
         <textarea

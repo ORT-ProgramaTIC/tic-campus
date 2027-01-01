@@ -23,6 +23,14 @@ export const formatDue = (instant: string | null) =>
 export const dueLabel = (instant: string | null) =>
   instant ? `Entrega: ${formatDue(instant)}` : "Sin fecha de entrega";
 
+/** `Fecha: 7 may, 09:20 a 10:40`: an exam takes the block it starts with. */
+export function examLabel(instant: string | null): string {
+  if (!instant) return "Sin fecha";
+  const start = toLocal(instant).slice(11);
+  const end = BLOCKS.includes(start) ? ` a ${blockTime(start, "end")}` : "";
+  return `Fecha: ${formatDue(instant)}${end}`;
+}
+
 /** An instant as the form holds it; `toInstant`'s way back. */
 export const toLocal = (instant: string | null) =>
   instant

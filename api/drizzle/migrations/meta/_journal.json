@@ -218,6 +218,27 @@
       "when": 1798744423161,
       "tag": "0030_bell_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798783202021,
+      "tag": "0031_exam",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798785357362,
+      "tag": "0032_exam_retakes",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798809215817,
+      "tag": "0033_exam_paper",
+      "breakpoints": true
     }
   ]
 }

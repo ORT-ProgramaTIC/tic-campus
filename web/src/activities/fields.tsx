@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { templatesQuery } from "../api/queries.ts";
-import type { Activity, Grading, RepoResource } from "../api/types.ts";
+import { examsQuery, gradingQuery, templatesQuery } from "../api/queries.ts";
+import type {
+  Activity,
+  Grading,
+  MyOffering,
+  RepoResource,
+} from "../api/types.ts";
+import { Picks } from "../picks.tsx";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
 import { formatDue, toInstant } from "./dates.ts";
@@ -71,27 +77,37 @@ export const revisionsLabel = ({ revisions, revisionsUntil }: Grading) =>
       ? `Revisiones hasta: ${formatDue(toInstant(revisionsUntil))}`
       : "Revisiones sin fecha límite";
 
+/** An exam is always marked from 1 to 10. */
+export const examGrading = (grading: Grading): Grading =>
+  grading.type === "numeric"
+    ? grading
+    : { ...grading, type: "numeric", compulsory: false };
+
 export function GradingFields({
+  exam = false,
   value,
   onChange,
 }: {
+  exam?: boolean;
   value: Grading;
   onChange: (value: Grading) => void;
 }) {
   return (
     <>
-      <Toggle
-        label="Calificación"
-        options={[...TYPES]}
-        value={value.type ?? "none"}
-        onChange={(type) =>
-          onChange({
-            ...value,
-            type: type === "none" ? null : type,
-            compulsory: false,
-          })
-        }
-      />
+      {!exam && (
+        <Toggle
+          label="Calificación"
+          options={[...TYPES]}
+          value={value.type ?? "none"}
+          onChange={(type) =>
+            onChange({
+              ...value,
+              type: type === "none" ? null : type,
+              compulsory: false,
+            })
+          }
+        />
+      )}
       {value.type === "done" && (
         <Toggle
           label="Obligatoria"
@@ -141,6 +157,49 @@ export function GradingFields({
     </>
   );
 }
+
+/** What a recuperatorio can replace (F58): what these courses are marked in,
+ *  but another one. `kept` stays whatever it is now. Undefined as it loads. */
+export function useCoverable(
+  all: Activity[],
+  offerings: MyOffering[],
+  kept: number[] = [],
+): Activity[] | undefined {
+  const exams = useQuery(examsQuery).data;
+  const gradings = useQuery(gradingQuery(offerings[0].subjectId)).data;
+  if (!exams || !gradings) return undefined;
+  const marked = new Set(
+    gradings.filter((one) => one.type).map((one) => one.runId),
+  );
+  const mine = new Set(offerings.map((one) => one.offeringId));
+  return all.filter(
+    (one) =>
+      kept.includes(one.id) ||
+      (!one.archived_at &&
+        !exams.get(one.id)?.length &&
+        one.runs.some(
+          (run) => mine.has(run.offering_id) && marked.has(run.id),
+        )),
+  );
+}
+
+export const CoversField = ({
+  options,
+  value,
+  onChange,
+}: {
+  options: Activity[];
+  value: number[];
+  onChange: (value: number[]) => void;
+}) => (
+  <Picks
+    legend="Recupera"
+    missing="Elegí al menos una actividad."
+    options={options.map((one) => ({ id: one.id, label: one.title }))}
+    value={value}
+    onChange={onChange}
+  />
+);
 
 /** No template can be called this: giTIC takes no slash in a repo's name. */
 const EMPTY = "/";

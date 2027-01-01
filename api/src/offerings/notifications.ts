@@ -18,6 +18,7 @@ import {
   directoryEnrollment,
 } from "../db/schema/directory.js";
 import { offeringHome } from "../db/schema/offering-home.js";
+import { exam, examStudents } from "../db/schema/exam.js";
 import { runGrading } from "../db/schema/run-grading.js";
 import { runResult } from "../db/schema/run-result.js";
 import { runRevision } from "../db/schema/run-revision.js";
@@ -39,7 +40,7 @@ export const WINDOW_DAYS = 30;
 export const MAX_ITEMS = 50;
 
 export interface Notification {
-  kind: "announcement" | "activity" | "marks" | "revision";
+  kind: "announcement" | "activity" | "exam" | "marks" | "revision";
   /** With `kind`, unique. */
   id: string;
   at: Date;
@@ -99,8 +100,10 @@ export async function myNotifications(
           id: sql<string>`${directoryActivityRun.id}::text`,
           at: directoryActivityRun.publishedAt,
           slug: article.slug,
+          exam: exam.activityId,
         })
         .from(directoryActivityRun)
+        .leftJoin(exam, eq(exam.activityId, directoryActivityRun.activityId))
         .innerJoin(directoryActivity, activity)
         .innerJoin(offeringHome, home)
         // Without its instructions there is no page to open.
@@ -112,7 +115,17 @@ export async function myNotifications(
             isNotNull(article.publishedVersionId),
           ),
         )
-        .where(and(inWindow(directoryActivityRun.publishedAt), mine)),
+        .where(
+          and(
+            inWindow(directoryActivityRun.publishedAt),
+            mine,
+            // A recuperatorio that others sit.
+            sql`not exists (
+              select 1 from ${examStudents}
+              where ${examStudents.runId} = ${directoryActivityRun.id}
+                and not ${userId} = any(${examStudents.students}))`,
+          ),
+        ),
       db
         .select({
           ...common,
@@ -173,7 +186,10 @@ export async function myNotifications(
         offeringId: null,
         slug: null,
       })),
-    ...activities.map((one) => ({ ...one, kind: "activity" as const })),
+    ...activities.map(({ exam, ...one }) => ({
+      ...one,
+      kind: exam === null ? ("activity" as const) : ("exam" as const),
+    })),
     ...results.map((one) => ({ ...one, kind: "marks" as const, slug: null })),
     ...revisions.map((one) => ({
       ...one,

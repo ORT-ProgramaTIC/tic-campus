@@ -18,6 +18,7 @@ import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
+import { publishedPapers, readExams, type Paper } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import { readMaterial, type Material } from "../library/material.js";
 import { readProgram } from "../library/program.js";
@@ -153,6 +154,8 @@ export async function homeContent(
 
 export interface ReadableArticle extends HomeArticle {
   body: string;
+  /** What was asked in an exam (F58), once published in this course. */
+  papers: Paper[];
 }
 
 /** One article of one offering, by its URL's last segment (F32). */
@@ -168,13 +171,20 @@ export async function readableArticle(
   // confirm the article exists, which for a solution is most of the answer.
   if (!use || use.body === null || !mayRead(use, can)) return null;
 
-  return { ...asHomeArticle(use), body: use.body };
+  return {
+    ...asHomeArticle(use),
+    body: use.body,
+    papers:
+      use.activityId === null
+        ? []
+        : await publishedPapers(db, offeringId, use.activityId),
+  };
 }
 
 /** What the header's search looks in (F57): one entry however many offerings
  *  have it. */
 export interface Findable {
-  kind: "article" | "activity" | "material";
+  kind: "article" | "activity" | "exam" | "material";
   title: string;
   subtitle: string;
   offerings: number[];
@@ -216,7 +226,8 @@ export async function findable(db: Db): Promise<Findable[]> {
   const showing = homes.filter((one) =>
     (one.sections ?? DEFAULT_SECTIONS).includes("links"),
   );
-  const [uses, cards] = await Promise.all([
+  const [exams, uses, cards] = await Promise.all([
+    readExams(db),
     usesOf(db, [...subjectOf.keys()]),
     db
       .selectDistinct({
@@ -248,7 +259,12 @@ export async function findable(db: Db): Promise<Findable[]> {
     if (found) found.offerings.push(use.offeringId);
     else
       articles.set(key, {
-        kind: use.activityId === null ? "article" : "activity",
+        kind:
+          use.activityId === null
+            ? "article"
+            : exams.some((one) => one.activityId === use.activityId)
+              ? "exam"
+              : "activity",
         title: use.title,
         subtitle: use.subtitle ?? "",
         offerings: [use.offeringId],

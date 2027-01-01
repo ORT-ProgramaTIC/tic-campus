@@ -114,6 +114,21 @@ export interface HomeArticle {
 /** `GET /api/offerings/:year/:subject/:offering/:article`. */
 export interface ReadableArticle extends HomeArticle {
   body: string;
+  /** What was asked in an exam (F58), once published in this course. */
+  papers: ExamPaper[];
+}
+
+export interface ExamPaper {
+  id: string;
+  title: string;
+  /** Markdown. */
+  body: string;
+}
+
+/** `GET /api/subjects/:id/exams/:activityId/papers`, by runs. */
+export interface ExamPapers {
+  papers: (ExamPaper & { runs: number[] })[];
+  published: number[];
 }
 
 export interface ArticleDetail extends Article {
@@ -183,7 +198,7 @@ export interface Announcement {
 
 /** `GET /api/offerings/findable`: this year's, public. */
 export interface Findable {
-  kind: "article" | "activity" | "material";
+  kind: "article" | "activity" | "exam" | "material";
   title: string;
   subtitle: string;
   offerings: number[];
@@ -196,7 +211,7 @@ export interface Findable {
 /* ── The bell (`api/src/offerings/notifications.ts`, F30) ────────────────── */
 
 export interface Notification {
-  kind: "announcement" | "activity" | "marks" | "revision";
+  kind: "announcement" | "activity" | "exam" | "marks" | "revision";
   /** With `kind`, unique. */
   id: string;
   at: string;
@@ -493,6 +508,8 @@ export interface RunMark {
   studentId: number;
   /** 1 done and 0 not done, when that is how it is marked. Null is unmarked. */
   value: number | null;
+  /** From an exam (F58): a 1, or no value in a recuperatorio. */
+  absent: boolean;
   feedback: string;
 }
 
@@ -501,12 +518,16 @@ export interface RunMarks {
   type: "done" | "numeric";
   /** Null while students do not see them. */
   publishedAt: string | null;
+  /** Who sits it, when it is not the whole course. */
+  students: number[] | null;
   marks: RunMark[];
 }
 
 /** A recuperatorio: its mark replaces what the student got in what it covers. */
 export interface Redo {
   id: string;
+  /** The exam it came from (F58); null is one given by hand. */
+  runId: number | null;
   title: string;
   value: number;
   feedback: string;
@@ -523,6 +544,9 @@ export interface MarkedActivity {
   published: boolean;
   revisions: boolean;
   revisionsUntil: string | null;
+  /** An exam that is a recuperatorio (F58): the runs it covers. Null is any
+   *  other activity. */
+  covers: number[] | null;
 }
 
 /** A student's or their team's, about one activity. */
@@ -541,7 +565,7 @@ export interface Revision {
 }
 
 export interface StudentMarks extends RunStudent {
-  marks: { runId: number; value: number | null; feedback: string }[];
+  marks: (Omit<RunMark, "studentId"> & { runId: number })[];
   /** Oldest first. */
   redos: Redo[];
   /** As `api/src/offerings/year-mark.ts` counts it. */
@@ -562,7 +586,8 @@ export interface StudentMarks extends RunStudent {
 export interface CourseMarks {
   /** The marked activities' percentage. */
   weight: number;
-  activities: MarkedActivity[];
+  /** `students` is who sits it, when not everybody. */
+  activities: (MarkedActivity & { students?: number[] | null })[];
   students: StudentMarks[];
   /** Oldest first. */
   revisions: Revision[];

@@ -30,3 +30,4 @@ export * from "./student-redo.js";
 export * from "./run-revision.js";
 export * from "./announcement.js";
 export * from "./bell-seen.js";
+export * from "./exam.js";

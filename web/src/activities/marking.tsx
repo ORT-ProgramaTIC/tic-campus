@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import {
   activitiesQuery,
+  examsQuery,
   runMarksQuery,
   runStudentsQuery,
   usePublishRunMarks,
@@ -69,20 +70,27 @@ function Marking({
 }) {
   const students = useQuery(runStudentsQuery(run.id));
   const marks = useQuery(runMarksQuery(run));
+  const exams = useQuery(examsQuery);
   const publish = usePublishRunMarks(run);
-  const error = students.error ?? marks.error;
+  const error = students.error ?? marks.error ?? exams.error;
   if (error) return <Problem error={error} />;
-  if (!students.data || !marks.data) return null;
+  if (!students.data || !marks.data || !exams.data) return null;
 
-  const { type, publishedAt } = marks.data;
+  const { type, publishedAt, students: sitters } = marks.data;
+  const covers = exams.data.get(activity.id);
   const markOf = new Map(marks.data.marks.map((one) => [one.studentId, one]));
   // One who left can only have the mark they had corrected.
   const people = students.data
-    .filter((one) => one.enrolled || markOf.has(one.id))
+    .filter(
+      (one) =>
+        markOf.has(one.id) ||
+        (one.enrolled && (!sitters || sitters.includes(one.id))),
+    )
     .sort((a, b) => surnameFirst(a).localeCompare(surnameFirst(b), "es"));
-  const marked = people.filter(
-    (one) => (markOf.get(one.id)?.value ?? null) !== null,
-  );
+  const marked = people.filter((one) => {
+    const mark = markOf.get(one.id);
+    return mark && (mark.value !== null || mark.absent);
+  });
   const givesRepo = activity.resources.length > 0;
   const groupOf = new Map(
     run.groups.flatMap((group) =>
@@ -95,6 +103,7 @@ function Marking({
       run={run}
       student={student}
       type={type}
+      exam={covers && (covers.length > 0 ? "retake" : "first")}
       before={markOf.get(student.id)}
     >
       {children}
@@ -173,12 +182,15 @@ export function MarkRow({
   run,
   student,
   type,
+  exam,
   before,
   children,
 }: {
   run: ActivityRun;
   student: RunStudent;
   type: RunMarks["type"];
+  /** One can be absent from it: a 1, or from a recuperatorio, no mark. */
+  exam?: "first" | "retake";
   before?: RunMark;
   children?: ReactNode;
 }) {
@@ -186,6 +198,7 @@ export function MarkRow({
   const save = useSaveRunMark(run, student.id);
   const [typed, setTyped] = useState(formatMark(before?.value ?? null));
   const [value, setValue] = useState(before?.value ?? null);
+  const [absent, setAbsent] = useState(before?.absent ?? false);
   const [feedback, setFeedback] = useState(before?.feedback ?? "");
   const waiting = useRef<{ timer: number; send: () => void }>(undefined);
   const wrong = type === "numeric" && parseMark(typed) === undefined;
@@ -213,7 +226,15 @@ export function MarkRow({
       return;
     }
     setValue(mark);
-    change({ value: mark, feedback });
+    setAbsent(false);
+    change({ value: mark, absent: false, feedback });
+  };
+  const miss = () => {
+    const mark = absent || exam === "retake" ? null : 1;
+    setAbsent(!absent);
+    setValue(mark);
+    setTyped(formatMark(mark));
+    change({ value: mark, absent: !absent, feedback }, true);
   };
 
   return (
@@ -244,9 +265,20 @@ export function MarkRow({
           value={value}
           onChange={(next) => {
             setValue(next);
-            change({ value: next, feedback }, true);
+            change({ value: next, absent: false, feedback }, true);
           }}
         />
+      )}
+      {exam && (
+        <button
+          type="button"
+          aria-label={`${name}, ausente`}
+          aria-pressed={absent}
+          onClick={miss}
+          className="rounded-xl border border-line bg-canvas px-4 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink aria-pressed:border-lilac-300 aria-pressed:bg-lilac-300 aria-pressed:text-ink"
+        >
+          Ausente
+        </button>
       )}
       <textarea
         aria-label={`Comentario para ${name}`}
@@ -256,7 +288,7 @@ export function MarkRow({
         value={feedback}
         onChange={(event) => {
           setFeedback(event.target.value);
-          change({ value, feedback: event.target.value });
+          change({ value, absent, feedback: event.target.value });
         }}
         onBlur={flush}
         className={`${BOX} field-sizing-content min-w-0 resize-none flex-[2] basis-56`}

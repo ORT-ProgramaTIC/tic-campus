@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { examLabel } from "../src/activities/dates.ts";
 import {
   daysLeft,
   monthDays,
@@ -9,6 +10,12 @@ import {
   toMark,
   upcoming,
 } from "../src/areas/due.ts";
+
+test("an exam takes the block it starts with", () => {
+  assert.match(examLabel("2027-05-07T12:20:00Z"), /^Fecha: .*09:20 a 10:40$/);
+  assert.match(examLabel("2027-05-07T12:30:00Z"), /^Fecha: .*09:30$/);
+  assert.equal(examLabel(null), "Sin fecha");
+});
 
 const NOW = new Date("2027-05-10T15:00:00Z");
 const run = (id, due_at, more = {}) => ({

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ClipboardList,
+  ClipboardPen,
   FileText,
   Link2,
   Search as SearchIcon,
@@ -23,6 +24,7 @@ const KINDS: Record<
 > = {
   article: { label: "Artículo", icon: FileText, tone: "bg-lilac-300" },
   activity: { label: "Actividad", icon: ClipboardList, tone: "bg-peach-soft" },
+  exam: { label: "Examen", icon: ClipboardPen, tone: "bg-peach-soft" },
   material: { label: "Material", icon: Link2, tone: "bg-sky-soft" },
 };
 

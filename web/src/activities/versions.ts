@@ -48,6 +48,9 @@ export function stateOf(run: ActivityRun, now: Date): string {
   return new Date(run.published_at) > now ? "Programada" : "Publicada";
 }
 
+/** The same for an exam, which in Spanish is a he. */
+export const examState = (state: string) => state.replace(/a$/, "o");
+
 const dashed = (text: string) =>
   text
     .normalize("NFD")

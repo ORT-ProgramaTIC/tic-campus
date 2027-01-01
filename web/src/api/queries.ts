@@ -15,6 +15,7 @@ import type {
   Announcement,
   AnnouncementBody,
   Bell,
+  ExamPapers,
   Findable,
   Article,
   ArticleBody,
@@ -209,6 +210,79 @@ export const findableQuery = queryOptions({
   queryFn: () => api<Findable[]>("GET", "/api/offerings/findable"),
   staleTime: 5 * 60_000,
 });
+
+/** The activities that are exams (F58), by id, with the ones each replaces: a
+ *  recuperatorio has some. */
+export const examsQuery = queryOptions({
+  queryKey: ["exams"],
+  queryFn: () =>
+    api<{ activityId: number; covers: number[] }[]>(
+      "GET",
+      "/api/offerings/exams",
+    ).then((all) => new Map(all.map((one) => [one.activityId, one.covers]))),
+});
+
+/** The runs of recuperatorios that others of the caller's courses sit. */
+export const excusedQuery = queryOptions({
+  queryKey: ["excused"],
+  queryFn: () =>
+    api<number[]>("GET", "/api/offerings/mine/excused").then(
+      (all) => new Set(all),
+    ),
+});
+
+export function useSaveExam(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      activityId,
+      covers,
+    }: {
+      activityId: number;
+      covers: number[];
+    }) =>
+      api("PUT", `/api/subjects/${subjectId}/exams/${activityId}`, { covers }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: examsQuery.queryKey }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
+  });
+}
+
+export const examPapersQuery = (subjectId: number, activityId: number) =>
+  queryOptions({
+    queryKey: ["exam-papers", subjectId, activityId],
+    queryFn: () =>
+      api<ExamPapers>(
+        "GET",
+        `/api/subjects/${subjectId}/exams/${activityId}/papers`,
+      ),
+  });
+
+export function usePapersChange(subjectId: number, activityId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      method,
+      path,
+      body,
+    }: {
+      method: "POST" | "PUT" | "DELETE";
+      path: string;
+      body?: unknown;
+    }) =>
+      api(
+        method,
+        `/api/subjects/${subjectId}/exams/${activityId}/${path}`,
+        body,
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: examPapersQuery(subjectId, activityId).queryKey,
+      }),
+  });
+}
 
 const bellQuery = queryOptions({
   queryKey: ["bell"],
@@ -616,7 +690,10 @@ export function useCourseMarksChange(offeringId: number) {
     }: {
       method: "POST" | "PUT" | "DELETE";
       path: string;
-      body?: { weight: number } | Omit<Redo, "id">;
+      body?:
+        | { weight: number }
+        | { students: number[] | null }
+        | Omit<Redo, "id" | "runId">;
     }) => api(method, `/api/homes/${offeringId}/${path}`, body),
     onSuccess: () =>
       client.invalidateQueries({

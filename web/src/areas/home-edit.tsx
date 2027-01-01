@@ -5,6 +5,7 @@ import { useRevalidator } from "react-router";
 import { formatDue } from "../activities/dates.ts";
 import {
   articlesQuery,
+  examsQuery,
   useArticlesChange,
   useSetSection,
 } from "../api/queries.ts";
@@ -141,6 +142,7 @@ function EditRow({
   found: Article | undefined;
   offering: ResolvedOffering;
 }) {
+  const { data: exams } = useQuery(examsQuery);
   const dialog = useRef<HTMLDialogElement>(null);
   // Each opening starts at the menu.
   const [opened, setOpened] = useState(0);
@@ -154,7 +156,8 @@ function EditRow({
   );
   const Icon = STATE_ICON[state];
   const tags = [
-    article.activityId && "Actividad",
+    article.activityId &&
+      (exams?.has(article.activityId) ? "Examen" : "Actividad"),
     article.isNew && "Nuevo",
     article.optional && "Opcional",
   ].filter(Boolean);

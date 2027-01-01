@@ -5,6 +5,7 @@ import { CARD, LINK } from "../activities/page.tsx";
 import { PRIMARY, STATE_TONE } from "../activities/ui.ts";
 import {
   articlesQuery,
+  examsQuery,
   programQuery,
   useArticlesChange,
   useOfferings,
@@ -28,6 +29,7 @@ type View = (typeof VIEWS)[number]["value"];
 export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
   const { subjectId, year } = offerings[0];
   const articles = useQuery(articlesQuery(subjectId));
+  const { data: exams } = useQuery(examsQuery);
   const program = useQuery(programQuery(subjectId));
   const everyone = useOfferings();
   const change = useArticlesChange(subjectId);
@@ -122,7 +124,7 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                       </Link>
                       {one.activityId && (
                         <span className="ml-2 rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-medium text-lilac-700">
-                          Actividad
+                          {exams?.has(one.activityId) ? "Examen" : "Actividad"}
                         </span>
                       )}
                       {one.subtitle && (
