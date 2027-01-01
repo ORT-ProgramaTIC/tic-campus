@@ -111,6 +111,7 @@ Every item, in order.
 | F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
 | F58 · Exams                                                                                          | building | the room (on IT)                                            | below                                                           |
 | F59 · A file repository per subject                                                                  | decided  | for March 2027                                              | below                                                           |
+| F60 · An activity's tutor, in MEV                                                                    | decided  | for March 2027                                              | below                                                           |
 
 ---
 
@@ -437,6 +438,28 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   looking for its id in articles, activities, exam papers, announcements, and the images of
   articles and material. Files are served as never changing, cached for a year, so replacing
   one needs that to change.
+
+### F60 · An activity's tutor, in MEV
+
+- [ ] **Status:** decided (2027-01-01), for March 2027; not built. MEV's half is its F81 to F83.
+- **Decision, in short:** a teacher turns an activity's tutor on with a toggle, off to start with,
+  and its students get a link to it in MEV. One made in MEV shows here too, read-only until it is
+  linked to the campus.
+- **Why:** MEV's tutor should know the same instructions students read here, and some teachers will
+  use MEV and never the campus.
+- **Decision (user, 2027-01-01):**
+  1. The toggle is in the wizard and on the activity's page. Off, the activity leaves MEV, and its
+     conversations can only be read.
+  2. With it on, the activity's page gives students the link, and teachers one to the tutor's
+     settings, which stay in MEV.
+  3. An activity made in MEV shows on the course's page, with no mark and no repo. Its instructions
+     read "Se edita en MEV" and are not edited here until a teacher links it from MEV, which cannot
+     be undone. One made here is always edited here.
+  4. MEV reads the instructions straight from the database, files attached to them included.
+  5. Exams have no toggle and do not show in MEV for now (MEV F84, undecided).
+  6. Articles as the tutor's material come later (MEV F85).
+- **To mind:** the page of an activity with no instructions here offers to write them from its
+  description (F52), which must not happen for one that is still MEV's.
 
 ### F28 · Results API
 
