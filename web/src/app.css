@@ -76,6 +76,156 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Every select and checkbox: the browser's own, painted. Outside the layers, so
+   they win over what Tailwind resets. */
+select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  text-align: left;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    white-space: normal;
+
+    &:open {
+      outline: 2px solid var(--color-lilac-500);
+      outline-offset: -1px;
+    }
+    &::picker-icon {
+      content: "";
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      margin-left: auto;
+      background: currentColor;
+      mask: var(--chevron) center / contain no-repeat;
+    }
+    &:open::picker-icon {
+      rotate: 180deg;
+    }
+  }
+  ::picker(select) {
+    max-height: min(20rem, 60dvh);
+    margin-block: 0.5rem;
+    padding: 0;
+    overflow-y: auto;
+    border: 2px solid var(--color-onyx);
+    border-radius: 1rem;
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 25px 50px -12px rgb(27 27 29 / 0.4);
+  }
+  option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font-weight: 400;
+
+    &:is(:hover, :focus-visible) {
+      outline: none;
+      background: var(--color-lilac-50);
+    }
+    &:checked {
+      background: var(--color-lilac-300);
+      font-weight: 600;
+    }
+    &:checked:focus-visible {
+      outline: 2px solid var(--color-onyx);
+      outline-offset: -4px;
+      border-radius: 0.75rem;
+    }
+    /* A "pick one" that cannot be picked. */
+    &:disabled {
+      display: none;
+    }
+    &::checkmark {
+      content: "";
+      order: 1;
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      margin-left: auto;
+      background: currentColor;
+      mask: var(--check) center / contain no-repeat;
+    }
+  }
+  optgroup {
+    padding-top: 0.5rem;
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+
+    /* Its label has a little of its own. */
+    padding-left: 0.625rem;
+
+    option {
+      margin-left: -0.625rem;
+      color: var(--color-ink);
+      font-size: 0.875rem;
+    }
+  }
+}
+
+/* Firefox, for now: the same box, over the system's menu. */
+@supports not (appearance: base-select) {
+  select {
+    appearance: none;
+    padding-right: 2.5rem !important;
+    background-image: var(--chevron);
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    background-repeat: no-repeat;
+  }
+}
+
+[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--color-ink-muted);
+  border-radius: 0.375rem;
+  background: var(--color-card);
+  cursor: pointer;
+
+  &:checked {
+    border-color: var(--color-lilac-700);
+    background: var(--check-white) center / 0.875rem no-repeat
+      var(--color-lilac-700);
+  }
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-lilac-500);
+    outline-offset: 2px;
+  }
+  /* High contrast takes the colours away, and the check with them. */
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
+:root {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1b22' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1b22' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --check-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
 /* A teacher's Markdown (`markdown.tsx`): the tags carry no classes. */
 @layer components {
   .markdown {

@@ -817,7 +817,6 @@ function CoursesStep({
                           : "",
                       )
                     }
-                    className="size-4 accent-lilac-700"
                   />
                   {name}
                 </label>

@@ -211,7 +211,6 @@ export function CourseMenu({
                 body: { [key]: event.target.checked },
               })
             }
-            className="size-4 accent-lilac-700"
           />
           {label}
         </label>
