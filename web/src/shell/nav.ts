@@ -10,7 +10,8 @@ import type { Me } from "../api/types.ts";
  * cannot disagree.
  */
 
-export type Area = "inicio" | "materias" | "proyecto" | "dashboard";
+export type Area =
+  "inicio" | "materias" | "proyecto" | "dashboard" | "comisiones";
 
 export interface Link {
   label: string;
@@ -41,6 +42,8 @@ export function useShell(): { area?: Area; local?: Local } {
   }
   return { area, local };
 }
+
+export const isAdmin = (me: Me["me"]) => me.roles.includes("admin");
 
 /** Dashboard is staff's: any teacher or admin, as the api's own catalog
  *  decides (`api/src/offerings/catalog.ts`). */

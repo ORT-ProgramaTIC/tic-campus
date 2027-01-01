@@ -10,6 +10,7 @@ import {
   useAnnouncementsChange,
   useMe,
   useMyOfferings,
+  managedOfferingsQuery,
   useOfferings,
 } from "../api/queries.ts";
 import type {
@@ -154,7 +155,9 @@ function Form({
   close: () => void;
 }) {
   const isAdmin = !!useMe().data?.me.roles.includes("admin");
-  const taught = (useMyOfferings().data ?? []).filter((one) =>
+  const mine = useMyOfferings().data;
+  const all = useQuery({ ...managedOfferingsQuery, enabled: isAdmin }).data;
+  const taught = ((isAdmin ? all : mine) ?? []).filter((one) =>
     one.roles.includes("teacher"),
   );
   // An admin may be changing somebody else's: its courses are there too.

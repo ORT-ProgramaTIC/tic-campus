@@ -38,7 +38,7 @@ export function Switcher({
           top: "anchor(bottom)",
           left: "anchor(left)",
         }}
-        className={`${POPOVER} w-64 bg-card p-2 text-ink`}
+        className={`${POPOVER} max-h-[70vh] w-64 overflow-y-auto bg-card p-2 text-ink`}
       >
         {switcher.options.map((option) => (
           <NavLink

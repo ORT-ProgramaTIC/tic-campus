@@ -323,6 +323,23 @@ test(
           2027,
         );
         assert.deepEqual(both[0].roles, ["teacher", "student"]);
+
+        // The Dashboard's list (F5): an admin's is every course, a teacher's
+        // is no longer than their own.
+        const admin = actor(ids.admin, ["admin"]);
+        assert.deepEqual(await listMine(db, admin, 2027), []);
+        const managed = await listMine(db, admin, 2027, true);
+        assert.deepEqual(
+          managed.map((one) => one.offeringId).sort(),
+          (await listActivated(db, 2027)).map((one) => one.offeringId).sort(),
+        );
+        assert.ok(managed.length > 0);
+        assert.ok(managed.every((one) => one.roles.includes("teacher")));
+        const teacher = actor(ids.teacher, ["teacher"]);
+        assert.deepEqual(
+          await listMine(db, teacher, 2027, true),
+          await listMine(db, teacher, 2027),
+        );
       },
     );
 
