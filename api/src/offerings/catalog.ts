@@ -1,6 +1,8 @@
 import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
+  directoryActivity,
+  directoryActivityRun,
   directoryCourse,
   directoryEnrollment,
   directoryOffering,
@@ -8,9 +10,9 @@ import {
   directorySubject,
   directoryTeacherOffering,
 } from "../db/schema/directory.js";
-import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome } from "../db/schema/offering-home.js";
-import { revisionRequest } from "../db/schema/revision-request.js";
+import { runGrading } from "../db/schema/run-grading.js";
+import { runRevision } from "../db/schema/run-revision.js";
 import type { Actor } from "./access.js";
 import { offeringPath } from "./slug.js";
 
@@ -47,9 +49,11 @@ export type MyRole = "student" | "teacher";
 
 export interface MyOffering extends OfferingSummary {
   roles: MyRole[];
-  /** Open revision requests waiting on you here (F6, F29) — **0 unless you
+  /** Open revision requests waiting on you here (F6, F55) — **0 unless you
    *  teach this one**, never a peek at what your own classmates have asked. */
   openRevisions: number;
+  /** Whether it uses marks (F55): off until a teacher turns them on. */
+  marks: boolean;
 }
 
 /**
@@ -151,6 +155,8 @@ export async function listMine(
   db: Db,
   actor: Actor,
   year: number | undefined,
+  /** For the Dashboard: an admin manages every course as its teacher does. */
+  managed = false,
 ): Promise<MyOffering[]> {
   const asTeacher = actor.roles.includes("teacher") || actor.isAdmin;
   const asStudent = actor.roles.includes("student");
@@ -158,12 +164,15 @@ export async function listMine(
 
   // `sql`false`` rather than an omitted branch: the shape of the row stays the
   // same either way, so the mapping below has no case to miss.
-  const teaches = asTeacher
-    ? sql<boolean>`exists (
+  const teaches =
+    managed && actor.isAdmin
+      ? sql<boolean>`true`
+      : asTeacher
+        ? sql<boolean>`exists (
         select 1 from ${directoryTeacherOffering}
         where ${directoryTeacherOffering.teacherId} = ${actor.userId}
           and ${directoryTeacherOffering.offeringId} = ${directoryOffering.id})`
-    : sql<boolean>`false`;
+        : sql<boolean>`false`;
   const studies = asStudent
     ? sql<boolean>`exists (
         select 1 from ${directoryEnrollment}
@@ -185,15 +194,25 @@ export async function listMine(
   // columns.
   const openRevisions = asTeacher
     ? sql<number>`case when ${teaches} then (
-        select count(*)::int from ${revisionRequest}
-        join ${offeringArticle}
-          on ${offeringArticle.id} = ${revisionRequest.offeringArticleId}
-        where ${offeringArticle.offeringHomeId} = ${offeringHome.id}
-          and ${revisionRequest.answeredAt} is null) else 0 end`
+        select count(*)::int from ${runRevision}
+        join ${runGrading} on ${runGrading.runId} = ${runRevision.runId}
+        join ${directoryActivityRun}
+          on ${directoryActivityRun.id} = ${runRevision.runId}
+        join ${directoryActivity}
+          on ${directoryActivity.id} = ${directoryActivityRun.activityId}
+        where ${directoryActivityRun.offeringId} = ${directoryOffering.id}
+          and ${directoryActivity.archivedAt} is null
+          and ${runRevision.answeredAt} is null) else 0 end`
     : sql<number>`0`;
 
   const rows = await db
-    .select({ ...COLUMNS, teaches, studies, openRevisions })
+    .select({
+      ...COLUMNS,
+      teaches,
+      studies,
+      openRevisions,
+      marks: sql<boolean>`coalesce('marks' = any(${offeringHome.sections}), false)`,
+    })
     .from(directoryOffering)
     .innerJoin(
       offeringHome,
@@ -210,9 +229,10 @@ export async function listMine(
     .orderBy(directorySubject.name, directoryOffering.id);
 
   return rows.map(
-    ({ teaches: t, studies: s, openRevisions: open, ...row }) => ({
+    ({ teaches: t, studies: s, openRevisions: open, marks, ...row }) => ({
       ...summarize(row),
       openRevisions: open,
+      marks,
       roles: [
         ...(t ? (["teacher"] as const) : []),
         ...(s ? (["student"] as const) : []),

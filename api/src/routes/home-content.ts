@@ -4,7 +4,12 @@ import { isUuid } from "../library/program.js";
 import { ApiError } from "../middleware/errors.js";
 import { actorFrom } from "../offerings/access.js";
 import { manageableHome, removeUse, useArticle } from "../offerings/content.js";
-import { checkHome, writeHome } from "../offerings/home.js";
+import {
+  checkHome,
+  SECTIONS,
+  setSection,
+  writeHome,
+} from "../offerings/home.js";
 import { isValueType, type ValueType } from "../offerings/results.js";
 
 /**
@@ -79,8 +84,6 @@ export function createHomeContentRoutes(db: Db): Router {
           subjectId,
           uuidFrom(req.params.articleId),
           {
-            programUnitId: unitIdFrom(body.programUnitId),
-            position: positionFrom(body.position),
             publishedAt: dateFrom(body.publishedAt, "publishedAt"),
             restricted: body.restricted === true,
             notify: body.notify === true,
@@ -127,13 +130,8 @@ export function createHomeContentRoutes(db: Db): Router {
   router.put("/:offeringId/home", (req, res, next) => {
     void (async () => {
       try {
-        const { homeId, subjectId } = await mustManage(req);
-        const saved = await writeHome(
-          db,
-          homeId,
-          subjectId,
-          checkHome(req.body),
-        );
+        const { homeId } = await mustManage(req);
+        const saved = await writeHome(db, homeId, checkHome(req.body));
         res.status(200).json(saved);
       } catch (cause) {
         next(cause);
@@ -141,15 +139,24 @@ export function createHomeContentRoutes(db: Db): Router {
     })();
   });
 
-  return router;
-}
+  router.put("/:offeringId/sections/:section", (req, res, next) => {
+    void (async () => {
+      try {
+        const { homeId } = await mustManage(req);
+        const { on } = (req.body ?? {}) as { on?: unknown };
+        const section = SECTIONS.find((one) => one === req.params.section);
+        if (!section || typeof on !== "boolean") {
+          throw new ApiError(400, "invalid_body", "La sección no es válida.");
+        }
+        await setSection(db, homeId, section, on);
+        res.status(200).json({ on });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
 
-function unitIdFrom(raw: unknown): string | null {
-  if (raw === undefined || raw === null) return null;
-  if (!isUuid(raw)) {
-    throw new ApiError(400, "invalid_body", "`programUnitId` no es válido.");
-  }
-  return raw;
+  return router;
 }
 
 /** F23's list, shape only — whether these ids are activities of this home, and
@@ -189,23 +196,6 @@ function valueTypeFrom(raw: unknown): ValueType | null {
       400,
       "invalid_body",
       "`valueType` es `numeric`, `done` o `scale`.",
-    );
-  }
-  return raw;
-}
-
-function positionFrom(raw: unknown): number {
-  if (raw === undefined) return 0;
-  if (
-    typeof raw !== "number" ||
-    !Number.isInteger(raw) ||
-    raw < 0 ||
-    raw > 9999
-  ) {
-    throw new ApiError(
-      400,
-      "invalid_body",
-      "`position` tiene que ser un entero.",
     );
   }
   return raw;

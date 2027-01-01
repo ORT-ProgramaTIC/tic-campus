@@ -6,6 +6,7 @@
 -- has none of it and the migrations would not apply (F31, docs/FEATURES.md Group J).
 
 -- Enum types, named by the columns below.
+CREATE TYPE activity_kind AS ENUM ('team', 'individual');
 CREATE TYPE ad_sync_state AS ENUM ('pending', 'running', 'done', 'failed');
 CREATE TYPE offering_kind AS ENUM ('mandatory', 'optional');
 CREATE TYPE project_track AS ENUM ('backend', 'frontend', 'fullstack', 'timi', 'ia', 'videojuegos-desarrollo', 'videojuegos-arte', 'ux-ui', 'hardware');
@@ -25,10 +26,13 @@ CREATE TABLE academic_year (
 CREATE TABLE subject (
 	id SERIAL NOT NULL, 
 	name VARCHAR(120) NOT NULL, 
+	slug TEXT, 
 	specialty VARCHAR(60), 
 	marks BOOLEAN DEFAULT 'false' NOT NULL, 
 	CONSTRAINT pk_subject PRIMARY KEY (id), 
-	CONSTRAINT uq_subject_name UNIQUE (name)
+	CONSTRAINT ck_subject_slug_format CHECK (slug ~ '^[a-z][a-z0-9-]*$'), 
+	CONSTRAINT uq_subject_name UNIQUE (name), 
+	CONSTRAINT uq_subject_slug UNIQUE (slug)
 );
 CREATE TABLE "user" (
 	id SERIAL NOT NULL, 
@@ -43,6 +47,33 @@ CREATE TABLE "user" (
 	CONSTRAINT ck_user_dni_format CHECK (dni ~ '^[0-9]{7,9}$'), 
 	CONSTRAINT uq_user_dni UNIQUE (dni), 
 	CONSTRAINT uq_user_email UNIQUE (email)
+);
+CREATE TABLE activity (
+	id SERIAL NOT NULL, 
+	subject_id INTEGER NOT NULL, 
+	title VARCHAR(200) NOT NULL, 
+	description TEXT DEFAULT '' NOT NULL, 
+	slug TEXT NOT NULL, 
+	kind activity_kind NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	archived_at TIMESTAMP WITH TIME ZONE, 
+	resources JSONB DEFAULT '[{"kind": "repo", "template": null}]' NOT NULL, 
+	students_form_teams BOOLEAN DEFAULT 'false' NOT NULL, 
+	max_team_size INTEGER, 
+	version VARCHAR(40) DEFAULT to_char(now(), 'YYYY') NOT NULL, 
+	version_of INTEGER, 
+	CONSTRAINT pk_activity PRIMARY KEY (id), 
+	CONSTRAINT uq_activity_subject_id_slug UNIQUE (subject_id, slug), 
+	CONSTRAINT uq_activity_id_subject_id UNIQUE (id, subject_id), 
+	CONSTRAINT ck_activity_title_not_empty CHECK (btrim(title) <> ''), 
+	CONSTRAINT ck_activity_slug_format CHECK (slug ~ '^[a-z][a-z0-9-]*$'), 
+	CONSTRAINT ck_activity_resources_is_a_list CHECK (jsonb_typeof(resources) = 'array'), 
+	CONSTRAINT ck_activity_max_team_size_is_a_team CHECK (max_team_size >= 2), 
+	CONSTRAINT ck_activity_students_need_a_max CHECK (NOT students_form_teams OR max_team_size IS NOT NULL), 
+	CONSTRAINT ck_activity_individual_has_no_teams CHECK (kind = 'team' OR (NOT students_form_teams AND max_team_size IS NULL)), 
+	CONSTRAINT ck_activity_version_not_empty CHECK (btrim(version) <> ''), 
+	CONSTRAINT version_of_the_subject FOREIGN KEY(version_of, subject_id) REFERENCES activity (id, subject_id), 
+	CONSTRAINT fk_activity_subject_id FOREIGN KEY(subject_id) REFERENCES subject (id)
 );
 CREATE TABLE course (
 	id SERIAL NOT NULL, 
@@ -70,8 +101,11 @@ CREATE TABLE offering (
 	term_id INTEGER NOT NULL, 
 	name VARCHAR(120), 
 	kind offering_kind NOT NULL, 
+	frozen_slug TEXT, 
 	CONSTRAINT pk_offering PRIMARY KEY (id), 
 	CONSTRAINT uq_offering_id_term_id UNIQUE (id, term_id), 
+	CONSTRAINT uq_offering_id_subject_id UNIQUE (id, subject_id), 
+	CONSTRAINT ck_offering_frozen_slug_format CHECK (frozen_slug ~ '^[a-z][a-z0-9-]*$'), 
 	CONSTRAINT fk_offering_subject_id FOREIGN KEY(subject_id) REFERENCES subject (id), 
 	CONSTRAINT fk_offering_term_id FOREIGN KEY(term_id) REFERENCES term (id)
 );
@@ -102,6 +136,24 @@ CREATE TABLE student_course (
 	CONSTRAINT uq_student_course_student_id_course_id UNIQUE (student_id, course_id), 
 	CONSTRAINT fk_student_course_student_id FOREIGN KEY(student_id) REFERENCES "user" (id), 
 	CONSTRAINT fk_student_course_course_id FOREIGN KEY(course_id) REFERENCES course (id)
+);
+CREATE TABLE activity_run (
+	id SERIAL NOT NULL, 
+	activity_id INTEGER NOT NULL, 
+	subject_id INTEGER NOT NULL, 
+	offering_id INTEGER NOT NULL, 
+	due_at TIMESTAMP WITH TIME ZONE, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	ended_at TIMESTAMP WITH TIME ZONE, 
+	ad_groups_on_at TIMESTAMP WITH TIME ZONE, 
+	ad_sync_requested_at TIMESTAMP WITH TIME ZONE, 
+	ad_sync_error TEXT, 
+	published_at TIMESTAMP WITH TIME ZONE, 
+	CONSTRAINT pk_activity_run PRIMARY KEY (id), 
+	CONSTRAINT uq_activity_run_activity_id_offering_id UNIQUE (activity_id, offering_id), 
+	CONSTRAINT uq_activity_run_id_offering_id UNIQUE (id, offering_id), 
+	CONSTRAINT of_the_activity FOREIGN KEY(activity_id, subject_id) REFERENCES activity (id, subject_id), 
+	CONSTRAINT offering_of_the_subject FOREIGN KEY(offering_id, subject_id) REFERENCES offering (id, subject_id)
 );
 CREATE TABLE offering_course (
 	id SERIAL NOT NULL, 
@@ -166,6 +218,16 @@ CREATE TABLE student_offering (
 	CONSTRAINT enrolled_via FOREIGN KEY(student_id, course_id) REFERENCES student_course (student_id, course_id), 
 	CONSTRAINT eligible FOREIGN KEY(offering_id, course_id) REFERENCES offering_course (offering_id, course_id)
 );
+CREATE TABLE time_slot_teacher (
+	id SERIAL NOT NULL, 
+	time_slot_id INTEGER NOT NULL, 
+	offering_id INTEGER NOT NULL, 
+	teacher_id INTEGER NOT NULL, 
+	CONSTRAINT pk_time_slot_teacher PRIMARY KEY (id), 
+	CONSTRAINT uq_time_slot_teacher_time_slot_id_teacher_id UNIQUE (time_slot_id, teacher_id), 
+	CONSTRAINT in_this_offering FOREIGN KEY(time_slot_id, offering_id) REFERENCES offering_time_slot (id, offering_id), 
+	CONSTRAINT teaches_the_offering FOREIGN KEY(teacher_id, offering_id) REFERENCES teacher_offering (teacher_id, offering_id)
+);
 
 -- `public.enrollment`, itself a view. Taken verbatim from tic-auth's
 -- ENROLLMENT_VIEW_SQL rather than re-derived: two copies of the mandatory/optional
@@ -210,9 +272,22 @@ CREATE VIEW directory.subject AS
     SELECT s.id,
            s.name,
            s.specialty,
-           s.marks
+           s.marks,
+           s.slug
       FROM public.subject s;
 CREATE VIEW directory.offering AS
+    WITH derived AS (
+        SELECT o.id,
+               (SELECT string_agg(code, '' ORDER BY code)
+                  FROM (SELECT regexp_replace(lower(c.name), '[^a-z0-9]+', '', 'g') AS code
+                          FROM public.offering_course oc
+                          JOIN public.course c ON c.id = oc.course_id
+                         WHERE oc.offering_id = o.id) AS courses) AS course_part,
+               NULLIF(btrim(regexp_replace(translate(lower(coalesce(o.name, '')),
+                                                     'áéíóúüñ', 'aeiouun'),
+                                           '[^a-z0-9]+', '-', 'g'), '-'), '') AS name_part
+          FROM public.offering o
+    )
     SELECT o.id,
            o.subject_id,
            o.term_id,
@@ -221,10 +296,16 @@ CREATE VIEW directory.offering AS
            t.kind AS term_kind,
            t.academic_year_id,
            ay.year,
-           ay.is_current
+           ay.is_current,
+           d.course_part,
+           coalesce(o.frozen_slug,
+                    s.slug || '-' || d.course_part || '-' || lpad((ay.year % 100)::text, 2, '0')
+                        || coalesce('-' || d.name_part, '')) AS slug
       FROM public.offering o
       JOIN public.term t           ON t.id = o.term_id
-      JOIN public.academic_year ay ON ay.id = t.academic_year_id;
+      JOIN public.academic_year ay ON ay.id = t.academic_year_id
+      JOIN public.subject s        ON s.id = o.subject_id
+      JOIN derived d               ON d.id = o.id;
 CREATE VIEW directory.enrollment AS
     SELECT e.student_id,
            e.course_id,
@@ -271,3 +352,39 @@ CREATE VIEW directory.offering_time_slot AS
            s.slot,
            s.classroom
       FROM public.offering_time_slot s;
+CREATE VIEW directory.time_slot_teacher AS
+    SELECT tst.id,
+           tst.time_slot_id,
+           tst.offering_id,
+           tst.teacher_id
+      FROM public.time_slot_teacher tst;
+CREATE VIEW directory.activity AS
+    SELECT a.id,
+           a.subject_id,
+           a.title,
+           a.description,
+           a.slug,
+           a.kind,
+           a.created_at,
+           a.archived_at,
+           a.resources,
+           a.students_form_teams,
+           a.max_team_size,
+           a.version,
+           a.version_of
+      FROM public.activity a;
+CREATE VIEW directory.activity_run AS
+    SELECT r.id,
+           r.activity_id,
+           r.offering_id,
+           r.due_at,
+           r.created_at,
+           r.ended_at,
+           r.ad_groups_on_at,
+           'doc-' || r.offering_id::text AS teacher_ad_group_name,
+           (SELECT e ->> 'template'
+              FROM jsonb_array_elements(a.resources) e
+             WHERE e ->> 'kind' = 'repo') AS template_repo,
+           r.published_at
+      FROM public.activity_run r
+      JOIN public.activity a ON a.id = r.activity_id;

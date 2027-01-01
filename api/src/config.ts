@@ -82,6 +82,10 @@ export interface AuthConfig {
   /** How long to serve cached claims after tic-auth could not be reached. An
    *  outage must not turn one renewal into one failing call per request. */
   refreshRetrySeconds: number;
+  /** tic-registry (F52), by the same tic-proxy hop and its own `Host`. Under
+   *  `auth` because calling it takes this client's credentials. */
+  registryBaseUrl: string;
+  registryHost: string;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -211,6 +215,16 @@ function loadAuth(
     sessionTtlSeconds: seconds(env, "SESSION_TTL_SECONDS", 43_200),
     claimsMaxAgeSeconds: seconds(env, "CLAIMS_MAX_AGE_SECONDS", 840),
     refreshRetrySeconds: seconds(env, "REFRESH_RETRY_SECONDS", 60),
+    registryBaseUrl: withDefault(
+      env,
+      "TIC_REGISTRY_INTERNAL_BASE_URL",
+      "http://tic-proxy",
+    ).replace(/\/$/, ""),
+    registryHost: withDefault(
+      env,
+      "TIC_REGISTRY_HOST",
+      "registry-tic.ort.edu.ar",
+    ),
   };
 }
 

@@ -219,6 +219,12 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   component set are the renderer's, because the alternative is a server that owns how
   content looks (F44). `article_version.body` in, the same bytes out.
 
+  **Renderer built 2026-12-31** (`web/src/markdown.tsx`). One directive, `:::importante`
+  with an optional `[Título]`; any other, and the `:mañana` of `hoy:mañana`, stays the text
+  typed. A download is an ordinary link to `/api/uploads/`, drawn as a button, so it needs
+  no syntax of its own. A ` ```mermaid ` block is a diagram (user, 2026-12-31), in a chunk only
+  such a page loads; one that does not parse shows its source. The image button is left out.
+
 ### F8 · Subject library, used by offerings
 
 - [x] **Status:** built (slice 5)
@@ -230,6 +236,19 @@ strong` stays in `verify.ts`, so there is no second credential gate either.
   **One published version:** publishing a library article updates it everywhere it is used,
   past years included. Pinning a version per offering was rejected: propagation is the
   reason the library exists.
+
+  **Changed 2026-12-31 (user): articles are per school year too**, so a fix no longer
+  reaches past years. `article.year` is the directory's; only the current year's are
+  written, and an offering uses its own year's. The next year's is a copy, a version of
+  the old one (`version_of`, one per year), at the same slug. An article has a subtitle and
+  an optional image, versioned with the text, so a draft's title does not show before it is
+  published. Its unit and its place are the article's, no longer each use's. One save
+  carries the text, the unit and the courses with their dates, in one transaction.
+  Articles written before the change took the year they were created in.
+  **`nuevo` and `opcional` are per course** (user, 2026-12-31): `article_flag`, by hand on and
+  off, for activities' instructions too. They sit in each course's menu in
+  Dashboard › Artículos, which also publishes there, schedules, or goes back to draft, and in
+  the article's editor. Changes to a published text go live at once, never by date.
 
   **Built 2026-09-20.** `campus.offering_article` is the use. Two things it settled:
   - **Publishing really is moving a pointer.** `publish` writes
@@ -356,8 +375,13 @@ directly. See F15 for why there is no per-offering copy of the units yet.
     (`tic-auth/docs/CONSISTENCY.md`).
   - **Calendar** (F16).
 
-  Downloadable material is an article, or uploads inside one, so there is no separate
-  "Material" list.
+  Downloadable material is an article, or uploads inside one.
+
+  **Material (user, 2026-12-31)** is the previous campus's list of link cards: type
+  (Tutorial, Herramienta, Demo, Bibliografía, Extra), title, link, and an optional description
+  and image. It is the **subject's**, one list per school year in the teachers' own order
+  (`campus.material`), written like the program (F15) in Dashboard › Material and copied from
+  the year before. It takes the place of each offering's `links`, whose section turns its tab on.
 
   **Built 2026-09-21 (slice 13), with the list above amended.**
 
@@ -372,7 +396,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 /api/homes/:offeringId/home` through `manageableHome`. F35's lock (slice 14) does **not** cover it — marks only. No
     table, because nothing points at any of them.
-  - **`sections` null is "never configured"** and reads as all four, in that order, so
+  - **`sections` null is "never configured"** and reads as all four (without `marks` since
+    2026-12-31: an offering opts into them, F55), in that order, so
     an offering nobody touched picks up a section added later.
   - **Sections are presentation, not access.** A section switched off still ships its
     data — articles stay readable at their URLs, marks at `/results/mine`. Hiding
@@ -445,6 +470,15 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   history to recover from, unlike an article (F11). Removing a unit is its own `DELETE`,
   which refuses with a `409` while any offering still files articles under it.
 
+  **Changed 2026-12-31 (user): a program is one school year's.** A change must not rewrite
+  what past years were taught, so "a fix reaches every year's offerings" no longer holds:
+  it reaches every offering of the same year. `program_unit.year` is the directory's year;
+  offerings show, and file articles under, their own year's units only. Writing is for the
+  current year (`is_current`); past years are read-only. A new year starts empty, and
+  Dashboard › Programa offers to copy the last one. Units written before the change took
+  the year they were created in. Rejected: one program frozen at the year's end (something
+  has to freeze it on the right date), and a full history.
+
 ### F17 · No special page types
 
 > **Amended by F54** · Proyecto is its own global section, hung from the project
@@ -516,6 +550,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
 
 ### F20 · The mark formula
 
+> **Amended by F55** · One fixed rule for every subject, no formulas for now
+
 - [x] **Status:** built (slice 8)
 - **Decision:** Each offering has a formula over **named groups**, built from aggregate
   helpers: `avg`, `done_ratio`, `drop_lowest`, `min`, `max`, `round`, `if`. For example
@@ -576,6 +612,8 @@ jsonb`, `unit_order uuid[]`, `hidden_units uuid[]`, written whole by `PUT
   no activity list behind it; the error says so.
 
 ### F21 · Terms and the final
+
+> **Amended by F55** · One running mark for the year
 
 - [x] **Status:** built (slice 7), except the dates; the formula is slice 8's
 - **Decision:** Every activity belongs to a term. The formula (F20) runs per term, and the
@@ -648,6 +686,8 @@ observation, suggestion)` plus `recorded_by`/`recorded_at`, ~~unique on the firs
   the same two, so what a teacher can write and what the grid shows them cannot disagree.
 
 ### F23 · Redos
+
+> **Amended by F55** · A recuperatorio always replaces
 
 - [x] **Status:** built (slice 10)
 - **Decision:** A redo is an activity that **covers N others**, and its result replaces
@@ -810,6 +850,8 @@ import_invalid` that carries the same diff next to the error. A clean file goes 
 
 ### F29 · Revision requests
 
+> **Amended by F55** · Asked from an activity that takes them, one request per team
+
 - [x] **Status:** built (slice 11)
 - **Prior art:** the old `RevisionRequest` model (reason, bonus tasks, comment, reviewed).
 - **Decision:** A student asks for a re-check of a specific **result**, and the request
@@ -896,6 +938,12 @@ RETURNING`, and the rows that come back are the ones that landed — the differe
 ### F30 · In-app notifications
 
 - [x] **Status:** built (slice 15)
+- **Amended 2026-12-31, for the new shell.** It reads the new marks (F55), and tells of four
+  things: an announcement (F56), an activity that came out, marks published and a revision
+  answered. A new article no longer rings. **Opening it clears the count**, so receipts per
+  item are gone: `campus.bell_seen` keeps until when each person has seen it, and
+  `POST /api/notifications/seen` moves it to the `asOf` the list came with. Still derived on
+  read, still 30 days, still no email. Where the text below differs, this wins.
 - **Decision:** A bell with unread items. Three triggers: a result was published, a revision
   was answered, ~~an activity is due within 48 h~~ **a new article was published, when its
   teacher asks for the class to be told**. No email: the VM has no outbound SMTP story, and
@@ -1079,26 +1127,26 @@ worked example).
   implicit because the migrator derives `campus_app`'s grants from whatever is in the
   schema barrel, so a table nobody wrote down is still a table that exists.
 
-  | Table               | Holds                                                                                                                                                                                                                                                                                                                                                                                                            | Key references                                                                  |
-  | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-  | `article`           | library article: subject, slug, title, `published_version_id`, `draft_version_id`, `archived_at` (F7, F8, F11)                                                                                                                                                                                                                                                                                                   | → `public.subject`                                                              |
-  | `article_version`   | one saved body: Markdown source, author, created_at (F11)                                                                                                                                                                                                                                                                                                                                                        | → `article`, `public."user"`                                                    |
-  | `program_unit`      | the subject's program: title, Markdown contents, position (F15)                                                                                                                                                                                                                                                                                                                                                  | → `public.subject`                                                              |
-  | `offering_home`     | **built (slice 4)**, `final_formula` **slice 8**, `redo_policy` **slice 10**, the home configuration **slice 13**, `unlocked_at` **slice 14** — activation, `archived_at` (F36), the offering's final formula (F21, F40), what a redo does to what it covers (F23), and F14's `sections`, `links`, `unit_order` and `hidden_units` (F14, F15), and F35's per-offering unlock; the slug fallback arrives with F32 | → `public.offering`                                                             |
-  | `offering_unit`     | **not built** — the offering's order and hiding of units are arrays of `program_unit.id` on `offering_home` (slice 13), so no per-offering copy exists; see F15                                                                                                                                                                                                                                                  | —                                                                               |
-  | `offering_article`  | **built (slice 5)**, grading fields **slice 7** — an offering's **use** of an article: unit, position, publish date, visibility (F4), F30's `notify` **slice 15**, and F18's group, term, value type, scale, due date and `results_published_at`. It files under `program_unit` for good — there is no `offering_unit_id` (F15, slice 13)                                                                        | → `offering_home`, `article`, `program_unit`, `offering_group`, `offering_term` |
-  | `offering_group`    | **built (slice 7)** — a teacher-named bucket: name, position (F20, F39)                                                                                                                                                                                                                                                                                                                                          | → `offering_home`                                                               |
-  | `offering_term`     | **built (slice 7)**, `formula` **slice 8** — a term of this offering: name, position, mark formula as source text; the optional dates arrive with F16 (F21, F39, F40)                                                                                                                                                                                                                                            | → `offering_home`                                                               |
-  | `offering_scale`    | **built (slice 7)** — a named ordered scale, plus `offering_scale_level` (name, number, position) (F19, F39)                                                                                                                                                                                                                                                                                                     | → `offering_home`                                                               |
-  | `redo_covers`       | **built (slice 10)** — which uses a redo covers; a redo _is_ an activity, so there is no flag (F23)                                                                                                                                                                                                                                                                                                              | → `offering_article` ×2                                                         |
-  | `result`            | **built (slice 7)**, append-only **slice 12** — one student's result for one activity, one row per time it was marked; the newest row is the mark (F38, F41)                                                                                                                                                                                                                                                     | → `public."user"`, `offering_article`                                           |
-  | `official_grade`    | hand-entered term grade: value, observation, suggestion (F22)                                                                                                                                                                                                                                                                                                                                                    | → `public."user"`, `offering_term`                                              |
-  | `revision_request`  | **built (slice 11)** — a student disputes a mark: reason, bonus tasks, who filed it, the teacher's answer, `answered_at` (F29). It names the mark by `(offering_article_id, student_id)` and **not** by `result.id`, because a result row is deleted when a cell is emptied — see F29                                                                                                                            | → `offering_article`, `public."user"` ×3                                        |
-  | `notification_read` | **built (slice 15)** — F30's receipts, and F30's only state: user, kind, target, `read_at`. The items themselves are derived on read, so there is no `notification` table (F30)                                                                                                                                                                                                                                  | → `public."user"`                                                               |
-  | `upload`            | id, subject, uploader, filename, media type, size, sha256 (F9)                                                                                                                                                                                                                                                                                                                                                   | → `public.subject`, `public."user"`                                             |
-  | `audit_event`       | **not built** — marks keep their own history in `result` (slice 12); publishes, activations and locks are unaudited until something asks (F41)                                                                                                                                                                                                                                                                   | → `public."user"`                                                               |
-  | `session`           | one signed-in person: mapped claims, refresh token, `claims_at`, hard cap, CSRF token (F3)                                                                                                                                                                                                                                                                                                                       | → `public."user"`                                                               |
-  | `login_flow`        | the `state` and PKCE verifier between `/api/auth/login` and its callback, 600 s (F3)                                                                                                                                                                                                                                                                                                                             | —                                                                               |
+  | Table              | Holds                                                                                                                                                                                                                                                                                                                                                                                                            | Key references                                                                  |
+  | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+  | `article`          | library article: subject, slug, title, `published_version_id`, `draft_version_id`, `archived_at` (F7, F8, F11)                                                                                                                                                                                                                                                                                                   | → `public.subject`                                                              |
+  | `article_version`  | one saved body: Markdown source, author, created_at (F11)                                                                                                                                                                                                                                                                                                                                                        | → `article`, `public."user"`                                                    |
+  | `program_unit`     | the subject's program: title, Markdown contents, position (F15)                                                                                                                                                                                                                                                                                                                                                  | → `public.subject`                                                              |
+  | `offering_home`    | **built (slice 4)**, `final_formula` **slice 8**, `redo_policy` **slice 10**, the home configuration **slice 13**, `unlocked_at` **slice 14** — activation, `archived_at` (F36), the offering's final formula (F21, F40), what a redo does to what it covers (F23), and F14's `sections`, `links`, `unit_order` and `hidden_units` (F14, F15), and F35's per-offering unlock; the slug fallback arrives with F32 | → `public.offering`                                                             |
+  | `offering_unit`    | **not built** — the offering's order and hiding of units are arrays of `program_unit.id` on `offering_home` (slice 13), so no per-offering copy exists; see F15                                                                                                                                                                                                                                                  | —                                                                               |
+  | `offering_article` | **built (slice 5)**, grading fields **slice 7** — an offering's **use** of an article: unit, position, publish date, visibility (F4), F30's `notify` **slice 15**, and F18's group, term, value type, scale, due date and `results_published_at`. It files under `program_unit` for good — there is no `offering_unit_id` (F15, slice 13)                                                                        | → `offering_home`, `article`, `program_unit`, `offering_group`, `offering_term` |
+  | `offering_group`   | **built (slice 7)** — a teacher-named bucket: name, position (F20, F39)                                                                                                                                                                                                                                                                                                                                          | → `offering_home`                                                               |
+  | `offering_term`    | **built (slice 7)**, `formula` **slice 8** — a term of this offering: name, position, mark formula as source text; the optional dates arrive with F16 (F21, F39, F40)                                                                                                                                                                                                                                            | → `offering_home`                                                               |
+  | `offering_scale`   | **built (slice 7)** — a named ordered scale, plus `offering_scale_level` (name, number, position) (F19, F39)                                                                                                                                                                                                                                                                                                     | → `offering_home`                                                               |
+  | `redo_covers`      | **built (slice 10)** — which uses a redo covers; a redo _is_ an activity, so there is no flag (F23)                                                                                                                                                                                                                                                                                                              | → `offering_article` ×2                                                         |
+  | `result`           | **built (slice 7)**, append-only **slice 12** — one student's result for one activity, one row per time it was marked; the newest row is the mark (F38, F41)                                                                                                                                                                                                                                                     | → `public."user"`, `offering_article`                                           |
+  | `official_grade`   | hand-entered term grade: value, observation, suggestion (F22)                                                                                                                                                                                                                                                                                                                                                    | → `public."user"`, `offering_term`                                              |
+  | `revision_request` | **built (slice 11)** — a student disputes a mark: reason, bonus tasks, who filed it, the teacher's answer, `answered_at` (F29). It names the mark by `(offering_article_id, student_id)` and **not** by `result.id`, because a result row is deleted when a cell is emptied — see F29                                                                                                                            | → `offering_article`, `public."user"` ×3                                        |
+  | `bell_seen`        | **built 2026-12-31**, replacing `notification_read` — until when each person has seen the bell (F30). The items are derived on read, so there is no `notification` table                                                                                                                                                                                                                                         | → `public."user"`                                                               |
+  | `upload`           | id, subject, uploader, filename, media type, size, sha256 (F9)                                                                                                                                                                                                                                                                                                                                                   | → `public.subject`, `public."user"`                                             |
+  | `audit_event`      | **not built** — marks keep their own history in `result` (slice 12); publishes, activations and locks are unaudited until something asks (F41)                                                                                                                                                                                                                                                                   | → `public."user"`                                                               |
+  | `session`          | one signed-in person: mapped claims, refresh token, `claims_at`, hard cap, CSRF token (F3)                                                                                                                                                                                                                                                                                                                       | → `public."user"`                                                               |
+  | `login_flow`       | the `state` and PKCE verifier between `/api/auth/login` and its callback, 600 s (F3)                                                                                                                                                                                                                                                                                                                             | —                                                                               |
 
   The bytes of an upload live on the volume at a path derived from the id; the row is the
   index, which is what makes listing, quotas and garbage collection possible. ~~Serving a

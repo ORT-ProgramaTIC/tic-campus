@@ -1,0 +1,464 @@
+import { useQuery } from "@tanstack/react-query";
+import { Check, Ellipsis, X } from "lucide-react";
+import { type ReactNode } from "react";
+import { Link } from "react-router";
+import { formatMark } from "../activities/mark.ts";
+import { CARD } from "../activities/page.tsx";
+import { PILL, ROWS } from "../activities/teams.tsx";
+import { STATE_TONE } from "../activities/ui.ts";
+import { ownMarksQuery } from "../api/queries.ts";
+import type {
+  CourseMarks,
+  MarkedActivity,
+  Redo,
+  ResolvedOffering,
+  Revision,
+  StudentMarks,
+} from "../api/types.ts";
+import { Panel } from "../panel.tsx";
+import { Problem } from "../problem.tsx";
+import { AskRevision } from "./revisions.tsx";
+
+/**
+ * A student's year (F55), laid out as the 2026 campus did: the final with what
+ * it takes, the average and its two parts, how much of each kind is done. The
+ * student's own page and the teacher's of them.
+ */
+
+/** The cards under the summary; an odd last one takes the row. */
+export const LISTS =
+  "grid gap-4 lg:grid-cols-2 lg:*:last:odd:col-span-2 *:min-w-0";
+
+/** A recuperatorio that is an exam is among the activities. */
+export const byHand = (redo: Redo) => redo.runId === null;
+
+export const sits = (
+  { runId, students }: CourseMarks["activities"][number],
+  student: StudentMarks,
+) =>
+  !students ||
+  students.includes(student.id) ||
+  student.marks.some((one) => one.runId === runId);
+
+/** Materias › Notas. */
+export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
+  const { data, error } = useQuery(ownMarksQuery(offering.offeringId));
+  if (error) return <Problem error={error} />;
+  if (!data) return <></>;
+  const { student, activities, revisions } = data;
+  if (!student) {
+    return (
+      <p className={`${CARD} mt-4 text-sm text-ink-muted`}>
+        No cursás esta materia.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4 space-y-4">
+      <Summary student={student} />
+      <div className={LISTS}>
+        <Activities
+          activities={activities}
+          student={student}
+          linkOf={({ activityId }) => {
+            const article = offering.articles.find(
+              (one) => one.activityId === activityId,
+            );
+            return article && `${offering.path}/home/${article.slug}`;
+          }}
+          revisions={revisions}
+          below={(one) => (
+            <AskRevision
+              offeringId={offering.offeringId}
+              activityId={one.activityId}
+            />
+          )}
+          own
+        />
+        {student.redos.some(byHand) && (
+          <Panel title="Recuperatorios">
+            <ul className={ROWS}>
+              {student.redos.filter(byHand).map((redo) => (
+                <li key={redo.id} className="px-4 py-3">
+                  <div className="flex items-center gap-4">
+                    <span className="min-w-0 flex-1 font-medium wrap-break-word">
+                      {redo.title}
+                    </span>
+                    <span
+                      className={`font-semibold tabular-nums ${redo.value < 6 ? "text-red-600" : ""}`}
+                    >
+                      {formatMark(redo.value)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-ink-muted">
+                    {activities
+                      .filter((one) => redo.covers.includes(one.runId))
+                      .map((one) => one.title)
+                      .join(", ")}
+                  </p>
+                  {redo.feedback && (
+                    <p className="mt-1 whitespace-pre-line text-ink-muted">
+                      {redo.feedback}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Summary({ student }: { student: StudentMarks }) {
+  const { year } = student;
+  const { final, average, passed, compulsory } = year;
+  // Null while nothing of it counts.
+  const checks: [string, boolean | null][] = [
+    [
+      "Promedio mayor o igual a 6",
+      average === null ? null : Math.round(average) >= 6,
+    ],
+    [
+      "Actividades con nota aprobadas",
+      passed.total ? passed.done === passed.total : null,
+    ],
+    [
+      "Actividades obligatorias hechas",
+      compulsory.total ? compulsory.done === compulsory.total : null,
+    ],
+  ];
+  const progress = [
+    {
+      label: "actividades de clase hechas",
+      done: year.done,
+      total: year.total,
+    },
+    { label: "actividades con nota aprobadas", ...passed },
+    { label: "actividades obligatorias hechas", ...compulsory },
+  ].filter((one) => one.total > 0);
+
+  return (
+    <div className="grid gap-4 *:min-w-0 lg:grid-cols-3">
+      <div className="flex flex-col gap-4">
+        <section
+          className={`flex grow flex-col items-center justify-center rounded-3xl p-6 text-white ${
+            final === null
+              ? "bg-onyx"
+              : final >= 6
+                ? "bg-emerald-700"
+                : "bg-red-600"
+          }`}
+        >
+          {final === null ? (
+            <Ellipsis className="size-16" aria-hidden />
+          ) : (
+            <span className="text-6xl font-bold tabular-nums">{final}</span>
+          )}
+          <h2 className="mt-1 text-lg font-semibold">
+            {final === null
+              ? "Sin calificar"
+              : final >= 6
+                ? "Aprobado"
+                : "En proceso"}
+          </h2>
+        </section>
+        <ul className={`${CARD} space-y-3 text-sm`}>
+          {checks.map(([label, ok]) => (
+            <li key={label} className="flex items-center gap-3">
+              <Mark ok={ok} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2">
+        <Average student={student} />
+        {progress.length > 0 && (
+          <ul className="grid grow auto-rows-fr gap-4 sm:auto-cols-fr sm:grid-flow-col">
+            {progress.map((one) => (
+              <li
+                key={one.label}
+                className={`${CARD} flex items-center gap-4 sm:flex-col sm:justify-center sm:text-center`}
+              >
+                <Circle fraction={one.done / one.total} />
+                <p className="text-sm text-ink-muted">
+                  <span className="font-semibold text-ink">
+                    {formatMark(one.done)}
+                  </span>{" "}
+                  de <span className="font-semibold text-ink">{one.total}</span>{" "}
+                  {one.label}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Mark({ ok }: { ok: boolean | null }) {
+  const Icon = ok === null ? Ellipsis : ok ? Check : X;
+  return (
+    <span
+      role="img"
+      aria-label={ok === null ? "Todavía no" : ok ? "Sí" : "No"}
+      className={`grid size-6 shrink-0 place-items-center rounded-full text-white ${
+        ok === null ? "bg-ink-muted" : ok ? "bg-emerald-700" : "bg-red-600"
+      }`}
+    >
+      <Icon className="size-4" aria-hidden />
+    </span>
+  );
+}
+
+function Circle({ fraction }: { fraction: number }) {
+  return (
+    <div className="relative grid size-20 shrink-0 place-items-center">
+      <svg
+        viewBox="0 0 160 160"
+        className="absolute inset-0 -rotate-90 fill-none stroke-[16]"
+        aria-hidden
+      >
+        <circle cx="80" cy="80" r="70" className="stroke-lilac-100" />
+        {fraction > 0 && (
+          <circle
+            cx="80"
+            cy="80"
+            r="70"
+            pathLength={100}
+            strokeDasharray={`${fraction * 100} 100`}
+            strokeLinecap="round"
+            className="stroke-lilac-500"
+          />
+        )}
+      </svg>
+      <span className="text-sm font-semibold text-lilac-700 tabular-nums">
+        {Math.round(fraction * 100)}%
+      </span>
+    </div>
+  );
+}
+
+/** From 0 to 10, what each part puts into the average. */
+function Average({ student }: { student: StudentMarks }) {
+  const { average, parts } = student.year;
+  const legend = [
+    {
+      label: "Actividades con nota",
+      value: parts.marked,
+      tone: "bg-lilac-500",
+    },
+    { label: "Actividades de clase", value: parts.done, tone: "bg-sky-400" },
+  ];
+  return (
+    <Panel
+      title="Nota promedio"
+      end={
+        <span className="text-2xl/7 tabular-nums">
+          {formatMark(average) || "—"}
+        </span>
+      }
+    >
+      <div className="mt-4 px-2" aria-hidden>
+        <div className="relative h-10">
+          {SCALE.map((n) => (
+            <span
+              key={n}
+              className="absolute inset-y-0 w-px bg-line"
+              style={{ left: `${n * 10}%` }}
+            />
+          ))}
+          <div
+            className="absolute top-2.5 left-0 flex h-5 overflow-hidden rounded-full"
+            style={{ width: `${(average ?? 0) * 10}%` }}
+          >
+            {legend.map(
+              (one) =>
+                !!one.value && (
+                  <span
+                    key={one.label}
+                    className={one.tone}
+                    style={{ flexGrow: one.value }}
+                  />
+                ),
+            )}
+          </div>
+        </div>
+        <div className="relative h-5 text-xs text-ink-muted tabular-nums">
+          {SCALE.map((n) => (
+            <span
+              key={n}
+              className="absolute -translate-x-1/2"
+              style={{ left: `${n * 10}%` }}
+            >
+              {n}
+            </span>
+          ))}
+        </div>
+      </div>
+      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        {legend.map((one) => (
+          <div key={one.label} className="flex items-center gap-2">
+            <span className={`size-3 rounded-full ${one.tone}`} aria-hidden />
+            <dt className="text-ink-muted">{one.label}</dt>
+            <dd className="font-semibold tabular-nums">
+              {formatMark(one.value) || "—"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+}
+
+const SCALE = Array.from({ length: 11 }, (_, n) => n);
+
+const SECTIONS: { title: string; has: (one: MarkedActivity) => boolean }[] = [
+  { title: "Actividades con nota", has: (one) => one.type === "numeric" },
+  {
+    title: "Actividades de clase",
+    has: (one) => one.type === "done" && !one.compulsory,
+  },
+  { title: "Actividades obligatorias", has: (one) => one.compulsory },
+];
+
+/** A card per kind of activity there is. */
+export function Activities({
+  activities,
+  student,
+  linkOf,
+  revisions,
+  below,
+  own = false,
+}: {
+  activities: MarkedActivity[];
+  student: StudentMarks;
+  linkOf: (activity: MarkedActivity) => string | undefined;
+  revisions: Revision[];
+  /** What goes under each one. */
+  below?: (activity: MarkedActivity) => ReactNode;
+  /** The student's own page, where one not published has just no mark yet. */
+  own?: boolean;
+}) {
+  return SECTIONS.map(({ title, has }) => {
+    const some = activities.filter(has);
+    return (
+      some.length > 0 && (
+        <Panel key={title} title={title}>
+          <ul className={ROWS}>
+            {some.map((one) => (
+              <ActivityRow
+                key={one.runId}
+                activity={one}
+                student={student}
+                to={linkOf(one)}
+                own={own}
+                inRevision={revisions.some(
+                  (revision) =>
+                    revision.runId === one.runId &&
+                    !revision.answeredAt &&
+                    revision.students.includes(student.id),
+                )}
+              >
+                {below?.(one)}
+              </ActivityRow>
+            ))}
+          </ul>
+        </Panel>
+      )
+    );
+  });
+}
+
+function ActivityRow({
+  activity,
+  student,
+  to,
+  own,
+  inRevision,
+  children,
+}: {
+  activity: MarkedActivity;
+  student: StudentMarks;
+  to: string | undefined;
+  own: boolean;
+  inRevision: boolean;
+  children?: ReactNode;
+}) {
+  const mark = student.marks.find((one) => one.runId === activity.runId);
+  const value = mark?.value ?? null;
+  // Of two over the same one, the newest counts.
+  const redo = student.redos.findLast((one) =>
+    one.covers.includes(activity.runId),
+  );
+  const numeric = activity.type === "numeric";
+  // What of it pulls the mark down, once it counts.
+  const failed = redo
+    ? redo.value < 6
+    : numeric
+      ? value !== null && value < 6
+      : value === 0 || (value === null && activity.published);
+  return (
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="min-w-0 flex-1 basis-32 font-medium wrap-break-word">
+          {to ? (
+            <Link to={to} relative="route" className="hover:underline">
+              {activity.title}
+            </Link>
+          ) : (
+            activity.title
+          )}
+        </span>
+        <div className="flex gap-2 empty:hidden max-sm:order-last max-sm:w-full">
+          {!activity.published && !own && (
+            <span className={`${PILL} ${STATE_TONE.Oculto}`}>Sin publicar</span>
+          )}
+          {inRevision && (
+            <span className={`${PILL} ${STATE_TONE.Programada}`}>
+              En revisión
+            </span>
+          )}
+          {activity.covers && (
+            <span className={`${PILL} bg-onyx text-white`}>Recuperatorio</span>
+          )}
+          {redo && (
+            <span className={`${PILL} bg-lilac-100 text-lilac-700`}>
+              Recuperado: {formatMark(redo.value)}
+            </span>
+          )}
+        </div>
+        <span
+          className={`text-right sm:w-24 tabular-nums ${
+            failed
+              ? "font-semibold text-red-600"
+              : value === null
+                ? "text-ink-muted"
+                : "font-semibold"
+          }`}
+        >
+          {mark?.absent
+            ? "Ausente"
+            : value === null
+              ? !numeric && activity.published && !redo
+                ? "No hecha"
+                : "Sin calificar"
+              : numeric
+                ? formatMark(value)
+                : value === 1
+                  ? "Hecha"
+                  : "No hecha"}
+        </span>
+      </div>
+      {mark?.feedback && (
+        <p className="mt-1 whitespace-pre-line text-ink-muted">
+          {mark.feedback}
+        </p>
+      )}
+      {children}
+    </li>
+  );
+}

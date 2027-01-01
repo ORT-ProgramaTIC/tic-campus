@@ -2,15 +2,33 @@ import { Router, type RequestHandler, type Request } from "express";
 import multer from "multer";
 import type { Db } from "../db/client.js";
 import {
-  archiveArticle,
-  checkSlug,
-  createArticle,
+  checkArticle,
+  checkCourse,
   listLibrary,
-  publishArticle,
+  orderArticles,
   readArticle,
   readVersion,
-  saveDraft,
+  saveArticle,
+  saveInstructions,
+  setArchived,
+  changeCourse,
 } from "../library/articles.js";
+import {
+  checkCovers,
+  checkPaper,
+  deletePaper,
+  examPapers,
+  publishPapers,
+  saveExam,
+  savePaper,
+} from "../library/exams.js";
+import { checkGrading, readGrading, writeGrading } from "../library/grading.js";
+import {
+  checkMaterial,
+  deleteMaterial,
+  readMaterial,
+  writeMaterial,
+} from "../library/material.js";
 import {
   checkUnits,
   deleteUnit,
@@ -66,24 +84,6 @@ function uuidFrom(raw: string): string {
   return raw;
 }
 
-/** A slug in the path is matched, not created, so it is not `checkSlug`'d. */
-function slugFrom(raw: string): string {
-  if (!/^[a-z0-9-]{1,80}$/.test(raw)) {
-    throw new ApiError(404, "not_found", "No encontrado.");
-  }
-  return raw;
-}
-
-function bodyText(raw: unknown, what: string): string {
-  if (typeof raw !== "string" || raw.trim() === "") {
-    throw new ApiError(400, "invalid_body", `Falta ${what}.`);
-  }
-  if (raw.length > 200) {
-    throw new ApiError(400, "invalid_body", `${what} es demasiado largo.`);
-  }
-  return raw;
-}
-
 export function createLibraryRoutes(
   db: Db,
   guard: RequestHandler,
@@ -120,48 +120,61 @@ export function createLibraryRoutes(
   router.get("/:subjectId/articles", (req, res, next) => {
     void (async () => {
       try {
-        res.status(200).json(await listLibrary(db, await mustEdit(req)));
+        const subjectId = await mustEdit(req);
+        res.status(200).json(await listLibrary(db, subjectId));
       } catch (cause) {
         next(cause);
       }
     })();
   });
 
-  /**
-   * The slug is set once and becomes the last segment of a public URL (F32),
-   * so it is the caller's to choose and this is the only place it is written.
-   * Re-creating an archived article under its own slug brings that one back —
-   * the unique index is total, so otherwise a typo would burn the URL forever.
-   */
   router.post("/:subjectId/articles", (req, res, next) => {
     void (async () => {
       try {
         const subjectId = await mustEdit(req);
-        const body = (req.body ?? {}) as Record<string, unknown>;
-        const created = await createArticle(
+        const saved = await saveArticle(
           db,
           subjectId,
-          checkSlug(body.slug),
-          bodyText(body.title, "el título"),
+          null,
+          actorFrom(req.session!.record.userId, req.session!.record.claims),
+          checkArticle(req.body),
         );
-        res.status(201).json(created);
+        res.status(201).json(saved);
       } catch (cause) {
         next(cause);
       }
     })();
   });
 
-  // The draft, the published pointer, and the history to restore from (F11).
-  // The revisions come inline: without them there is nothing to restore *from*,
-  // and they are a handful of rows over an index that already exists.
-  router.get("/:subjectId/articles/:slug", (req, res, next) => {
+  // Above `/:articleId`, which would take `order` for an id.
+  router.put("/:subjectId/articles/order", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const { ids } = (req.body ?? {}) as { ids?: unknown };
+        if (!Array.isArray(ids) || ids.length > 1000 || !ids.every(isUuid)) {
+          throw new ApiError(
+            400,
+            "invalid_body",
+            "`ids` es una lista de artículos.",
+          );
+        }
+        await orderArticles(db, subjectId, ids);
+        res.status(200).json({ ordered: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.get("/:subjectId/articles/:articleId", (req, res, next) => {
     void (async () => {
       try {
         const subjectId = await mustEdit(req);
         const found = await readArticle(
           db,
           subjectId,
-          slugFrom(req.params.slug),
+          uuidFrom(req.params.articleId),
         );
         if (!found) {
           throw new ApiError(404, "not_found", "No encontramos ese artículo.");
@@ -173,12 +186,26 @@ export function createLibraryRoutes(
     })();
   });
 
-  /**
-   * One revision's body. **Restoring is this plus a `PUT …/draft`** — a verb of
-   * its own would be a name for something the client already has two calls for.
-   */
+  router.put("/:subjectId/articles/:articleId", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const saved = await saveArticle(
+          db,
+          subjectId,
+          uuidFrom(req.params.articleId),
+          actorFrom(req.session!.record.userId, req.session!.record.claims),
+          checkArticle(req.body),
+        );
+        res.status(200).json(saved);
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
   router.get(
-    "/:subjectId/articles/:slug/versions/:versionId",
+    "/:subjectId/articles/:articleId/versions/:versionId",
     (req, res, next) => {
       void (async () => {
         try {
@@ -186,7 +213,7 @@ export function createLibraryRoutes(
           const version = await readVersion(
             db,
             subjectId,
-            slugFrom(req.params.slug),
+            uuidFrom(req.params.articleId),
             uuidFrom(req.params.versionId),
           );
           if (!version) {
@@ -200,67 +227,191 @@ export function createLibraryRoutes(
     },
   );
 
-  // `baseVersionId` is the draft this edit started from. Saving against a stale
-  // one is refused, naming who moved it (F12) — retrying wins.
-  router.put("/:subjectId/articles/:slug/draft", (req, res, next) => {
-    void (async () => {
-      try {
-        const subjectId = await mustEdit(req);
-        const body = (req.body ?? {}) as Record<string, unknown>;
-        if (typeof body.body !== "string") {
-          throw new ApiError(
-            400,
-            "invalid_body",
-            "Falta el texto del artículo.",
+  router.patch(
+    "/:subjectId/articles/:articleId/courses/:offeringId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const subjectId = await mustEdit(req);
+          const { record } = req.session!;
+          await changeCourse(
+            db,
+            subjectId,
+            uuidFrom(req.params.articleId),
+            subjectIdFrom(req.params.offeringId),
+            actorFrom(record.userId, record.claims),
+            checkCourse(req.body),
           );
+          res.status(200).json({ saved: true });
+        } catch (cause) {
+          next(cause);
         }
-        const base = body.baseVersionId ?? null;
-        if (base !== null && !isUuid(base)) {
-          throw new ApiError(
-            400,
-            "invalid_body",
-            "`baseVersionId` no es válido.",
-          );
-        }
-        res
-          .status(200)
-          .json(
-            await saveDraft(
-              db,
-              subjectId,
-              slugFrom(req.params.slug),
-              req.session!.record.userId,
-              body.body,
-              base,
-            ),
-          );
-      } catch (cause) {
-        next(cause);
-      }
-    })();
-  });
+      })();
+    },
+  );
 
-  // Moving the pointer, which reaches every offering using the article at once,
-  // past years included (F8). No deploy, and no per-offering copy to update.
-  router.post("/:subjectId/articles/:slug/publish", (req, res, next) => {
+  router.delete("/:subjectId/articles/:articleId", (req, res, next) => {
     void (async () => {
       try {
         const subjectId = await mustEdit(req);
-        res
-          .status(200)
-          .json(await publishArticle(db, subjectId, slugFrom(req.params.slug)));
-      } catch (cause) {
-        next(cause);
-      }
-    })();
-  });
-
-  router.delete("/:subjectId/articles/:slug", (req, res, next) => {
-    void (async () => {
-      try {
-        const subjectId = await mustEdit(req);
-        await archiveArticle(db, subjectId, slugFrom(req.params.slug));
+        await setArchived(db, subjectId, uuidFrom(req.params.articleId), true);
         res.status(200).json({ archived: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post("/:subjectId/articles/:articleId/restore", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        await setArchived(db, subjectId, uuidFrom(req.params.articleId), false);
+        res.status(200).json({ archived: false });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  // The title is tic-registry's, so the body carries none.
+  router.put(
+    "/:subjectId/activities/:activityId/instructions",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          const subjectId = await mustEdit(req);
+          const { record } = req.session!;
+          const saved = await saveInstructions(
+            db,
+            subjectId,
+            subjectIdFrom(req.params.activityId),
+            actorFrom(record.userId, record.claims),
+            checkArticle({ ...req.body, title: "-" }),
+          );
+          res.status(200).json(saved);
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  router.put("/:subjectId/exams/:activityId", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        await saveExam(
+          db,
+          subjectId,
+          subjectIdFrom(req.params.activityId),
+          checkCovers(req.body),
+        );
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  const PAPERS = "/:subjectId/exams/:activityId/papers";
+
+  router.get(PAPERS, (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const activityId = subjectIdFrom(req.params.activityId);
+        res.status(200).json(await examPapers(db, subjectId, activityId));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.post(PAPERS, (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const activityId = subjectIdFrom(req.params.activityId);
+        await savePaper(db, subjectId, activityId, null, checkPaper(req.body));
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(`${PAPERS}/:paperId`, (req, res, next) => {
+    void (async () => {
+      try {
+        await savePaper(
+          db,
+          await mustEdit(req),
+          subjectIdFrom(String(req.params.activityId)),
+          uuidFrom(String(req.params.paperId)),
+          checkPaper(req.body),
+        );
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.delete(`${PAPERS}/:paperId`, (req, res, next) => {
+    void (async () => {
+      try {
+        await deletePaper(
+          db,
+          await mustEdit(req),
+          subjectIdFrom(String(req.params.activityId)),
+          uuidFrom(String(req.params.paperId)),
+        );
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put(
+    "/:subjectId/exams/:activityId/papers-published/:runId",
+    (req, res, next) => {
+      void (async () => {
+        try {
+          await publishPapers(
+            db,
+            await mustEdit(req),
+            subjectIdFrom(req.params.activityId),
+            subjectIdFrom(req.params.runId),
+            (req.body as { published?: unknown } | undefined)?.published ===
+              true,
+          );
+          res.status(204).end();
+        } catch (cause) {
+          next(cause);
+        }
+      })();
+    },
+  );
+
+  router.get("/:subjectId/grading", (req, res, next) => {
+    void (async () => {
+      try {
+        res.status(200).json(await readGrading(db, await mustEdit(req)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:subjectId/grading", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const { runs } = (req.body ?? {}) as { runs?: unknown };
+        await writeGrading(db, subjectId, checkGrading(runs));
+        res.status(200).json(await readGrading(db, subjectId));
       } catch (cause) {
         next(cause);
       }
@@ -304,6 +455,42 @@ export function createLibraryRoutes(
       try {
         const subjectId = await mustEdit(req);
         await deleteUnit(db, subjectId, uuidFrom(req.params.unitId));
+        res.status(200).json({ deleted: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.get("/:subjectId/material", (req, res, next) => {
+    void (async () => {
+      try {
+        res.status(200).json(await readMaterial(db, await mustEdit(req)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.put("/:subjectId/material", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        const { material } = (req.body ?? {}) as { material?: unknown };
+        res
+          .status(200)
+          .json(await writeMaterial(db, subjectId, checkMaterial(material)));
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  router.delete("/:subjectId/material/:materialId", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        await deleteMaterial(db, subjectId, uuidFrom(req.params.materialId));
         res.status(200).json({ deleted: true });
       } catch (cause) {
         next(cause);

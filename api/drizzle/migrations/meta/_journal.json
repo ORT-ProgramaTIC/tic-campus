@@ -134,6 +134,111 @@
       "when": 1796827332713,
       "tag": "0018_the_intensification",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798702136256,
+      "tag": "0019_the_program_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798726959705,
+      "tag": "0020_the_article_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798728691957,
+      "tag": "0021_the_activity_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798730007467,
+      "tag": "0022_the_article_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798731933509,
+      "tag": "0023_the_material",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798734724798,
+      "tag": "0024_run_grading",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798735731265,
+      "tag": "0025_run_result",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798737727602,
+      "tag": "0026_year_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798739782646,
+      "tag": "0027_run_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798743206491,
+      "tag": "0028_announcement",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798744421276,
+      "tag": "0029_drop_notification_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798744423161,
+      "tag": "0030_bell_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798783202021,
+      "tag": "0031_exam",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798785357362,
+      "tag": "0032_exam_retakes",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798809215817,
+      "tag": "0033_exam_paper",
+      "breakpoints": true
     }
   ]
 }

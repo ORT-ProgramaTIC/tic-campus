@@ -81,7 +81,7 @@ async function main() {
     "POSTGRES_DB=tic_auth",
     "-p",
     `127.0.0.1:${PORT}:5432`,
-    "postgres:17",
+    "postgres:18",
   );
   // A real query, not `pg_isready`: postgres answers that from the temporary
   // server it runs during init and then shuts down, and a client that connects
@@ -211,7 +211,6 @@ async function main() {
   const ago = new Date(Date.now() - 86_400_000).toISOString();
   const use = (articleId, extra) =>
     call(teacher, "PUT", `${home}/articles/${articleId}`, {
-      position: 0,
       publishedAt: ago,
       offeringGroupId: groupId,
       offeringTermId: termId,
@@ -356,20 +355,6 @@ async function main() {
   assert.equal(row.slug, "tp-sql");
   assert.equal(row.reason, REASON);
 
-  // F6's count, on "Mis materias", and it is a number rather than a bigint
-  // rendered as a string.
-  const cards = await call(teacher, "GET", "/api/offerings/mine");
-  assert.equal(cards.status, 200);
-  const card = cards.body.find((o) => o.offeringId === ids.current);
-  assert.equal(card.openRevisions, 1);
-  assert.equal(typeof card.openRevisions, "number");
-  const studentCards = await call(student, "GET", "/api/offerings/mine");
-  assert.equal(
-    studentCards.body.find((o) => o.offeringId === ids.current).openRevisions,
-    0,
-    "un estudiante no ve la cola de nadie",
-  );
-
   /* ── Answering ─────────────────────────────────────────────────────────── */
 
   const answerAt = (who, id, answer) =>
@@ -406,13 +391,6 @@ async function main() {
     (await mine()).body.revisions[0].answer,
     "Tenías razón: va 7.",
     "y el estudiante lo lee",
-  );
-  assert.equal(
-    (await call(teacher, "GET", "/api/offerings/mine")).body.find(
-      (o) => o.offeringId === ids.current,
-    ).openRevisions,
-    0,
-    "contestado sale de la cola",
   );
 
   // The mark change is a second call on purpose: `saveResults` is the one write

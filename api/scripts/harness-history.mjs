@@ -81,7 +81,7 @@ async function main() {
     "POSTGRES_DB=tic_auth",
     "-p",
     `127.0.0.1:${PORT}:5432`,
-    "postgres:17",
+    "postgres:18",
   );
   // A real query, not `pg_isready`: postgres answers that from the temporary
   // server it runs during init and then shuts down, and a client that connects
@@ -209,7 +209,6 @@ async function main() {
   const ago = new Date(Date.now() - 86_400_000).toISOString();
   const use = (articleId, extra) =>
     call(teacher, "PUT", `${home}/articles/${articleId}`, {
-      position: 0,
       publishedAt: ago,
       offeringGroupId: groupId,
       offeringTermId: termId,

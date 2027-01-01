@@ -15,6 +15,7 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import { optionalSession, requireSession } from "./middleware/session.js";
 import { createAdminOfferingRoutes } from "./routes/admin-offerings.js";
 import { createAuthRoutes, createMeRoute } from "./routes/auth.js";
+import { createAnnouncementRoutes } from "./routes/announcements.js";
 import { createGradebookRoutes } from "./routes/gradebook.js";
 import { createHomeContentRoutes } from "./routes/home-content.js";
 import { createLibraryRoutes } from "./routes/library.js";
@@ -24,6 +25,11 @@ import { createPresentationRoutes } from "./routes/presentations.js";
 import { createIntensificationRoutes } from "./routes/intensification.js";
 import { createProjectGradeRoutes } from "./routes/project-grades.js";
 import { createUploadRoutes } from "./routes/uploads.js";
+import {
+  createRegistry,
+  createRegistryRoutes,
+  type Registry,
+} from "./registry.js";
 
 const config = loadConfig();
 
@@ -148,6 +154,9 @@ let guard: RequestHandler = (_req, res) => {
     .json({ error: { code: "no_session", message: "No iniciaste sesión." } });
 };
 let maybeSession: RequestHandler = (_req, _res, next) => next();
+// Absent without a client secret, like the login: there is nothing to call with.
+let registry: RequestHandler = (_req, _res, next) => next();
+let campusRegistry: Registry | undefined;
 
 if (config.auth) {
   const store = createSessionStore(db);
@@ -170,6 +179,8 @@ if (config.auth) {
   // check, and two of them would be two chances to mount a route with only one.
   guard = requireSession({ config, store, renewer });
   maybeSession = optionalSession({ config, store, renewer });
+  campusRegistry = createRegistry(config.auth, tokens);
+  registry = createRegistryRoutes(campusRegistry);
 
   app.use(
     "/api/auth",
@@ -212,7 +223,7 @@ app.use(
   "/api/homes",
   guard,
   createHomeContentRoutes(db),
-  createGradebookRoutes(db, config.yearLock),
+  createGradebookRoutes(db, config.yearLock, campusRegistry),
   createPresentationRoutes(db),
   createProjectGradeRoutes(db, config.yearLock),
 );
@@ -220,6 +231,9 @@ app.use(
 app.use("/api/intensificacion", guard, createIntensificationRoutes(db));
 // The bell (F30). Always the caller's own, so the session is the whole gate.
 app.use("/api/notifications", guard, createNotificationRoutes(db));
+app.use("/api/announcements", guard, createAnnouncementRoutes(db));
+// Activities are tic-registry's (F52); campus relays, and it decides.
+app.use("/api/registry", guard, registry);
 // The bytes of an upload (F9). Public, and with no session middleware at all:
 // every image in every article comes through here.
 app.use("/api/uploads", createUploadRoutes(db, config.uploadsDir));

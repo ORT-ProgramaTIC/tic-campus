@@ -1058,7 +1058,7 @@ export function checkState(raw: unknown): PresentationState {
 }
 
 /** A real calendar day: `2026-02-30` round-trips to March and is refused. */
-function isDate(raw: string): boolean {
+export function isDate(raw: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
   const [y, m, d] = raw.split("-").map(Number);
   const day = new Date(Date.UTC(y!, m! - 1, d!));

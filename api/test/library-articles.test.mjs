@@ -1,38 +1,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkSlug } from "../dist/library/articles.js";
+import { checkArticle, checkCourse } from "../dist/library/articles.js";
+import { checkGrading } from "../dist/library/grading.js";
+import { checkRunMark } from "../dist/offerings/run-marks.js";
+import { checkMaterial } from "../dist/library/material.js";
 import { checkUnits, isUuid } from "../dist/library/program.js";
 
-// What the library accepts from a client, with no database in it. A slug lands
-// in a public URL and is set once (F32), so it is the one input here that is a
-// trust boundary rather than a convenience. The writes themselves are in
-// `db.test.mjs`.
+// What the library accepts from a client, with no database in it. The writes
+// themselves are in `db.test.mjs`.
 
 const UUID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
-test("a slug that is already a slug passes through unchanged", () => {
-  assert.equal(checkSlug("tp-sql"), "tp-sql");
-  assert.equal(checkSlug("clase-1"), "clase-1");
+test("an article needs a title, and the rest has a default", () => {
+  const { title, body, courses, publish, unitId } = checkArticle({
+    title: "  JOIN ",
+  });
+  assert.deepEqual(
+    [title, body, courses, publish, unitId],
+    ["JOIN", "", [], false, null],
+  );
+  assert.throws(() => checkArticle({ title: "  " }), /título/);
+  assert.throws(() => checkArticle(undefined), /título/);
 });
 
-test("a slug is rejected, never quietly repaired", () => {
-  // Normalizing "TP SQL" and "tp sql" to one row would make the second author
-  // hit a 409 naming a slug neither of them typed.
-  assert.throws(() => checkSlug("TP SQL"), /minúsculas/);
-  assert.throws(() => checkSlug("intro a Python"), /minúsculas/);
-  assert.throws(() => checkSlug("../../etc"), /minúsculas/);
-  assert.throws(() => checkSlug("acentúado"), /minúsculas/);
-});
-
-test("the rejection says what to type instead", () => {
-  assert.throws(() => checkSlug("TP SQL"), /"tp-sql"/);
-});
-
-test("a slug is a non-empty string and nothing else", () => {
-  assert.throws(() => checkSlug(""), /vacía/);
-  assert.throws(() => checkSlug(undefined), /vacía/);
-  assert.throws(() => checkSlug(42), /vacía/);
-  assert.throws(() => checkSlug("a".repeat(81)), /80/);
+test("an article's ids and dates are checked before the database sees them", () => {
+  const bad = (extra) => () => checkArticle({ title: "JOIN", ...extra });
+  assert.throws(bad({ unitId: "1" }), /unitId/);
+  assert.throws(bad({ imageId: "../../etc" }), /imageId/);
+  assert.throws(bad({ courses: "todos" }), /lista/);
+  assert.throws(bad({ courses: [{ offeringId: "1" }] }), /curso/);
+  assert.throws(
+    bad({ courses: [{ offeringId: 1, publishedAt: "mañana" }] }),
+    /fecha/,
+  );
+  assert.throws(bad({ leave: [null] }), /curso/);
+  const [course] = checkArticle({
+    title: "JOIN",
+    courses: [{ offeringId: 1 }],
+  }).courses;
+  assert.deepEqual(course, { offeringId: 1, publishedAt: null });
+  assert.throws(bad({ courses: [{ offeringId: 1, isNew: 1 }] }), /isNew/);
 });
 
 test("a program is a list of titled units", () => {
@@ -76,4 +83,80 @@ test("isUuid is the shape, not a lookup", () => {
   assert.equal(isUuid("3f2504e0-4f89-11d3-9a0c"), false);
   assert.equal(isUuid(""), false);
   assert.equal(isUuid(null), false);
+});
+
+test("a change to a course is only what it names", () => {
+  assert.deepEqual(checkCourse({ isNew: false }), { isNew: false });
+  assert.deepEqual(checkCourse({ publishedAt: null }), { publishedAt: null });
+  assert.throws(() => checkCourse({}), /nada/);
+  assert.throws(() => checkCourse({ optional: "no" }), /optional/);
+  assert.throws(() => checkCourse({ publishedAt: "mañana" }), /fecha/);
+});
+
+test("a card links to the web and nowhere else", () => {
+  const card = (more) => () =>
+    checkMaterial([
+      {
+        type: "Demo",
+        title: " D ",
+        description: "",
+        url: "https://a.test",
+        imageId: null,
+        ...more,
+      },
+    ]);
+  assert.equal(card()()[0].title, "D");
+  assert.throws(card({ url: "javascript:alert(1)" }), /http/);
+  assert.throws(card({ url: "a.test" }), /http/);
+  assert.throws(card({ type: "Otro" }), /tipo/);
+  assert.throws(card({ title: " " }), /título/);
+  assert.throws(card({ imageId: "x" }), /imageId/);
+  assert.throws(() => checkMaterial({}), /lista/);
+});
+
+test("only a done / not done activity can be compulsory", () => {
+  const one = (more) => () => checkGrading([{ ...base, ...more }]);
+  const base = {
+    runId: 1,
+    type: "done",
+    compulsory: true,
+    revisions: true,
+    revisionsUntil: null,
+  };
+  assert.deepEqual(one()(), [base]);
+  const until = "2027-06-30T23:59:00-03:00";
+  assert.deepEqual(
+    one({ revisionsUntil: until })()[0].revisionsUntil,
+    new Date(until),
+  );
+  assert.throws(one({ revisionsUntil: "mañana" }), /fecha/);
+  assert.throws(one({ revisions: undefined }), /fecha/);
+  assert.throws(one({ type: "numeric" }), /obligatoria/);
+  assert.throws(one({ type: null }), /obligatoria/);
+  assert.throws(one({ type: "scale" }), /type/);
+  assert.throws(one({ runId: "1" }), /runId/);
+  assert.throws(() => checkGrading([]), /lista/);
+});
+
+test("a mark is what its activity takes, and may be only a comment", () => {
+  const mark = (value, type) => checkRunMark({ value, feedback: " a " }, type);
+  assert.deepEqual(mark(7.5, "numeric"), {
+    value: 7.5,
+    absent: false,
+    feedback: "a",
+  });
+  assert.deepEqual(mark(0, "done"), {
+    value: 0,
+    absent: false,
+    feedback: "a",
+  });
+  assert.equal(mark(null, "done").value, null);
+  assert.throws(() => mark(0, "numeric"), /1 a 10/);
+  assert.throws(() => mark(7, "done"), /hecha/);
+  assert.throws(() => mark(undefined, "numeric"), /número/);
+  assert.throws(() => checkRunMark({ value: 7 }, "numeric"), /comentario/);
+  const away = (type) =>
+    checkRunMark({ value: 7, absent: true, feedback: "" }, type);
+  assert.equal(away("numeric").value, null, "the mark is not the client's");
+  assert.throws(() => away("done"), /absent/);
 });

@@ -76,7 +76,7 @@ async function main() {
     "POSTGRES_DB=tic_auth",
     "-p",
     `127.0.0.1:${PORT}:5432`,
-    "postgres:17",
+    "postgres:18",
   );
   // A real query, not `pg_isready`: postgres answers that from the temporary
   // server it runs during init and then shuts down, and a client that connects
@@ -209,7 +209,6 @@ async function main() {
 
   const use = (articleId, extra) =>
     call(teacher, "PUT", `${home}/articles/${articleId}`, {
-      position: 0,
       publishedAt: new Date(Date.now() - 86_400_000).toISOString(),
       offeringGroupId: groupId,
       offeringTermId: termId,
@@ -320,7 +319,7 @@ async function main() {
     student,
     "PUT",
     `${home}/articles/${redoArticle}`,
-    { position: 0, covers: [tpId] },
+    { covers: [tpId] },
   );
   assert.equal(studentWrites.status, 403);
   assert.equal(code(studentWrites), "forbidden");
@@ -329,7 +328,7 @@ async function main() {
     stranger,
     "PUT",
     `${home}/articles/${redoArticle}`,
-    { position: 0, covers: [tpId] },
+    { covers: [tpId] },
   );
   assert.equal(
     otherTeacherWrites.status,

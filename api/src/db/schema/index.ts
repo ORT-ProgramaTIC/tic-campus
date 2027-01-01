@@ -9,9 +9,9 @@
 // finds here, `schemaFilter` notwithstanding, so listing them would put
 // `public."user"` in a campus migration.
 export * from "./article.js";
+export * from "./article-flag.js";
 export * from "./gradebook.js";
 export * from "./intensification.js";
-export * from "./notification-read.js";
 export * from "./offering-article.js";
 export * from "./offering-home.js";
 export * from "./official-grade.js";
@@ -23,3 +23,11 @@ export * from "./result.js";
 export * from "./revision-request.js";
 export * from "./session.js";
 export * from "./upload.js";
+export * from "./material.js";
+export * from "./run-grading.js";
+export * from "./run-result.js";
+export * from "./student-redo.js";
+export * from "./run-revision.js";
+export * from "./announcement.js";
+export * from "./bell-seen.js";
+export * from "./exam.js";

@@ -1,0 +1,350 @@
+import { useQuery } from "@tanstack/react-query";
+import { Check, Pencil } from "lucide-react";
+import { useState } from "react";
+import {
+  Link,
+  redirect,
+  useParams,
+  useSearchParams,
+  type RouteObject,
+} from "react-router";
+import {
+  myOfferingsQuery,
+  offeringQuery,
+  offeringsQuery,
+  queryClient,
+  useMe,
+  useMyOfferings,
+  useOfferings,
+} from "../api/queries.ts";
+import type {
+  OfferingSummary,
+  ResolvedOffering,
+  Section,
+} from "../api/types.ts";
+import { PRIMARY, SECONDARY } from "../activities/ui.ts";
+import { CourseNav } from "../course-nav.tsx";
+import { Empty } from "../empty.tsx";
+import { levelLabel, levelsOf, rotationName } from "../labels.ts";
+import type { Handle, Local } from "../shell/nav.ts";
+import { Toggle } from "../toggle.tsx";
+import { ArticlePage, HomePage } from "./home.tsx";
+import { OwnMarksPage } from "./marks-summary.tsx";
+import { MaterialPage } from "./material.tsx";
+import { ProgramPage } from "./program.tsx";
+import { RevisionsPage } from "./revisions.tsx";
+
+/**
+ * Materias: a list of subjects, the caller's or all of them, then each one, read-only, at F32's stable URL
+ * `/:year/:subject/:offering/:tab`. The switcher lists the subjects, the tabs
+ * are the home's sections that are on (F14). Each page is one course's: who is
+ * in several of one subject picks which.
+ */
+
+/**
+ * shortcut: Proyecto is found by subject name, which F17 says no code should
+ * do. Gone once F54 serves the caller's project on its own and
+ * `/api/offerings/mine` stops listing it, or lists sections.
+ */
+export const isProyecto = (offering: OfferingSummary) =>
+  offering.subjectName === "Proyecto";
+
+/** Tab slug, label, and the home section that turns it on. */
+const TABS: { slug: string; label: string; section?: Section }[] = [
+  // The activities (F52), always on.
+  { slug: "home", label: "Home" },
+  { slug: "programa", label: "Programa", section: "program" },
+  { slug: "material", label: "Material", section: "links" },
+  { slug: "notas", label: "Notas", section: "marks" },
+  { slug: "revisiones", label: "Revisiones", section: "marks" },
+];
+
+/** The built ones. */
+const PAGES: Record<string, typeof HomePage | undefined> = {
+  home: HomePage,
+  programa: ProgramPage,
+  material: MaterialPage,
+  notas: OwnMarksPage,
+  revisiones: RevisionsPage,
+};
+
+const tabsOf = (offering: ResolvedOffering) =>
+  TABS.filter(
+    (tab) =>
+      (!tab.section || offering.sections.includes(tab.section)) &&
+      // Marks are the caller's own; staff look at the page as a student sees it.
+      (tab.section !== "marks" ||
+        offering.can.seeOwnMarks ||
+        offering.can.manageOffering),
+  );
+
+/** Each subject once: through the course on screen, else its first one. */
+function subjectsOf(
+  offerings: OfferingSummary[],
+  current?: number,
+): OfferingSummary[] {
+  const subjects = new Map<number, OfferingSummary>();
+  for (const one of offerings)
+    if (
+      !isProyecto(one) &&
+      (!subjects.has(one.subjectId) || one.offeringId === current)
+    )
+      subjects.set(one.subjectId, one);
+  return [...subjects.values()];
+}
+
+interface Data {
+  offering: ResolvedOffering;
+  mine: OfferingSummary[];
+}
+
+const local: Handle["local"] = (data, params): Local => {
+  const { offering, mine } = data as Data;
+  return {
+    switcher: {
+      label: offering.subjectName,
+      // Same tab on the other subject; its loader falls back if it is off.
+      options: subjectsOf(mine, offering.offeringId).map((one) => ({
+        label: one.subjectName,
+        to: `${one.path}/${params.tab ?? ""}`,
+      })),
+    },
+    tabs: tabsOf(offering).map((tab) => ({
+      label: tab.label,
+      to: `${offering.path}/${tab.slug}`,
+    })),
+  };
+};
+
+function Subjects() {
+  const mine = (useMyOfferings().data ?? []).filter((one) => !isProyecto(one));
+  const everything = (useOfferings().data ?? []).filter(
+    (one) => !isProyecto(one),
+  );
+  const [params, setParams] = useSearchParams();
+  const me = useMe().data;
+  const view = me
+    ? (params.get("ver") ?? (mine.length ? "mias" : "todas"))
+    : "todas";
+
+  const own = new Set(mine.map((one) => one.offeringId));
+  const levels = [...new Set(everything.flatMap(levelsOf))].sort();
+  const groups = [
+    ...levels.map((level) => ({
+      title: levelLabel(level),
+      offerings: everything.filter((one) => levelsOf(one).includes(level)),
+    })),
+    {
+      title: "Otras",
+      offerings: everything.filter((one) => levelsOf(one).length === 0),
+    },
+  ].filter((group) => group.offerings.length > 0);
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">Materias</h1>
+      {me && (
+        <div className="mt-4">
+          <Toggle
+            label="Ver"
+            hideLabel
+            options={[
+              { value: "mias", label: "Mis materias" },
+              { value: "todas", label: "Todas" },
+            ]}
+            value={view}
+            onChange={(ver) => setParams({ ver }, { replace: true })}
+          />
+        </div>
+      )}
+      {view === "todas" ? (
+        groups.map((group) => (
+          <section key={group.title} className="mt-8">
+            <h2 className="text-lg font-semibold">{group.title}</h2>
+            <Cards offerings={group.offerings} own={own} />
+          </section>
+        ))
+      ) : (
+        <Cards offerings={mine} />
+      )}
+    </>
+  );
+}
+
+/** A card per subject, and in it a link per course; `own` ones stand out. */
+function Cards({
+  offerings,
+  own,
+}: {
+  offerings: OfferingSummary[];
+  own?: Set<number>;
+}) {
+  if (offerings.length === 0)
+    return <p className="mt-4 text-sm text-ink-muted">No hay materias.</p>;
+  const subjects = Map.groupBy(offerings, (one) => one.subjectId);
+  const chip = (one: OfferingSummary) =>
+    `rounded-lg border px-3 py-1 text-sm font-medium ${
+      own?.has(one.offeringId)
+        ? "border-lilac-300 bg-lilac-100 text-lilac-700"
+        : "border-line bg-canvas text-ink"
+    }`;
+  return (
+    <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {[...subjects.values()]
+        .sort((a, b) => a[0].subjectName.localeCompare(b[0].subjectName, "es"))
+        .map((courses) => {
+          const [first] = courses;
+          const name = (
+            <span className="block font-semibold wrap-break-word">
+              {first.subjectName}
+            </span>
+          );
+          const card =
+            "block h-full rounded-3xl border border-line bg-card p-6";
+          return (
+            <li key={first.subjectId}>
+              {courses.length === 1 ? (
+                <Link
+                  to={first.path}
+                  className={`${card} hover:border-lilac-300 hover:bg-lilac-50`}
+                >
+                  {name}
+                  <span className={`${chip(first)} mt-3 inline-block`}>
+                    {rotationName(first)}
+                  </span>
+                </Link>
+              ) : (
+                <div className={card}>
+                  {name}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[...courses]
+                      .sort((a, b) =>
+                        rotationName(a).localeCompare(rotationName(b), "es"),
+                      )
+                      .map((one) => (
+                        <Link
+                          key={one.offeringId}
+                          to={one.path}
+                          aria-label={`${one.subjectName} ${rotationName(one)}`}
+                          className={`${chip(one)} hover:border-lilac-300 hover:bg-lilac-300 hover:text-ink`}
+                        >
+                          {rotationName(one)}
+                        </Link>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+    </ul>
+  );
+}
+
+function Tab() {
+  const { year, subject, offering, tab } = useParams();
+  const [editing, setEditing] = useState(false);
+  const path = `/${year}/${subject}/`;
+  const ofSubject = (all: OfferingSummary[] = []) =>
+    all.filter((one) => one.path.startsWith(path));
+  // Theirs, or in a subject they are not in, every course of it.
+  const mine = ofSubject(queryClient.getQueryData(myOfferingsQuery.queryKey));
+  const current = ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
+  const courses = mine.some((one) => one.path === path + offering)
+    ? mine
+    : current;
+  const title = TABS.find((one) => one.slug === tab)!.label;
+  // Read again on every visit, since a teacher may have just changed it.
+  const page = useQuery(offeringQuery(year!, subject!, offering!)).data;
+  const nav = (
+    <CourseNav
+      // Same tab on the other course; its loader falls back if it is off.
+      courses={courses.map((one) => ({
+        label: rotationName(one),
+        to: `${one.path}/${tab}`,
+        current: one.path === path + offering,
+      }))}
+    />
+  );
+  const Page = PAGES[tab!];
+  if (!Page || !page) return <Empty title={title}>{nav}</Empty>;
+  // A past year's page stays as it was.
+  const editable =
+    tab === "home" &&
+    page.can.manageOffering &&
+    current.some((one) => one.offeringId === page.offeringId);
+  const Icon = editing ? Check : Pencil;
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {editable && (
+          <button
+            type="button"
+            onClick={() => setEditing(!editing)}
+            className={`${editing ? PRIMARY : SECONDARY} inline-flex items-center gap-2`}
+          >
+            <Icon className="size-4" aria-hidden />
+            {editing ? "Listo" : "Editar página"}
+          </button>
+        )}
+      </div>
+      <div className="mt-2">{nav}</div>
+      <Page offering={page} editing={editable && editing} />
+    </section>
+  );
+}
+
+export const materiasRoutes: RouteObject[] = [
+  {
+    path: "materias",
+    handle: { area: "materias" } satisfies Handle,
+    element: <Subjects />,
+    loader: () =>
+      Promise.all([
+        queryClient.ensureQueryData(myOfferingsQuery),
+        queryClient.ensureQueryData(offeringsQuery),
+      ]),
+  },
+  {
+    path: ":year/:subject/:offering",
+    handle: { area: "materias", local } satisfies Handle,
+    loader: async ({ params }): Promise<Data> => {
+      const [offering, mine] = await Promise.all([
+        queryClient.ensureQueryData(
+          offeringQuery(params.year!, params.subject!, params.offering!),
+        ),
+        queryClient.ensureQueryData(myOfferingsQuery),
+        queryClient.ensureQueryData(offeringsQuery),
+      ]);
+      return { offering, mine };
+    },
+    children: [
+      {
+        index: true,
+        element: <Empty title="Sin secciones" />,
+        loader: async ({ params }) => {
+          const offering = await queryClient.ensureQueryData(
+            offeringQuery(params.year!, params.subject!, params.offering!),
+          );
+          const first = tabsOf(offering)[0];
+          return first ? redirect(`${offering.path}/${first.slug}`) : null;
+        },
+      },
+      { path: "home/:article", element: <ArticlePage /> },
+      {
+        path: ":tab",
+        element: <Tab />,
+        // A tab this home has off (or no such tab): to its first one.
+        loader: async ({ params }) => {
+          const offering = await queryClient.ensureQueryData(
+            offeringQuery(params.year!, params.subject!, params.offering!),
+          );
+          return tabsOf(offering).some((tab) => tab.slug === params.tab)
+            ? null
+            : redirect(offering.path);
+        },
+      },
+    ],
+  },
+];

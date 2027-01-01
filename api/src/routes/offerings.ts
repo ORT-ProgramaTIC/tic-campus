@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import type { Db } from "../db/client.js";
+import { excusedRuns, readExams } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import { actorFrom, capabilitiesFor, NONE } from "../offerings/access.js";
 import {
@@ -7,12 +8,17 @@ import {
   listMine,
   resolveBySlug,
 } from "../offerings/catalog.js";
-import { homeContent, readableArticle } from "../offerings/content.js";
+import { readTimetable } from "../offerings/timetable.js";
+import {
+  findable,
+  homeContent,
+  readableArticle,
+} from "../offerings/content.js";
 
 /**
  * The public face of an offering (F6, F32).
  *
- * All four routes are mounted whether or not a login is configured: campus's
+ * All five routes are mounted whether or not a login is configured: campus's
  * content is public (F4), and `/mine` answers 401 rather than 404 because the
  * session middleware is what refuses it — an unconfigured client secret makes
  * `/api/auth/*` disappear, not these.
@@ -65,6 +71,30 @@ export function createOfferingRoutes(
     })();
   });
 
+  /** What the search looks in (F57). Public: only what anybody may read. */
+  router.get("/findable", (_req, res, next) => {
+    findable(db).then((all) => res.status(200).json(all), next);
+  });
+
+  /** Which activities are exams (F58). Public: a course's Home says so. */
+  router.get("/exams", (_req, res, next) => {
+    readExams(db).then((all) => res.status(200).json(all), next);
+  });
+
+  router.get("/mine/excused", guard, (req, res, next) => {
+    excusedRuns(db, req.session!.record.userId).then(
+      (all) => res.status(200).json(all),
+      next,
+    );
+  });
+
+  /** The week's classes (F61). Public; signed in, it says which are one's own. */
+  router.get("/timetable", maybeSession, (req, res, next) => {
+    const record = req.session?.record;
+    const actor = record ? actorFrom(record.userId, record.claims) : null;
+    readTimetable(db, actor).then((all) => res.status(200).json(all), next);
+  });
+
   // Ahead of `/:year/:subject/:offering`, which would otherwise match `/mine`
   // as a year and answer 400 for it. Express routes in mount order.
   router.get("/mine", guard, (req, res, next) => {
@@ -79,6 +109,15 @@ export function createOfferingRoutes(
         next(cause);
       }
     })();
+  });
+
+  router.get("/managed", guard, (req, res, next) => {
+    const { record } = req.session!;
+    const actor = actorFrom(record.userId, record.claims);
+    listMine(db, actor, undefined, true).then(
+      (all) => res.status(200).json(all),
+      next,
+    );
   });
 
   /**

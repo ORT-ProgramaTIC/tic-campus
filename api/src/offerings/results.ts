@@ -158,7 +158,7 @@ export async function listActivities(
       scaleId: offeringArticle.offeringScaleId,
       dueAt: offeringArticle.dueAt,
       resultsPublishedAt: offeringArticle.resultsPublishedAt,
-      position: offeringArticle.position,
+      position: article.position,
     })
     .from(offeringArticle)
     .innerJoin(article, eq(article.id, offeringArticle.articleId))
@@ -168,7 +168,7 @@ export async function listActivities(
         isNotNull(offeringArticle.valueType),
       ),
     )
-    .orderBy(offeringArticle.position);
+    .orderBy(article.position);
   const covers = await readCovers(db, homeId);
   // `valueType` is nullable in the schema and not in an Activity: the `where`
   // above is what narrows it, and TypeScript cannot see that.
@@ -445,7 +445,7 @@ export async function myResults(
       value: current.value,
       scaleLevel: offeringScaleLevel.name,
       feedback: current.feedback,
-      position: offeringArticle.position,
+      position: article.position,
     })
     .from(current)
     .innerJoin(
@@ -464,7 +464,7 @@ export async function myResults(
       eq(offeringScaleLevel.id, current.scaleLevelId),
     )
     .where(eq(current.studentId, studentId))
-    .orderBy(offeringArticle.position);
+    .orderBy(article.position);
   // The ids alone, unfiltered: a covered activity whose marks are not published
   // yet is an id this student can do nothing with, and the redo's own title
   // already says what it is a redo *of*. F24's rule is about results, and there

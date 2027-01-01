@@ -78,7 +78,7 @@ async function main() {
     "POSTGRES_DB=tic_auth",
     "-p",
     `127.0.0.1:${PORT}:5432`,
-    "postgres:17",
+    "postgres:18",
   );
   // A real query, not `pg_isready`: postgres answers that from the temporary
   // server it runs during init and then shuts down, and a client that connects
@@ -214,7 +214,6 @@ async function main() {
     "PUT",
     `${home}/articles/${created.body.id ?? created.body.article?.id}`,
     {
-      position: 0,
       offeringGroupId: setup.body.groups[0].id,
       offeringTermId: setup.body.terms[0].id,
       valueType: "numeric",
