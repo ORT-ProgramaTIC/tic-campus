@@ -158,7 +158,10 @@ function Facts({
   if (article.activityId)
     tags.push(
       exam
-        ? ["Examen", "bg-onyx text-white"]
+        ? [
+            exams!.get(article.activityId)!.length ? "Recuperatorio" : "Examen",
+            "bg-onyx text-white",
+          ]
         : ["Actividad", "bg-lilac-100 text-lilac-700"],
     );
   if (article.optional) tags.push(["Opcional", "bg-sky-50 text-sky-700"]);

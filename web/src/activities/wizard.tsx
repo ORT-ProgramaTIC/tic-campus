@@ -8,7 +8,7 @@ import {
   gradingQuery,
   programQuery,
   useCreateActivity,
-  useMakeExam,
+  useSaveExam,
   useSaveGrading,
   useSaveInstructions,
 } from "../api/queries.ts";
@@ -28,6 +28,7 @@ import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
 import { dueLabel, examLabel, toInstant, today } from "./dates.ts";
 import {
+  CoversField,
   GradingFields,
   NOT_MARKED,
   TeamFields,
@@ -35,6 +36,7 @@ import {
   examGrading,
   gradingLabel,
   revisionsLabel,
+  useCoverable,
 } from "./fields.tsx";
 import { useInstructions } from "./instructions.tsx";
 import { FIELD, PRIMARY, SECONDARY } from "./ui.ts";
@@ -67,6 +69,8 @@ interface Draft {
   studentsForm: boolean;
   /** As typed; empty is no maximum. */
   maxSize: string;
+  /** What a recuperatorio replaces; null is no such thing. */
+  covers: number[] | null;
   resources: RepoResource[];
   /** Null follows the suggestion, until somebody types one. */
   slug: string | null;
@@ -88,6 +92,7 @@ const blank = (year: string): Draft => ({
   kind: "individual",
   studentsForm: false,
   maxSize: "",
+  covers: null,
   resources: [],
   slug: null,
   due: "",
@@ -215,7 +220,7 @@ function Wizard({
   const subjectId = offerings[0].subjectId;
   const instructions = useSaveInstructions(subjectId);
   const saveGrading = useSaveGrading(subjectId);
-  const makeExam = useMakeExam(subjectId);
+  const makeExam = useSaveExam(subjectId);
   /** Created, and the rest not saved: only that is left to do. */
   const [made, setMade] = useState<number | null>(null);
   const pending =
@@ -246,7 +251,15 @@ function Wizard({
     .filter((id) =>
       offerings.some((one) => one.offeringId === id && one.marks),
     );
+  const coverable = useCoverable(all, offerings);
   const units = program.filter((one) => one.year === Number(year));
+  /** A recuperatorio is for a course that had what it replaces. */
+  const runsAny = (covers: number[], { offeringId }: MyOffering) =>
+    all.some(
+      (one) =>
+        covers.includes(one.id) &&
+        one.runs.some((run) => run.offering_id === offeringId),
+    );
   const leaving = useUnsaved(draft !== initial);
 
   const save = async (published_at: string | null) => {
@@ -274,7 +287,12 @@ function Wizard({
           })
         ).id;
       setMade(activityId);
-      if (exam) await makeExam.mutateAsync(activityId);
+      if (exam) {
+        await makeExam.mutateAsync({
+          activityId,
+          covers: draft.covers ?? [],
+        });
+      }
       // First, because saving it twice is harmless.
       if (grading.type && marked.length > 0) {
         await saveGrading.mutateAsync({
@@ -323,6 +341,7 @@ function Wizard({
             <ActivityStep
               exam={exam}
               alike={alike}
+              coverable={exam ? (coverable ?? []) : []}
               all={all}
               year={year}
               draft={draft}
@@ -359,7 +378,11 @@ function Wizard({
           {at === "Cursos" && (
             <CoursesStep
               exam={exam}
-              offerings={offerings}
+              offerings={
+                draft.covers
+                  ? offerings.filter((one) => runsAny(draft.covers!, one))
+                  : offerings
+              }
               grading={marked.length > 0 ? grading : null}
               draft={draft}
               setDraft={setDraft}
@@ -511,6 +534,7 @@ function Steps({
 function ActivityStep({
   exam,
   alike,
+  coverable,
   all,
   year,
   draft,
@@ -518,6 +542,8 @@ function ActivityStep({
 }: {
   exam: boolean;
   alike: Activity[];
+  /** What a recuperatorio could replace. */
+  coverable: Activity[];
   all: Activity[];
   year: string;
   draft: Draft;
@@ -611,6 +637,31 @@ function ActivityStep({
           className={FIELD}
         />
       </label>
+      {coverable.length > 0 && (
+        <Toggle
+          label="Tipo"
+          options={[
+            { value: "first", label: "Examen" },
+            { value: "retake", label: "Recuperatorio" },
+          ]}
+          value={draft.covers ? "retake" : "first"}
+          onChange={(value) =>
+            setDraft({
+              ...draft,
+              covers: value === "retake" ? [] : null,
+              courses: [],
+            })
+          }
+        />
+      )}
+      {draft.covers && (
+        <CoversField
+          options={coverable}
+          value={draft.covers}
+          // Which courses can have it depends on these.
+          onChange={(covers) => setDraft({ ...draft, covers, courses: [] })}
+        />
+      )}
     </div>
   );
 }
@@ -831,6 +882,17 @@ function ReviewStep({
   const rows: [string, ReactNode][] = [
     ["Título", draft.title],
     ["Versión", draft.version],
+    ...(draft.covers
+      ? [
+          [
+            "Recupera",
+            all
+              .filter((one) => draft.covers!.includes(one.id))
+              .map((one) => one.title)
+              .join("\n"),
+          ] as [string, ReactNode],
+        ]
+      : []),
     ["Unidad", unit],
     exam
       ? ["Temario", written ? "Escrito" : "Vacío"]

@@ -48,7 +48,12 @@ import {
   readRunMarks,
   saveRunMark,
 } from "../dist/offerings/run-marks.js";
-import { examIds, makeExam } from "../dist/library/exams.js";
+import {
+  excusedRuns,
+  readExams,
+  saveExam,
+  setExamStudents,
+} from "../dist/library/exams.js";
 import { readGrading, writeGrading } from "../dist/library/grading.js";
 import {
   checkMaterial,
@@ -1086,7 +1091,12 @@ test(
       const marked = await readRunMarks(db, ids.current, run.id);
       assert.ok(marked.publishedAt);
       assert.deepEqual(marked.marks, [
-        { studentId: ids.student, value: 8.2, feedback: "Bien" },
+        {
+          studentId: ids.student,
+          value: 8.2,
+          absent: false,
+          feedback: "Bien",
+        },
       ]);
       await assert.rejects(mark(7, 999999), { code: "not_found" });
       await assert.rejects(mark(7, ids.student, 999999), { code: "not_found" });
@@ -1219,12 +1229,14 @@ test(
       assert.deepEqual(admin.items, [], "an admin is of no course");
 
       // An exam (F58) is an activity somebody said is one.
-      await assert.rejects(makeExam(db, ids.subject + 9999, activity.id), {
+      await assert.rejects(saveExam(db, ids.subject + 9999, activity.id, []), {
         status: 404,
       });
-      await makeExam(db, ids.subject, activity.id);
-      await makeExam(db, ids.subject, activity.id);
-      assert.deepEqual(await examIds(db), [activity.id]);
+      await saveExam(db, ids.subject, activity.id, []);
+      await saveExam(db, ids.subject, activity.id, []);
+      assert.deepEqual(await readExams(db), [
+        { activityId: activity.id, covers: [] },
+      ]);
       assert.deepEqual(await kinds(), [
         "announcement",
         "exam",
@@ -1265,6 +1277,70 @@ test(
       );
       await deleteRedo(db, homeId, ids.student, again.redos[0].id);
       assert.equal((await mine()).year.final, 8);
+
+      // A recuperatorio that is an exam: its mark stands for what it covers.
+      const retake = await one(
+        `insert into activity (subject_id, title, slug, kind)
+         values ($1, 'Recuperatorio', 'recu', 'individual') returning id`,
+        [ids.subject],
+      );
+      const rerun = await one(
+        `insert into activity_run (activity_id, subject_id, offering_id, published_at)
+         values ($1, $2, $3, now()) returning id`,
+        [retake.id, ids.subject, ids.current],
+      );
+      await grade({ runId: rerun.id, type: "numeric", compulsory: false });
+      await saveExam(db, ids.subject, retake.id, [activity.id]);
+      await assert.rejects(
+        saveExam(db, ids.subject, activity.id, [retake.id]),
+        { code: "invalid_body" },
+        "no chains",
+      );
+      const sit = (more, runId = rerun.id) =>
+        saveRunMark(db, ids.current, runId, ids.student, ids.teacher, {
+          value: null,
+          feedback: "",
+          ...more,
+        });
+      assert.equal((await mine()).year.final, 8, "not sat yet");
+      await sit({ value: 3 });
+      const sat = await mine();
+      assert.deepEqual(
+        [sat.year.final, sat.year.passed.total, sat.redos[0].covers],
+        [3, 1, [run.id]],
+        "replaced, and not one more",
+      );
+      await setSection(db, homeId, "marks", true);
+      assert.equal((await own()).year.final, 8, "its mark is not out");
+      await publishRunMarks(db, ids.current, rerun.id, true);
+      assert.equal((await own()).year.final, 3);
+      await sit({ absent: true });
+      const away = await mine();
+      assert.equal(away.year.final, 8, "who was absent keeps what they had");
+      assert.equal(
+        away.marks.find((one) => one.runId === rerun.id).absent,
+        true,
+      );
+      await sit({ absent: true }, run.id);
+      assert.equal((await mine()).year.final, 1, "absent from an exam is a 1");
+      await sit({ value: 8.2 }, run.id);
+
+      const sitters = (students, runId = rerun.id) =>
+        setExamStudents(db, ids.current, runId, students);
+      await assert.rejects(sitters([ids.student], run.id), { status: 404 });
+      await assert.rejects(sitters([999999]), { code: "invalid_body" });
+      await sitters([ids.student]);
+      assert.deepEqual(await excusedRuns(db, ids.student), []);
+      await svc.query("update campus.exam_students set students = '{999999}'");
+      assert.deepEqual(await excusedRuns(db, ids.student), [rerun.id]);
+      await sitters(null);
+      assert.deepEqual(await excusedRuns(db, ids.student), []);
+      await sit({});
+      await grade({ runId: rerun.id, type: null, compulsory: false });
+      await setSection(db, homeId, "marks", false);
+      await root.query("delete from activity_run where id = $1", [rerun.id]);
+      await root.query("delete from activity where id = $1", [retake.id]);
+
       await setMarksWeight(db, homeId, 100);
       await assert.rejects(setMarksWeight(db, homeId, 101), /porcentaje/);
       await mark(null);

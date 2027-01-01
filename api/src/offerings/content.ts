@@ -18,7 +18,7 @@ import { offeringArticle } from "../db/schema/offering-article.js";
 import { offeringHome, type HomeLink } from "../db/schema/offering-home.js";
 import { redoCovers } from "../db/schema/redo-covers.js";
 import { result } from "../db/schema/result.js";
-import { examIds } from "../library/exams.js";
+import { readExams } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import { readMaterial, type Material } from "../library/material.js";
 import { readProgram } from "../library/program.js";
@@ -218,7 +218,7 @@ export async function findable(db: Db): Promise<Findable[]> {
     (one.sections ?? DEFAULT_SECTIONS).includes("links"),
   );
   const [exams, uses, cards] = await Promise.all([
-    examIds(db),
+    readExams(db),
     usesOf(db, [...subjectOf.keys()]),
     db
       .selectDistinct({
@@ -253,7 +253,7 @@ export async function findable(db: Db): Promise<Findable[]> {
         kind:
           use.activityId === null
             ? "article"
-            : exams.includes(use.activityId)
+            : exams.some((one) => one.activityId === use.activityId)
               ? "exam"
               : "activity",
         title: use.title,

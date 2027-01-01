@@ -26,14 +26,14 @@ test("a course's marks as a spreadsheet", () => {
           { runId: 1, value: 4.5 },
           { runId: 2, value: 1 },
         ],
-        redos: [{ title: "Recu", value: 7, covers: [1] }],
+        redos: [{ runId: null, title: "Recu", value: 7, covers: [1] }],
         year,
       },
       {
         name: "Gael",
         surname: null,
         enrolled: false,
-        marks: [],
+        marks: [{ runId: 1, value: 1, absent: true }],
         redos: [],
         year: {
           ...year,
@@ -49,7 +49,7 @@ test("a course's marks as a spreadsheet", () => {
   assert.deepEqual(csv.split("\r\n"), [
     '\uFEFFEstudiante;"TP ""1""; Modelado";\'=SELECT;Joins (sin publicar);Recuperatorios;De clase;Con nota;Promedio;Obligatorias;Final',
     'Alumne, Cami;4,5;Hecha;;"Recu: 7 (TP ""1""; Modelado)";1 de 2;7,5;6,25;Faltan;4',
-    "Gael (ya no cursa);;No hecha;;;;;;;",
+    "Gael (ya no cursa);Ausente;No hecha;;;;;;;",
     "",
   ]);
 });

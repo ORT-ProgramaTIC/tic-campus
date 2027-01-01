@@ -109,7 +109,7 @@ Every item, in order.
 | F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
 | F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
 | F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
-| F58 · Exams                                                                                          | building | absences, retakes, paper                                    | below                                                           |
+| F58 · Exams                                                                                          | building | the exam paper                                              | below                                                           |
 
 ---
 
@@ -386,8 +386,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F58 · Exams
 
-- [ ] **Status:** building: creating one and what students see are built (2027-01-01). Left:
-      marking an absence, the exam as a recuperatorio, and the exam paper.
+- [ ] **Status:** building: all but the exam paper is built (2027-01-01).
 - **Decision, in short:** exams are on paper for now. One is an individual activity with no
   repo and nothing to accept, which `campus.exam` names as an exam, with its own Dashboard tab.
   Locking a room's computers down waits on which system IT will use to switch it.
@@ -395,12 +394,19 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   1. It counts as any other marked activity, and below 6 it caps the year's mark too (F55).
   2. It is always marked from 1 to 10, with a comment: no points per question.
   3. Who was absent gets a 1.
-  4. Some recuperatorios are exams with a date, not all: those are a special exam.
+  4. Some recuperatorios are exams with a date, not all: those are a special exam, which
+     names what it replaces and does not count on its own. The whole course sits it, unless
+     the teacher picks who does. Who is absent from it keeps the mark they had.
   5. It takes one school block. Students see its date and its topics in advance.
   6. The teacher can upload the paper, hidden until they publish it.
 - **How it is kept:** the run's `due_at` is when it starts; a block lasts 80 minutes, so its end
   is not stored, and one at any other hour shows only its start. Its topics are the activity's
   instructions, so it has a page in the course's Home.
+- **A recuperatorio** is an exam whose `exam.covers` has activities, of the same subject and
+  never another recuperatorio. `campus.exam_students` lists who sits it; no row is everybody.
+  Those who do not are not told of it in Inicio, the bell or Notas; its page in Home is public,
+  like the rest, and never says who sits it. One given by hand to a student (F55) stays.
+- **An absence** is `run_result.absent`: with a 1, or in a recuperatorio with no mark.
 
 ### F28 · Results API
 

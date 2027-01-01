@@ -210,20 +210,42 @@ export const findableQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
-/** The activities that are exams (F58), by id. */
+/** The activities that are exams (F58), by id, with the ones each replaces: a
+ *  recuperatorio has some. */
 export const examsQuery = queryOptions({
   queryKey: ["exams"],
   queryFn: () =>
-    api<number[]>("GET", "/api/offerings/exams").then((all) => new Set(all)),
+    api<{ activityId: number; covers: number[] }[]>(
+      "GET",
+      "/api/offerings/exams",
+    ).then((all) => new Map(all.map((one) => [one.activityId, one.covers]))),
 });
 
-export function useMakeExam(subjectId: number) {
+/** The runs of recuperatorios that others of the caller's courses sit. */
+export const excusedQuery = queryOptions({
+  queryKey: ["excused"],
+  queryFn: () =>
+    api<number[]>("GET", "/api/offerings/mine/excused").then(
+      (all) => new Set(all),
+    ),
+});
+
+export function useSaveExam(subjectId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (activityId: number) =>
-      api("PUT", `/api/subjects/${subjectId}/exams/${activityId}`),
+    mutationFn: ({
+      activityId,
+      covers,
+    }: {
+      activityId: number;
+      covers: number[];
+    }) =>
+      api("PUT", `/api/subjects/${subjectId}/exams/${activityId}`, { covers }),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: examsQuery.queryKey }),
+      Promise.all([
+        client.invalidateQueries({ queryKey: examsQuery.queryKey }),
+        client.invalidateQueries({ queryKey: COURSE_MARKS }),
+      ]),
   });
 }
 
@@ -633,7 +655,10 @@ export function useCourseMarksChange(offeringId: number) {
     }: {
       method: "POST" | "PUT" | "DELETE";
       path: string;
-      body?: { weight: number } | Omit<Redo, "id">;
+      body?:
+        | { weight: number }
+        | { students: number[] | null }
+        | Omit<Redo, "id" | "runId">;
     }) => api(method, `/api/homes/${offeringId}/${path}`, body),
     onSuccess: () =>
       client.invalidateQueries({

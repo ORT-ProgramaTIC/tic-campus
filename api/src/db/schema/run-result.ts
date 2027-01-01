@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   numeric,
@@ -27,6 +28,9 @@ export const runResult = campus.table(
     /** 1 to 10, or 1 done and 0 not done. Null is a comment with no mark yet,
      *  or a mark taken back. */
     value: numeric("value", { precision: 4, scale: 2, mode: "number" }),
+    /** Did not sit the exam (F58): a 1, and no value in a recuperatorio, so
+     *  what it covers stands. */
+    absent: boolean("absent").notNull().default(false),
     feedback: text("feedback").notNull(),
     recordedBy: integer("recorded_by")
       .notNull()

@@ -5,9 +5,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   activitiesQuery,
   articlesQuery,
+  examsQuery,
   gradingQuery,
   useActivityChange,
   useOfferings,
+  useSaveExam,
   useSaveGrading,
 } from "../api/queries.ts";
 import type {
@@ -32,6 +34,7 @@ import {
   toLocal,
 } from "./dates.ts";
 import {
+  CoversField,
   GradingFields,
   NOT_MARKED,
   TeamFields,
@@ -39,6 +42,7 @@ import {
   examGrading,
   gradingLabel,
   revisionsLabel,
+  useCoverable,
 } from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
 import { examState, stateOf } from "./versions.ts";
@@ -85,7 +89,12 @@ export function ActivityPage({
       {activity && articles.data && (
         // Another activity starts with its forms closed.
         <div key={id} className="space-y-4">
-          <Details exam={exam} activity={activity} />
+          <Details
+            exam={exam}
+            activity={activity}
+            all={data!}
+            offerings={offerings}
+          />
           <Instructions
             exam={exam}
             activity={activity}
@@ -104,7 +113,18 @@ export function ActivityPage({
   );
 }
 
-function Details({ exam, activity }: { exam: boolean; activity: Activity }) {
+function Details({
+  exam,
+  activity,
+  all,
+  offerings,
+}: {
+  exam: boolean;
+  activity: Activity;
+  all: Activity[];
+  offerings: MyOffering[];
+}) {
+  const covers = useQuery(examsQuery).data?.get(activity.id) ?? [];
   const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
   const [repo] = activity.resources;
@@ -112,33 +132,45 @@ function Details({ exam, activity }: { exam: boolean; activity: Activity }) {
   const accepted = activity.runs.some((run) =>
     run.groups.some((group) => group.accepted_at),
   );
-  const rows: [string, ReactNode][] = [
-    [
-      "Modalidad",
-      activity.kind === "individual"
-        ? "Individual"
-        : [
-            "En equipos",
-            activity.students_form_teams
-              ? "los arman estudiantes"
-              : "los arma docente",
-            activity.max_team_size && `hasta ${activity.max_team_size}`,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-    ],
-    [
-      "Repositorio",
-      repo ? (
-        <>
-          {repo.template ?? "Repo vacío"} ·{" "}
-          <span className="font-mono">{activity.slug}</span>
-        </>
-      ) : (
-        "Sin repo"
-      ),
-    ],
-  ];
+  const rows: [string, ReactNode][] = exam
+    ? covers.length
+      ? [
+          [
+            "Recupera",
+            all
+              .filter((one) => covers.includes(one.id))
+              .map((one) => one.title)
+              .join("\n"),
+          ],
+        ]
+      : []
+    : [
+        [
+          "Modalidad",
+          activity.kind === "individual"
+            ? "Individual"
+            : [
+                "En equipos",
+                activity.students_form_teams
+                  ? "los arman estudiantes"
+                  : "los arma docente",
+                activity.max_team_size && `hasta ${activity.max_team_size}`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+        ],
+        [
+          "Repositorio",
+          repo ? (
+            <>
+              {repo.template ?? "Repo vacío"} ·{" "}
+              <span className="font-mono">{activity.slug}</span>
+            </>
+          ) : (
+            "Sin repo"
+          ),
+        ],
+      ];
 
   return (
     <section className={CARD}>
@@ -159,11 +191,14 @@ function Details({ exam, activity }: { exam: boolean; activity: Activity }) {
         <DetailsForm
           exam={exam}
           activity={activity}
+          covers={covers}
+          all={all}
+          offerings={offerings}
           close={() => setEditing(false)}
         />
       ) : (
         <>
-          {!exam && (
+          {rows.length > 0 && (
             <dl className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
               {rows.map(([label, value]) => (
                 <div key={label} className="gap-4 px-4 py-3 sm:flex">
@@ -221,10 +256,17 @@ function Details({ exam, activity }: { exam: boolean; activity: Activity }) {
 function DetailsForm({
   exam,
   activity,
+  covers: before,
+  all,
+  offerings,
   close,
 }: {
   exam: boolean;
   activity: Activity;
+  /** What it replaces, if it is a recuperatorio. */
+  covers: number[];
+  all: Activity[];
+  offerings: MyOffering[];
   close: () => void;
 }) {
   const [draft, setDraft] = useState({
@@ -234,11 +276,17 @@ function DetailsForm({
     maxSize: String(activity.max_team_size ?? ""),
     resources: activity.resources,
   });
+  const [covers, setCovers] = useState(before);
+  const coverable = useCoverable(all, offerings, before);
   const change = useActivityChange();
-  const save = (event: FormEvent) => {
+  const saveExam = useSaveExam(activity.subject_id);
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    change.mutate(
-      {
+    try {
+      if (covers !== before) {
+        await saveExam.mutateAsync({ activityId: activity.id, covers });
+      }
+      await change.mutateAsync({
         method: "PATCH",
         path: `/activities/${activity.id}`,
         body: {
@@ -250,13 +298,15 @@ function DetailsForm({
             max_team_size: draft.maxSize ? Number(draft.maxSize) : null,
           }),
         },
-      },
-      { onSuccess: close },
-    );
+      });
+    } catch {
+      return; // Each one's `error` is on screen.
+    }
+    close();
   };
 
   return (
-    <form onSubmit={save} className="mt-4 space-y-5">
+    <form onSubmit={(event) => void save(event)} className="mt-4 space-y-5">
       <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
         <label className="block text-sm font-medium">
           Título
@@ -300,8 +350,15 @@ function DetailsForm({
           onChange={(resources) => setDraft({ ...draft, resources })}
         />
       )}
+      {before.length > 0 && coverable && (
+        <CoversField options={coverable} value={covers} onChange={setCovers} />
+      )}
+      {saveExam.error && <Problem error={saveExam.error} />}
       {change.error && <Problem error={change.error} />}
-      <FormButtons pending={change.isPending} close={close} />
+      <FormButtons
+        pending={change.isPending || saveExam.isPending}
+        close={close}
+      />
     </form>
   );
 }
@@ -340,6 +397,7 @@ function Courses({
   const everyone = useOfferings();
   const { subjectId } = offerings[0];
   const gradings = useQuery(gradingQuery(subjectId));
+  const retake = !!useQuery(examsQuery).data?.get(activity.id)?.length;
   const gradingOf = (runId: number) =>
     gradings.data?.find((one) => one.runId === runId) ?? NOT_MARKED;
   // A run's id, or "new".
@@ -409,6 +467,15 @@ function Courses({
                         className={LINK}
                       >
                         {people}
+                      </Link>
+                    )}
+                    {retake && marks && gradingOf(run.id).type && (
+                      <Link
+                        to={`estudiantes/${run.offering_id}`}
+                        aria-label={`Estudiantes de ${name}`}
+                        className={LINK}
+                      >
+                        Estudiantes
                       </Link>
                     )}
                     {marks && gradingOf(run.id).type && (

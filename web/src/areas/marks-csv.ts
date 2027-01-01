@@ -20,11 +20,14 @@ export function marksCsv({ activities, students }: CourseMarks): string {
       "Final",
     ],
     ...students.map((student) => {
-      const { year, marks, redos } = student;
+      const { year, marks } = student;
+      const redos = student.redos.filter((one) => one.runId === null);
       return [
         surnameFirst(student) + (student.enrolled ? "" : " (ya no cursa)"),
         ...activities.map(({ runId, type, published }) => {
-          const value = marks.find((one) => one.runId === runId)?.value ?? null;
+          const mark = marks.find((one) => one.runId === runId);
+          if (mark?.absent) return "Ausente";
+          const value = mark?.value ?? null;
           if (type === "numeric") return formatMark(value);
           if (value === null && !published) return "";
           return value === 1 ? "Hecha" : "No hecha";

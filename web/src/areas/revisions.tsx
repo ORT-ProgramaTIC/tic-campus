@@ -9,6 +9,7 @@ import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "../activities/ui.ts";
 import { surnameFirst } from "../activities/versions.ts";
 import {
   activitiesQuery,
+  examsQuery,
   courseMarksQuery,
   myActivitiesQuery,
   ownMarksQuery,
@@ -400,6 +401,7 @@ function Pending({
   const registry = useQuery(activitiesQuery).data?.find(
     (one) => one.id === activity.activityId,
   );
+  const exam = useQuery(examsQuery).data?.has(activity.activityId);
   const run = registry?.runs.find((one) => one.id === revision.runId);
   const group = run?.groups.find((one) =>
     one.members.some((member) => member.user_id === revision.requestedBy),
@@ -440,6 +442,9 @@ function Pending({
                   run={run}
                   student={student}
                   type={activity.type}
+                  exam={
+                    exam ? (activity.covers ? "retake" : "first") : undefined
+                  }
                   before={mark && { ...mark, studentId: student.id }}
                 >
                   <Link

@@ -18,7 +18,7 @@ import {
   directoryEnrollment,
 } from "../db/schema/directory.js";
 import { offeringHome } from "../db/schema/offering-home.js";
-import { exam } from "../db/schema/exam.js";
+import { exam, examStudents } from "../db/schema/exam.js";
 import { runGrading } from "../db/schema/run-grading.js";
 import { runResult } from "../db/schema/run-result.js";
 import { runRevision } from "../db/schema/run-revision.js";
@@ -115,7 +115,17 @@ export async function myNotifications(
             isNotNull(article.publishedVersionId),
           ),
         )
-        .where(and(inWindow(directoryActivityRun.publishedAt), mine)),
+        .where(
+          and(
+            inWindow(directoryActivityRun.publishedAt),
+            mine,
+            // A recuperatorio that others sit.
+            sql`not exists (
+              select 1 from ${examStudents}
+              where ${examStudents.runId} = ${directoryActivityRun.id}
+                and not ${userId} = any(${examStudents.students}))`,
+          ),
+        ),
       db
         .select({
           ...common,

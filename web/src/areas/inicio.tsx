@@ -20,6 +20,7 @@ import {
   articlesQuery,
   courseMarksQuery,
   examsQuery,
+  excusedQuery,
   myActivitiesQuery,
   offeringQuery,
   useMe,
@@ -77,12 +78,14 @@ export function Inicio() {
   });
 
   const exams = useQuery(examsQuery);
+  const excused = useQuery({ ...excusedQuery, enabled: studied.length > 0 });
   const announcements = useQuery(announcementsQuery);
   const posts = taught.length > 0 || !!me?.roles.includes("admin");
 
   const reads = [
     offerings,
     exams,
+    excused,
     announcements,
     own,
     all,
@@ -95,7 +98,9 @@ export function Inicio() {
   if (reads.some((one) => one.isLoading)) return null;
 
   const now = new Date();
-  const studying = runsIn(own.data ?? [], idsOf(studied));
+  const studying = runsIn(own.data ?? [], idsOf(studied)).filter(
+    ({ run }) => !excused.data?.has(run.id),
+  );
   const teaching = runsIn(all.data ?? [], idsOf(taught));
 
   /** Its page in the course, once it has instructions. */
@@ -107,7 +112,10 @@ export function Inicio() {
   };
 
   const isExam = (id: number) => !!exams.data?.has(id);
-  const kindOf = (id: number) => (isExam(id) ? "Examen · " : "");
+  const kindOf = (id: number) => {
+    const covers = exams.data?.get(id);
+    return !covers ? "" : covers.length ? "Recuperatorio · " : "Examen · ";
+  };
 
   const dated = [
     ...studying.map(({ activity, run }) => {
@@ -244,7 +252,7 @@ export function Inicio() {
           </Tile>
         )}
         <Tile
-          title="Próximas entregas"
+          title="Próximas fechas"
           icon={CalendarClock}
           tone="bg-lilac-300"
           wide
@@ -373,7 +381,7 @@ function Tile({
   tone,
   wide = false,
   end,
-  empty = "No hay entregas.",
+  empty = "No hay fechas.",
   children,
 }: {
   title: string;

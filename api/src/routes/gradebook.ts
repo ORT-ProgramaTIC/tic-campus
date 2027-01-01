@@ -3,6 +3,7 @@ import type { YearLock } from "../config.js";
 import type { Db } from "../db/client.js";
 import { contentDisposition } from "../library/uploads.js";
 import { isUuid } from "../library/program.js";
+import { checkStudents, setExamStudents } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import {
   checkRedo,
@@ -557,6 +558,24 @@ export function createGradebookRoutes(
           req.body,
         );
         res.status(200).json({ saved: true });
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
+
+  /** Who sits a recuperatorio (F58). */
+  router.put("/:offeringId/runs/:runId/students", (req, res, next) => {
+    void (async () => {
+      try {
+        await mustWrite(req);
+        await setExamStudents(
+          db,
+          offeringIdFrom(req.params.offeringId),
+          offeringIdFrom(req.params.runId),
+          checkStudents(req.body),
+        );
+        res.status(204).end();
       } catch (cause) {
         next(cause);
       }

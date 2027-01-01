@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import type { Db } from "../db/client.js";
-import { examIds } from "../library/exams.js";
+import { excusedRuns, readExams } from "../library/exams.js";
 import { ApiError } from "../middleware/errors.js";
 import { actorFrom, capabilitiesFor, NONE } from "../offerings/access.js";
 import {
@@ -77,7 +77,14 @@ export function createOfferingRoutes(
 
   /** Which activities are exams (F58). Public: a course's Home says so. */
   router.get("/exams", (_req, res, next) => {
-    examIds(db).then((all) => res.status(200).json(all), next);
+    readExams(db).then((all) => res.status(200).json(all), next);
+  });
+
+  router.get("/mine/excused", guard, (req, res, next) => {
+    excusedRuns(db, req.session!.record.userId).then(
+      (all) => res.status(200).json(all),
+      next,
+    );
   });
 
   // Ahead of `/:year/:subject/:offering`, which would otherwise match `/mine`

@@ -11,6 +11,7 @@ import {
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { MarkingPage } from "../activities/marking.tsx";
+import { SittersPage } from "../activities/sitters.tsx";
 import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
@@ -153,6 +154,10 @@ function OneCourse() {
   return <TeamsPage offerings={useSubjectOfferings()} />;
 }
 
+function OneCourseSitters() {
+  return <SittersPage offerings={useSubjectOfferings()} />;
+}
+
 function OneCourseMarks() {
   return <MarkingPage offerings={useSubjectOfferings()} />;
 }
@@ -279,6 +284,10 @@ export const dashboardRoutes: RouteObject[] = [
           },
           { path: "examenes/nuevo", element: <NewActivity exam /> },
           { path: "examenes/:activity", element: <OneActivity exam /> },
+          {
+            path: "examenes/:activity/estudiantes/:course",
+            element: <OneCourseSitters />,
+          },
           {
             path: "examenes/:activity/cursos/:run/notas",
             element: <OneCourseMarks />,

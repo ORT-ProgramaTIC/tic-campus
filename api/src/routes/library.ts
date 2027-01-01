@@ -13,7 +13,7 @@ import {
   setArchived,
   changeCourse,
 } from "../library/articles.js";
-import { makeExam } from "../library/exams.js";
+import { checkCovers, saveExam } from "../library/exams.js";
 import { checkGrading, readGrading, writeGrading } from "../library/grading.js";
 import {
   checkMaterial,
@@ -293,7 +293,12 @@ export function createLibraryRoutes(
     void (async () => {
       try {
         const subjectId = await mustEdit(req);
-        await makeExam(db, subjectId, subjectIdFrom(req.params.activityId));
+        await saveExam(
+          db,
+          subjectId,
+          subjectIdFrom(req.params.activityId),
+          checkCovers(req.body),
+        );
         res.status(204).end();
       } catch (cause) {
         next(cause);

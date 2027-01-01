@@ -4,6 +4,7 @@ import {
   directoryActivityRun,
   directoryEnrollment,
 } from "../db/schema/directory.js";
+import { exam, examStudents } from "../db/schema/exam.js";
 import { runGrading } from "../db/schema/run-grading.js";
 import { runResult } from "../db/schema/run-result.js";
 import type { Grading } from "../library/grading.js";
@@ -15,6 +16,8 @@ import { checkMark } from "./gradebook.js";
 export interface RunMark {
   studentId: number;
   value: number | null;
+  /** From an exam (F58). */
+  absent: boolean;
   feedback: string;
 }
 
@@ -22,6 +25,8 @@ export interface RunMarks {
   type: NonNullable<Grading["type"]>;
   /** Null while students do not see them. */
   publishedAt: Date | null;
+  /** Who sits it, when it is not the whole course. */
+  students: number[] | null;
   marks: RunMark[];
 }
 
@@ -35,6 +40,7 @@ export function currentMarks(
       runId: runResult.runId,
       studentId: runResult.studentId,
       value: runResult.value,
+      absent: runResult.absent,
       feedback: runResult.feedback,
     })
     .from(runResult)
@@ -80,6 +86,21 @@ export async function saveRunMark(
       .for("share");
     if (!grading) throw notMarked();
     const mark = checkRunMark(raw, grading.type as RunMarks["type"]);
+    if (mark.absent) {
+      const [sat] = await tx
+        .select({ covers: exam.covers })
+        .from(exam)
+        .innerJoin(
+          directoryActivityRun,
+          eq(directoryActivityRun.activityId, exam.activityId),
+        )
+        .where(eq(directoryActivityRun.id, runId));
+      if (!sat) {
+        throw new ApiError(400, "invalid_body", "Solo se falta a un examen.");
+      }
+      // With no mark, what a recuperatorio covers stands.
+      mark.value = sat.covers.length > 0 ? null : 1;
+    }
     const [enrolled] = await tx
       .select({ id: directoryEnrollment.studentId })
       .from(directoryEnrollment)
@@ -131,8 +152,10 @@ async function gradingOf(
     .select({
       type: runGrading.type,
       publishedAt: runGrading.resultsPublishedAt,
+      students: examStudents.students,
     })
     .from(runGrading)
+    .leftJoin(examStudents, eq(examStudents.runId, runGrading.runId))
     .innerJoin(
       directoryActivityRun,
       and(
@@ -148,8 +171,12 @@ async function gradingOf(
 export function checkRunMark(
   raw: unknown,
   type: RunMarks["type"],
-): Pick<RunMark, "value" | "feedback"> {
-  const { value, feedback } = (raw ?? {}) as Record<string, unknown>;
+): Omit<RunMark, "studentId"> {
+  const {
+    value,
+    feedback,
+    absent = false,
+  } = (raw ?? {}) as Record<string, unknown>;
   if (typeof feedback !== "string" || feedback.length > 2000) {
     throw new ApiError(
       400,
@@ -157,11 +184,17 @@ export function checkRunMark(
       "El comentario es un texto de hasta 2000 letras.",
     );
   }
-  if (value === null) return { value, feedback: feedback.trim() };
+  if (typeof absent !== "boolean" || (absent && type === "done")) {
+    throw new ApiError(400, "invalid_body", "`absent` no es válido.");
+  }
+  if (absent || value === null) {
+    return { value: null, absent, feedback: feedback.trim() };
+  }
   if (type === "done" && value !== 0 && value !== 1) {
     throw new ApiError(400, "invalid_body", "Es hecha o no hecha.");
   }
   return {
+    absent,
     value: type === "done" ? (value as number) : checkMark(value),
     feedback: feedback.trim(),
   };

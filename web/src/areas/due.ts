@@ -56,10 +56,15 @@ export const toMark = (
         c.activities.some((a) => a.runId === one.run.id && !a.published),
       );
       if (!course) return [];
+      const sitters = course.activities.find(
+        (a) => a.runId === one.run.id,
+      )?.students;
       const marked = course.students.filter((student) =>
-        student.marks.some((m) => m.runId === one.run.id && m.value !== null),
+        student.marks.some(
+          (m) => m.runId === one.run.id && (m.value !== null || m.absent),
+        ),
       ).length;
-      return [{ ...one, marked, total: course.students.length }];
+      return [{ ...one, marked, total: (sitters ?? course.students).length }];
     })
     .sort(byDue);
 

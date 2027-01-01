@@ -169,8 +169,12 @@ export function ActivityList({
                         </Link>
                       </span>
                       <span className="min-w-0 flex-1 text-ink-muted sm:w-48 sm:flex-none">
-                        {!exam &&
-                          (one.kind === "team" ? "En equipos" : "Individual")}
+                        {exam
+                          ? exams.data.get(one.id)!.length > 0 &&
+                            "Recuperatorio"
+                          : one.kind === "team"
+                            ? "En equipos"
+                            : "Individual"}
                         <span className="block wrap-break-word">
                           {unitOf(one.id)}
                         </span>

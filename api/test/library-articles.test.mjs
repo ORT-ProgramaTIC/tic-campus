@@ -140,11 +140,23 @@ test("only a done / not done activity can be compulsory", () => {
 
 test("a mark is what its activity takes, and may be only a comment", () => {
   const mark = (value, type) => checkRunMark({ value, feedback: " a " }, type);
-  assert.deepEqual(mark(7.5, "numeric"), { value: 7.5, feedback: "a" });
-  assert.deepEqual(mark(0, "done"), { value: 0, feedback: "a" });
+  assert.deepEqual(mark(7.5, "numeric"), {
+    value: 7.5,
+    absent: false,
+    feedback: "a",
+  });
+  assert.deepEqual(mark(0, "done"), {
+    value: 0,
+    absent: false,
+    feedback: "a",
+  });
   assert.equal(mark(null, "done").value, null);
   assert.throws(() => mark(0, "numeric"), /1 a 10/);
   assert.throws(() => mark(7, "done"), /hecha/);
   assert.throws(() => mark(undefined, "numeric"), /número/);
   assert.throws(() => checkRunMark({ value: 7 }, "numeric"), /comentario/);
+  const away = (type) =>
+    checkRunMark({ value: 7, absent: true, feedback: "" }, type);
+  assert.equal(away("numeric").value, null, "the mark is not the client's");
+  assert.throws(() => away("done"), /absent/);
 });
