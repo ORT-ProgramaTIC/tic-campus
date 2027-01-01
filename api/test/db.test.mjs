@@ -15,6 +15,7 @@ import {
 import { capabilitiesFor, NONE } from "../dist/offerings/access.js";
 import {
   activeHome,
+  findable,
   homeContent,
   readableArticle,
   removeUse,
@@ -826,6 +827,19 @@ test(
          from campus.material where id = $1 returning id`,
           [one.id],
         );
+        const cards = async () =>
+          (await findable(db))
+            .filter((row) => row.kind === "material")
+            .map((row) => [row.title, row.offerings])
+            .sort();
+        assert.deepEqual(await cards(), [
+          ["Dos", [ids.current]],
+          ["Uno", [ids.current]],
+        ]);
+        const { homeId } = await activeHome(db, ids.current);
+        await setSection(db, homeId, "links", false);
+        assert.deepEqual(await cards(), [], "its tab is hidden");
+        await setSection(db, homeId, "links", true);
         await assert.rejects(write([{ ...one, id: past }]), { status: 400 });
         await assert.rejects(deleteMaterial(db, ids.subject, past), {
           status: 404,
@@ -975,6 +989,20 @@ test(
       await assert.rejects(flag({ isNew: true }, ids.pastYear));
       await assert.rejects(flag({ publishedAt: null }), { status: 400 });
 
+      // The search (F57) has what anybody may read, once.
+      const search = async (slug) =>
+        (await findable(db)).filter((one) => one.slug === slug);
+      assert.deepEqual(await search(found.slug), [
+        {
+          kind: "activity",
+          title: "TP uno",
+          subtitle: "",
+          offerings: [ids.current],
+          slug: found.slug,
+          url: null,
+        },
+      ]);
+
       // On the course's page for anybody, once its run is out.
       const shown = async () =>
         (await homeContent(db, ids.current, ids.subject, NONE)).articles.find(
@@ -989,6 +1017,7 @@ test(
         [activity.id],
       );
       assert.equal(await shown(), undefined);
+      assert.deepEqual(await search(found.slug), [], "not out yet");
       assert.equal(await read(), null);
 
       const second = await write({

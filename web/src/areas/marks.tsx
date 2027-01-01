@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import {
@@ -6,14 +7,15 @@ import {
   useCourseMarksChange,
   useSetSection,
 } from "../api/queries.ts";
-import type { MyOffering, StudentMarks } from "../api/types.ts";
+import type { CourseMarks, MyOffering, StudentMarks } from "../api/types.ts";
 import { formatMark, markTone } from "../activities/mark.ts";
-import { BOX } from "../activities/ui.ts";
+import { BOX, SECONDARY } from "../activities/ui.ts";
 import { surnameFirst } from "../activities/versions.ts";
 import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
+import { marksCsv } from "./marks-csv.ts";
 
 const CARD = "rounded-3xl border border-line bg-card p-6";
 
@@ -86,7 +88,19 @@ function Overview({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="text-lg font-semibold">{rotationName(course)}</h2>
         <CourseFilter courses={courses} one />
-        {data && <Weight offeringId={course.offeringId} weight={data.weight} />}
+        {data && (
+          <>
+            <Weight offeringId={course.offeringId} weight={data.weight} />
+            <button
+              type="button"
+              onClick={() => download(data, course)}
+              className={`${SECONDARY} inline-flex items-center gap-2`}
+            >
+              <Download className="size-4" aria-hidden />
+              Descargar
+            </button>
+          </>
+        )}
       </div>
       {error && <Problem error={error} />}
       {data && (
@@ -110,6 +124,17 @@ function Overview({
       )}
     </section>
   );
+}
+
+function download(data: CourseMarks, course: MyOffering) {
+  const url = URL.createObjectURL(
+    new Blob([marksCsv(data)], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Notas ${course.subjectName} ${rotationName(course).replaceAll("/", "-")} ${course.year}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 const NUMBER = "px-2 py-3 text-right tabular-nums";

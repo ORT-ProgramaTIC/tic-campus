@@ -108,6 +108,7 @@ Every item, in order.
 | F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
 | F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
 | F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
+| F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
 
 ---
 
@@ -356,6 +357,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **"X de Y actividades de clase" counts what was marked done (user, 2026-12-31)**, whatever a
   recuperatorio did to the average.
 - **Of two recuperatorios over the same activity**, the newest counts.
+- **Download (user, 2026-12-31), instead of F27's export for these marks:** Dashboard › Notas
+  gives a course's marks as a CSV, made in the browser: every activity, the recuperatorios and
+  what they add up to. There is no import.
 
 ### F56 · Announcements
 
@@ -368,6 +372,16 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   that ended.
 - Whoever wrote it and admins edit and delete it. Editing keeps its date, so it is not news
   again on the bell (F30).
+
+### F57 · Search
+
+- [ ] **Status:** building (2026-12-31)
+- **Decision, in short:** A magnifier in the header, signed in or not, finds this year's
+  articles, activities and material of every subject by title and subtitle, never by what
+  their text says. It finds only what anybody may read, so drafts, scheduled and restricted ones never
+  show, not even to their teacher, who has the Dashboard for that.
+- An article opens in one's own course when one has it; a material, its link.
+- `GET /api/offerings/findable` hands it all over and the browser searches it.
 
 ### F28 · Results API
 
