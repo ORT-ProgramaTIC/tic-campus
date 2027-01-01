@@ -103,13 +103,13 @@ Every item, in order.
 | F49 · Track colours                                                                                  | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F50 · Nota: the student tab                                                                          | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F51 · URL segments come from the registry's slugs, amends F32                                        | decided  | waits on tic-registry F2                                    | below                                                           |
-| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38                  | building | screens next; on the box, waits on D2                       | below                                                           |
-| F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D2                                     | below                                                           |
-| F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | after the 2026 presentations end; 2027 launch               | below                                                           |
-| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | exams are next                                              | below                                                           |
-| F56 · Announcements                                                                                  | building | a trial on the box                                          | below                                                           |
-| F57 · Search                                                                                         | building | a trial on the box                                          | below                                                           |
-| F58 · Exams                                                                                          | building | the room (on IT)                                            | below                                                           |
+| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38                  | building | on the box, waits on D2 and D3                              | below                                                           |
+| F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D2 and D3                              | below                                                           |
+| F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | June 2027 (v1.5); an empty page until then                  | below                                                           |
+| F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | waits on D3                                                 | below                                                           |
+| F56 · Announcements                                                                                  | building | waits on D3                                                 | below                                                           |
+| F57 · Search                                                                                         | building | waits on D3                                                 | below                                                           |
+| F58 · Exams                                                                                          | building | waits on D3; the room, on IT                                | below                                                           |
 | F59 · A file repository per subject                                                                  | decided  | for March 2027                                              | below                                                           |
 | F60 · An activity's tutor, in MEV                                                                    | decided  | for March 2027                                              | below                                                           |
 
@@ -519,8 +519,9 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F54 · Proyecto is its own global section, hung from the project, amends F17
 
-- [ ] **Status:** decided (2026-11-28), unbuilt. Built for the 2027 launch; the 2026 URLs stay
-      untouched until the presentations end (about 2026-12-05).
+- [ ] **Status:** decided (2026-11-28), unbuilt: June 2027, v1.5. Until then it is an empty page.
+- **Comes back with it (user, 2027-01-01):** what the 2026 campus had and the first release takes
+  off the site: Presentaciones, Nota and Intensificación. Their api and tables are still here.
 - **Decision, in short:** Proyecto is not an ordinary offering home. It is a top-level item
   of the header (`../../navigation-shell.md`), hung from **the project (the team)**, not from
   a rotation offering: `/proyecto/…` instead of `/:year/:subject/:offering/…`. Students get
