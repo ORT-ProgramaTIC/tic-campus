@@ -37,6 +37,11 @@ export interface OfferingSummary {
   path: string;
 }
 
+/** `GET /api/admin/offerings`: the year's, in campus or not (F34). */
+export interface AdminOffering extends OfferingSummary {
+  activated: boolean;
+}
+
 /** `GET /api/offerings/mine`. */
 export interface MyOffering extends OfferingSummary {
   roles: ("student" | "teacher")[];

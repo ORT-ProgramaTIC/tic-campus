@@ -11,6 +11,7 @@ import { toInstant, toLocal } from "../activities/dates.ts";
 import type { Typed } from "../year-list.tsx";
 import { api, ApiError, login, rememberCsrf } from "./client.ts";
 import type {
+  AdminOffering,
   Activity,
   Announcement,
   AnnouncementBody,
@@ -112,6 +113,35 @@ export const managedOfferingsQuery = queryOptions({
   queryKey: [...myOfferingsQuery.queryKey, "managed"],
   queryFn: () => api<MyOffering[]>("GET", "/api/offerings/managed"),
 });
+
+export const adminOfferingsQuery = queryOptions({
+  queryKey: ["offerings", "admin"],
+  queryFn: () => api<AdminOffering[]>("GET", "/api/admin/offerings"),
+});
+
+/** Puts offerings in campus or takes them out (F34); nothing of theirs is lost. */
+export function useActivate() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, on }: { ids: number[]; on: boolean }) =>
+      Promise.all(
+        ids.map((id) =>
+          api(on ? "POST" : "DELETE", `/api/admin/offerings/${id}/activation`),
+        ),
+      ),
+    // Also when refused: some of them may have gone through.
+    onSettled: () =>
+      Promise.all([
+        // Read again even if not on screen: the routes' loaders use them.
+        client.invalidateQueries({
+          queryKey: ["offerings"],
+          refetchType: "all",
+        }),
+        client.invalidateQueries({ queryKey: ["offering"] }),
+        client.invalidateQueries({ queryKey: findableQuery.queryKey }),
+      ]),
+  });
+}
 
 /** Every activated offering of the current year (F6). */
 export const offeringsQuery = queryOptions({
