@@ -48,14 +48,12 @@ from tic_directory.models.directory import ENROLLMENT_VIEW_SQL
 #
 # Absent on purpose: `user_role`, because the token already says whether somebody is a
 # student and a second source of one fact is how the two disagree; `student_course`,
-# because campus asks about offerings and never about course membership;
-# `time_slot_teacher`, which carries the per-module teacher override campus has not
-# implemented yet.
+# because campus asks about offerings and never about course membership.
 #
 # Three were absent until F45. `project` and `project_member`, as tic-host's alone: a
 # project *is* its team (tic-registry `docs/SCHEMA.md`), and the presentation schedule
 # orders teams. `offering_time_slot`, because a presentation block must be one of the
-# offering's own weekly modules — campus reads the modules, never the teacher override.
+# offering's own weekly modules. `time_slot_teacher` came with the timetable (F61).
 CAMPUS_VIEWS: tuple[str, ...] = (
     "user",
     "course",
@@ -67,6 +65,7 @@ CAMPUS_VIEWS: tuple[str, ...] = (
     "project",
     "project_member",
     "offering_time_slot",
+    "time_slot_teacher",
     # F52: an activity's instructions take their title, courses and dates from these.
     "activity",
     "activity_run",
@@ -94,6 +93,7 @@ SEED_TABLES: tuple[str, ...] = (
     "project",
     "project_member",
     "offering_time_slot",
+    "time_slot_teacher",
     "activity",
     "activity_run",
 )

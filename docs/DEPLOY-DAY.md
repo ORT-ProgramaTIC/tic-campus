@@ -81,14 +81,15 @@ client) are in `../README.md`, "Deploy".
 - **Before**, on the laptop:
   1. Rehearse: restore last night's backup with tic-platform's `make restore-drill`, and run the
      campus's migrations on it.
-  2. MEV reads publication dates (MEV F83), or what is made in the trial shows there to students.
+  2. MEV reads publication dates (MEV F83; done, `5581f74`), or what is made in the trial shows there to students.
   3. `git flow release start 2027.1.0`, bring in `main` (it has four commits of Intensificación
      `develop` never got; its screen stays deleted), run every test, and finish it with `-T 2027.1.0`.
 - **Check**, as root:
   1. `make -C /opt/tic-platform backup`
   2. `make -C /opt/tic-registry deploy`
-  3. D2, whose step 4 deploys this.
-  4. `git -C /opt/tic-campus describe --tags` prints `v2027.1.0`.
+  3. `make -C /opt/mev deploy`, after tic-registry, whose publication date it reads.
+  4. D2, whose step 4 deploys this.
+  5. `git -C /opt/tic-campus describe --tags` prints `v2027.1.0`.
 - **Then**, as an admin, turn on the courses of the trial in Comisiones: until then
   the campus has none. And with a teacher who is not an admin and two test students:
   1. An individual activity with a template: a student accepts, the repo is there within a minute
@@ -100,8 +101,9 @@ client) are in `../README.md`, "Deploy".
      follow.
   5. An exam with its Enunciado as text and as a PDF, hidden and then published; a recuperatorio.
   6. An announcement, an article with an image, and both in the search.
-  7. All of it once from a phone.
+  7. Horario: one's own and another course's, the same as BurocraTIC's.
+  8. All of it once from a phone.
 - **After:** archive or delete what was made, and give its repos to nobody.
 - **If it fails:** fix it forward in `2027.1.1`. The old campus cannot run on the new schema (`0020`
   drops columns it reads): going back means its code and the `campus` schema from the backup.
-- **Source:** F52, F53, F55, F56, F57, F58
+- **Source:** F52, F53, F55, F56, F57, F58, F61

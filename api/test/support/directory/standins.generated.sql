@@ -218,6 +218,16 @@ CREATE TABLE student_offering (
 	CONSTRAINT enrolled_via FOREIGN KEY(student_id, course_id) REFERENCES student_course (student_id, course_id), 
 	CONSTRAINT eligible FOREIGN KEY(offering_id, course_id) REFERENCES offering_course (offering_id, course_id)
 );
+CREATE TABLE time_slot_teacher (
+	id SERIAL NOT NULL, 
+	time_slot_id INTEGER NOT NULL, 
+	offering_id INTEGER NOT NULL, 
+	teacher_id INTEGER NOT NULL, 
+	CONSTRAINT pk_time_slot_teacher PRIMARY KEY (id), 
+	CONSTRAINT uq_time_slot_teacher_time_slot_id_teacher_id UNIQUE (time_slot_id, teacher_id), 
+	CONSTRAINT in_this_offering FOREIGN KEY(time_slot_id, offering_id) REFERENCES offering_time_slot (id, offering_id), 
+	CONSTRAINT teaches_the_offering FOREIGN KEY(teacher_id, offering_id) REFERENCES teacher_offering (teacher_id, offering_id)
+);
 
 -- `public.enrollment`, itself a view. Taken verbatim from tic-auth's
 -- ENROLLMENT_VIEW_SQL rather than re-derived: two copies of the mandatory/optional
@@ -342,6 +352,12 @@ CREATE VIEW directory.offering_time_slot AS
            s.slot,
            s.classroom
       FROM public.offering_time_slot s;
+CREATE VIEW directory.time_slot_teacher AS
+    SELECT tst.id,
+           tst.time_slot_id,
+           tst.offering_id,
+           tst.teacher_id
+      FROM public.time_slot_teacher tst;
 CREATE VIEW directory.activity AS
     SELECT a.id,
            a.subject_id,

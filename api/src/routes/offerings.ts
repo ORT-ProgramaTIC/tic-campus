@@ -8,6 +8,7 @@ import {
   listMine,
   resolveBySlug,
 } from "../offerings/catalog.js";
+import { readTimetable } from "../offerings/timetable.js";
 import {
   findable,
   homeContent,
@@ -85,6 +86,13 @@ export function createOfferingRoutes(
       (all) => res.status(200).json(all),
       next,
     );
+  });
+
+  /** The week's classes (F61). Public; signed in, it says which are one's own. */
+  router.get("/timetable", maybeSession, (req, res, next) => {
+    const record = req.session?.record;
+    const actor = record ? actorFrom(record.userId, record.claims) : null;
+    readTimetable(db, actor).then((all) => res.status(200).json(all), next);
   });
 
   // Ahead of `/:year/:subject/:offering`, which would otherwise match `/mine`

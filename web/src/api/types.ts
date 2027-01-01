@@ -42,6 +42,22 @@ export interface AdminOffering extends OfferingSummary {
   activated: boolean;
 }
 
+/** `GET /api/offerings/timetable`: one class of the week (F61). */
+export interface ClassSlot {
+  offeringId: number;
+  subjectName: string;
+  offeringName: string | null;
+  courseNames: string[];
+  kind: "mandatory" | "optional";
+  termKind: "first" | "second" | "full";
+  day: string;
+  /** 1–6. */
+  block: number;
+  classroom: string | null;
+  teachers: string[];
+  mine: "student" | "teacher" | null;
+}
+
 /** `GET /api/offerings/mine`. */
 export interface MyOffering extends OfferingSummary {
   roles: ("student" | "teacher")[];
