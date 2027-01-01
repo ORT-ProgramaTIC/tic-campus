@@ -23,24 +23,38 @@ import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { Instructions } from "./instructions.tsx";
 import { DateField } from "./date-field.tsx";
-import { dueLabel, formatDue, toInstant, today, toLocal } from "./dates.ts";
+import {
+  dueLabel,
+  examLabel,
+  formatDue,
+  toInstant,
+  today,
+  toLocal,
+} from "./dates.ts";
 import {
   GradingFields,
   NOT_MARKED,
   TeamFields,
   TemplateField,
+  examGrading,
   gradingLabel,
   revisionsLabel,
 } from "./fields.tsx";
 import { FIELD, PRIMARY, SECONDARY, STATE_TONE } from "./ui.ts";
-import { stateOf } from "./versions.ts";
+import { examState, stateOf } from "./versions.ts";
 
 export const CARD = "rounded-3xl border border-line bg-card p-6";
 export const LINK =
   "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-lilac-700 hover:bg-lilac-50";
 
 /** One version of an activity: what it is, and the courses that run it. */
-export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
+export function ActivityPage({
+  offerings,
+  exam = false,
+}: {
+  offerings: MyOffering[];
+  exam?: boolean;
+}) {
   const { subjectId } = offerings[0];
   const activities = useQuery(activitiesQuery);
   const articles = useQuery(articlesQuery(subjectId));
@@ -60,24 +74,26 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
         className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Actividades
+        {exam ? "Exámenes" : "Actividades"}
       </Link>
       {error && <Problem error={error} />}
       {data && !activity && (
         <p className={`${CARD} text-sm text-ink-muted`}>
-          No existe esa actividad.
+          {exam ? "No existe ese examen." : "No existe esa actividad."}
         </p>
       )}
       {activity && articles.data && (
         // Another activity starts with its forms closed.
         <div key={id} className="space-y-4">
-          <Details activity={activity} />
+          <Details exam={exam} activity={activity} />
           <Instructions
+            exam={exam}
             activity={activity}
             offerings={offerings}
             article={article}
           />
           <Courses
+            exam={exam}
             activity={activity}
             offerings={offerings}
             closed={!!article && article.year !== offerings[0].year}
@@ -88,7 +104,7 @@ export function ActivityPage({ offerings }: { offerings: MyOffering[] }) {
   );
 }
 
-function Details({ activity }: { activity: Activity }) {
+function Details({ exam, activity }: { exam: boolean; activity: Activity }) {
   const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
   const [repo] = activity.resources;
@@ -135,24 +151,30 @@ function Details({ activity }: { activity: Activity }) {
         </span>
         {activity.archived_at && (
           <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-ink-muted">
-            Archivada
+            {exam ? "Archivado" : "Archivada"}
           </span>
         )}
       </div>
       {editing ? (
-        <DetailsForm activity={activity} close={() => setEditing(false)} />
+        <DetailsForm
+          exam={exam}
+          activity={activity}
+          close={() => setEditing(false)}
+        />
       ) : (
         <>
-          <dl className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
-            {rows.map(([label, value]) => (
-              <div key={label} className="gap-4 px-4 py-3 sm:flex">
-                <dt className="w-32 shrink-0 text-ink-muted">{label}</dt>
-                <dd className="min-w-0 wrap-break-word whitespace-pre-line">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {!exam && (
+            <dl className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
+              {rows.map(([label, value]) => (
+                <div key={label} className="gap-4 px-4 py-3 sm:flex">
+                  <dt className="w-32 shrink-0 text-ink-muted">{label}</dt>
+                  <dd className="min-w-0 wrap-break-word whitespace-pre-line">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {!activity.archived_at && (
               <button
@@ -164,7 +186,7 @@ function Details({ activity }: { activity: Activity }) {
               </button>
             )}
             <Link
-              to={`../nueva?desde=${activity.id}`}
+              to={`../${exam ? "nuevo" : "nueva"}?desde=${activity.id}`}
               relative="path"
               className={LINK}
             >
@@ -197,9 +219,11 @@ function Details({ activity }: { activity: Activity }) {
 }
 
 function DetailsForm({
+  exam,
   activity,
   close,
 }: {
+  exam: boolean;
   activity: Activity;
   close: () => void;
 }) {
@@ -268,12 +292,14 @@ function DetailsForm({
           onChange={(fields) => setDraft({ ...draft, ...fields })}
         />
       )}
-      <TemplateField
-        subjectId={activity.subject_id}
-        kind={activity.kind}
-        resources={draft.resources}
-        onChange={(resources) => setDraft({ ...draft, resources })}
-      />
+      {!exam && (
+        <TemplateField
+          subjectId={activity.subject_id}
+          kind={activity.kind}
+          resources={draft.resources}
+          onChange={(resources) => setDraft({ ...draft, resources })}
+        />
+      )}
       {change.error && <Problem error={change.error} />}
       <FormButtons pending={change.isPending} close={close} />
     </form>
@@ -300,10 +326,12 @@ function FormButtons({
 }
 
 function Courses({
+  exam,
   activity,
   offerings,
   closed,
 }: {
+  exam: boolean;
   activity: Activity;
   offerings: MyOffering[];
   /** Of a past year: another course takes a new version. */
@@ -350,7 +378,7 @@ function Courses({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="w-8 shrink-0 font-medium sm:w-16">{name}</span>
                 <span className="min-w-0 flex-1 text-ink-muted">
-                  {dueLabel(run.due_at)}
+                  {(exam ? examLabel : dueLabel)(run.due_at)}
                   {marks && gradings.data && (
                     <span className="block">
                       {gradingLabel(gradingOf(run.id))}
@@ -370,17 +398,19 @@ function Courses({
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}
                 >
-                  {state}
+                  {exam ? examState(state) : state}
                 </span>
                 {open !== run.id && (
                   <div className="flex flex-wrap max-sm:w-full max-sm:justify-end">
-                    <Link
-                      to={`cursos/${run.id}`}
-                      aria-label={`${people} de ${name}`}
-                      className={LINK}
-                    >
-                      {people}
-                    </Link>
+                    {!exam && (
+                      <Link
+                        to={`cursos/${run.id}`}
+                        aria-label={`${people} de ${name}`}
+                        className={LINK}
+                      >
+                        {people}
+                      </Link>
+                    )}
                     {marks && gradingOf(run.id).type && (
                       <Link
                         to={`cursos/${run.id}/notas`}
@@ -412,6 +442,7 @@ function Courses({
               </div>
               {live && open === run.id && gradings.data && (
                 <CourseForm
+                  exam={exam}
                   run={run}
                   subjectId={subjectId}
                   activityId={activity.id}
@@ -430,6 +461,7 @@ function Courses({
         {open === "new" && gradings.data && (
           <li className="px-4 py-3">
             <CourseForm
+              exam={exam}
               missing={missing}
               subjectId={subjectId}
               activityId={activity.id}
@@ -464,6 +496,7 @@ type Publish = "draft" | "now" | "later";
 
 /** A run's dates and how it is marked; without a `run`, a new one for a `missing` course. */
 function CourseForm({
+  exam,
   run,
   missing,
   subjectId,
@@ -473,6 +506,7 @@ function CourseForm({
   path,
   close,
 }: {
+  exam: boolean;
   run?: ActivityRun;
   missing?: MyOffering[];
   subjectId: number;
@@ -496,7 +530,7 @@ function CourseForm({
   const [published] = useState(
     !!run?.published_at && new Date(run.published_at) <= new Date(),
   );
-  const [grading, setGrading] = useState(before);
+  const [grading, setGrading] = useState(exam ? examGrading(before) : before);
   const change = useActivityChange();
   const saveGrading = useSaveGrading(subjectId);
   /** A new run saved, and its grading not: only that is left to do. */
@@ -559,21 +593,31 @@ function CourseForm({
       )}
       <div>
         <p className="mb-1.5 font-medium">
-          Fecha de entrega <span className="text-ink-muted">(opcional)</span>
+          {exam ? (
+            "Fecha del examen"
+          ) : (
+            <>
+              Fecha de entrega{" "}
+              <span className="text-ink-muted">(opcional)</span>
+            </>
+          )}
         </p>
         <DateField
-          label="Fecha de entrega"
-          edge="end"
+          label={exam ? "Fecha del examen" : "Fecha de entrega"}
+          edge={exam ? "start" : "end"}
+          required={exam}
           value={due}
           onChange={setDue}
         />
       </div>
-      {usesMarks && <GradingFields value={grading} onChange={setGrading} />}
+      {usesMarks && (
+        <GradingFields exam={exam} value={grading} onChange={setGrading} />
+      )}
       {!published && (
         <Toggle<Publish>
           label="Publicación"
           options={[
-            { value: "draft", label: "Oculta" },
+            { value: "draft", label: exam ? "Oculto" : "Oculta" },
             { value: "now", label: "Ahora" },
             { value: "later", label: "Más adelante" },
           ]}

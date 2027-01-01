@@ -48,6 +48,7 @@ import {
   readRunMarks,
   saveRunMark,
 } from "../dist/offerings/run-marks.js";
+import { examIds, makeExam } from "../dist/library/exams.js";
 import { readGrading, writeGrading } from "../dist/library/grading.js";
 import {
   checkMaterial,
@@ -1217,6 +1218,20 @@ test(
       );
       assert.deepEqual(admin.items, [], "an admin is of no course");
 
+      // An exam (F58) is an activity somebody said is one.
+      await assert.rejects(makeExam(db, ids.subject + 9999, activity.id), {
+        status: 404,
+      });
+      await makeExam(db, ids.subject, activity.id);
+      await makeExam(db, ids.subject, activity.id);
+      assert.deepEqual(await examIds(db), [activity.id]);
+      assert.deepEqual(await kinds(), [
+        "announcement",
+        "exam",
+        ...four.slice(2),
+      ]);
+      assert.equal((await search(found.slug))[0].kind, "exam");
+
       const { asOf, unread } = await bell();
       assert.equal(unread, 4);
       await markSeen(db, ids.student, asOf);
@@ -1236,7 +1251,7 @@ test(
       await svc.query("delete from campus.announcement");
 
       await setSection(db, homeId, "marks", false);
-      assert.deepEqual(await kinds(), ["activity"], "marks are off here");
+      assert.deepEqual(await kinds(), ["exam"], "marks are off here");
       await assert.rejects(own(), { code: "not_found" });
       await redo(again.redos[0].id, { value: 9 });
       assert.equal((await mine()).year.final, 9);

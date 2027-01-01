@@ -218,6 +218,13 @@
       "when": 1798744423161,
       "tag": "0030_bell_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798783202021,
+      "tag": "0031_exam",
+      "breakpoints": true
     }
   ]
 }

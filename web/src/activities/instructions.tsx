@@ -53,10 +53,12 @@ export function useInstructions(
 
 /** The activity page's own section for them: read, and edited in place. */
 export function Instructions({
+  exam,
   activity,
   offerings,
   article: listed,
 }: {
+  exam: boolean;
   activity: Activity;
   offerings: MyOffering[];
   article: Article | undefined;
@@ -84,7 +86,9 @@ export function Instructions({
 
   return (
     <section className={CARD}>
-      <h2 className="text-lg font-semibold">Instrucciones</h2>
+      <h2 className="text-lg font-semibold">
+        {exam ? "Temario" : "Instrucciones"}
+      </h2>
       {failed && <Problem error={failed} />}
       {content && program.data && !editing && (
         <>
@@ -107,13 +111,15 @@ export function Instructions({
             {content.body.trim() ? (
               <Text under={2}>{content.body}</Text>
             ) : (
-              <p className="text-sm text-ink-muted">Sin instrucciones</p>
+              <p className="text-sm text-ink-muted">
+                {exam ? "Sin temario" : "Sin instrucciones"}
+              </p>
             )}
           </div>
           {open && (
             <button
               type="button"
-              aria-label="Editar instrucciones"
+              aria-label={exam ? "Editar temario" : "Editar instrucciones"}
               onClick={() => setEditing(true)}
               className={`${SECONDARY} mt-4`}
             >

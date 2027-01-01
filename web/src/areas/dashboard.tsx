@@ -1,5 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { redirect, useParams, type RouteObject } from "react-router";
+import {
+  Navigate,
+  Outlet,
+  redirect,
+  useLocation,
+  useParams,
+  useSearchParams,
+  type RouteObject,
+} from "react-router";
 import { ActivityList } from "../activities/list.tsx";
 import { ActivityPage } from "../activities/page.tsx";
 import { MarkingPage } from "../activities/marking.tsx";
@@ -7,7 +15,12 @@ import { TeamsPage } from "../activities/teams.tsx";
 import { ActivityWizard } from "../activities/wizard.tsx";
 import { ArticleEditor, ArticlePreview } from "../articles/editor.tsx";
 import { ArticleList } from "../articles/list.tsx";
-import { myOfferingsQuery, queryClient, signedIn } from "../api/queries.ts";
+import {
+  examsQuery,
+  myOfferingsQuery,
+  queryClient,
+  signedIn,
+} from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
 import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
@@ -30,6 +43,7 @@ import { ProgramEditor } from "./program.tsx";
 const SUBJECT_TABS = [
   { slug: "articulos", label: "Artículos", screen: <Articles /> },
   { slug: "actividades", label: "Actividades", screen: <Activities /> },
+  { slug: "examenes", label: "Exámenes", screen: <Exams /> },
   { slug: "material", label: "Material", screen: <MaterialTab /> },
   { slug: "programa", label: "Programa", screen: <Program /> },
   { slug: "anuncios", label: "Anuncios", screen: <AnnouncementsTab /> },
@@ -102,12 +116,37 @@ function useTaught(path: string): MyOffering[] {
 function Activities() {
   return <ActivityList offerings={useSubjectOfferings()} />;
 }
-function NewActivity() {
-  return <ActivityWizard offerings={useSubjectOfferings()} />;
+
+function Exams() {
+  return <ActivityList exam offerings={useSubjectOfferings()} />;
 }
 
-function OneActivity() {
-  return <ActivityPage offerings={useSubjectOfferings()} />;
+function NewActivity({ exam }: { exam?: boolean }) {
+  return <ActivityWizard exam={exam} offerings={useSubjectOfferings()} />;
+}
+
+function OneActivity({ exam }: { exam?: boolean }) {
+  return <ActivityPage exam={exam} offerings={useSubjectOfferings()} />;
+}
+
+/** An exam is an activity to whoever links to it: here it finds its tab. */
+function NotAnExam() {
+  const { data } = useQuery(examsQuery);
+  const { pathname } = useLocation();
+  const from = useSearchParams()[0].get("desde");
+  const id = Number(useParams().activity ?? from);
+  if (!data) return null;
+  if (!data.has(id)) return <Outlet />;
+  return (
+    <Navigate
+      replace
+      to={
+        from
+          ? `${pathname.replace(/actividades\/nueva$/, "examenes/nuevo")}?desde=${from}`
+          : pathname.replace("/actividades/", "/examenes/")
+      }
+    />
+  );
 }
 
 function OneCourse() {
@@ -223,14 +262,25 @@ export const dashboardRoutes: RouteObject[] = [
           { path: "articulos/nuevo", element: <EditArticle /> },
           { path: "articulos/:article", element: <PreviewArticle /> },
           { path: "articulos/:article/editar", element: <EditArticle /> },
-          { path: "actividades/nueva", element: <NewActivity /> },
-          { path: "actividades/:activity", element: <OneActivity /> },
           {
-            path: "actividades/:activity/cursos/:run",
-            element: <OneCourse />,
+            element: <NotAnExam />,
+            children: [
+              { path: "actividades/nueva", element: <NewActivity /> },
+              { path: "actividades/:activity", element: <OneActivity /> },
+              {
+                path: "actividades/:activity/cursos/:run",
+                element: <OneCourse />,
+              },
+              {
+                path: "actividades/:activity/cursos/:run/notas",
+                element: <OneCourseMarks />,
+              },
+            ],
           },
+          { path: "examenes/nuevo", element: <NewActivity exam /> },
+          { path: "examenes/:activity", element: <OneActivity exam /> },
           {
-            path: "actividades/:activity/cursos/:run/notas",
+            path: "examenes/:activity/cursos/:run/notas",
             element: <OneCourseMarks />,
           },
           { path: "notas/:course/:student", element: <OneStudent /> },

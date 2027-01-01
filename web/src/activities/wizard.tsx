@@ -4,9 +4,11 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   activitiesQuery,
   articlesQuery,
+  examsQuery,
   gradingQuery,
   programQuery,
   useCreateActivity,
+  useMakeExam,
   useSaveGrading,
   useSaveInstructions,
 } from "../api/queries.ts";
@@ -24,12 +26,13 @@ import { rotationName } from "../labels.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { DateField } from "./date-field.tsx";
-import { dueLabel, toInstant, today } from "./dates.ts";
+import { dueLabel, examLabel, toInstant, today } from "./dates.ts";
 import {
   GradingFields,
   NOT_MARKED,
   TeamFields,
   TemplateField,
+  examGrading,
   gradingLabel,
   revisionsLabel,
 } from "./fields.tsx";
@@ -50,6 +53,8 @@ const STEPS = [
   "Cursos",
   "Revisar",
 ];
+/** An exam (F58) is on paper and each student's own: no teams, no repo. */
+const EXAM_STEPS = ["Examen", "Temario", "Cursos", "Revisar"];
 
 interface Draft {
   /** The version this one starts from; null starts blank. */
@@ -122,14 +127,25 @@ function slugOf(draft: Draft, all: Activity[]): string {
 const dueOf = (draft: Draft, course: Draft["courses"][number]) =>
   toInstant(course.due ?? draft.due);
 
-export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
+export function ActivityWizard({
+  offerings,
+  exam = false,
+}: {
+  offerings: MyOffering[];
+  exam?: boolean;
+}) {
   const { subjectId } = offerings[0];
+  const exams = useQuery(examsQuery);
   const activities = useQuery(activitiesQuery);
   const articles = useQuery(articlesQuery(subjectId));
   const program = useQuery(programQuery(subjectId));
   const grading = useQuery(gradingQuery(subjectId));
   const error =
-    activities.error ?? articles.error ?? program.error ?? grading.error;
+    activities.error ??
+    exams.error ??
+    articles.error ??
+    program.error ??
+    grading.error;
   const from = Number(useSearchParams()[0].get("desde"));
   const year = useParams().year!;
 
@@ -140,7 +156,13 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
       </p>
     );
   }
-  if (!activities.data || !articles.data || !program.data || !grading.data) {
+  if (
+    !activities.data ||
+    !exams.data ||
+    !articles.data ||
+    !program.data ||
+    !grading.data
+  ) {
     return null;
   }
   const all = activities.data.filter((one) => one.subject_id === subjectId);
@@ -149,7 +171,9 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
     <Wizard
       // Another "Nueva versión" starts over.
       key={from}
+      exam={exam}
       all={all}
+      alike={all.filter((one) => exams.data.has(one.id) === exam)}
       articles={articles.data}
       program={program.data}
       gradings={grading.data}
@@ -161,7 +185,9 @@ export function ActivityWizard({ offerings }: { offerings: MyOffering[] }) {
 }
 
 function Wizard({
+  exam,
   all,
+  alike,
   articles,
   program,
   gradings,
@@ -169,7 +195,10 @@ function Wizard({
   offerings,
   initial,
 }: {
+  exam: boolean;
   all: Activity[];
+  /** The exams among `all`, or the rest: what a new one can start from. */
+  alike: Activity[];
   articles: Article[];
   program: Unit[];
   gradings: (Grading & { runId: number })[];
@@ -179,15 +208,21 @@ function Wizard({
 }) {
   const [draft, setDraft] = useState(initial);
   const [step, setStep] = useState(0);
-  const last = step === STEPS.length - 1;
+  const steps = exam ? EXAM_STEPS : STEPS;
+  const at = steps[step];
+  const last = step === steps.length - 1;
   const create = useCreateActivity();
   const subjectId = offerings[0].subjectId;
   const instructions = useSaveInstructions(subjectId);
   const saveGrading = useSaveGrading(subjectId);
+  const makeExam = useMakeExam(subjectId);
   /** Created, and the rest not saved: only that is left to do. */
   const [made, setMade] = useState<number | null>(null);
   const pending =
-    create.isPending || saveGrading.isPending || instructions.isPending;
+    create.isPending ||
+    makeExam.isPending ||
+    saveGrading.isPending ||
+    instructions.isPending;
   const navigate = useNavigate();
   const copied = useInstructions(
     subjectId,
@@ -197,13 +232,14 @@ function Wizard({
     program,
   );
   const content = draft.content ?? copied.content;
-  const grading = draft.grading ?? {
+  const chosen = draft.grading ?? {
     ...(gradings.find(({ runId }) =>
       draft.from?.runs.some((run) => run.id === runId),
     ) ?? NOT_MARKED),
     // The earlier version's has passed.
     revisionsUntil: "",
   };
+  const grading = exam ? examGrading(chosen) : chosen;
   /** The ticked courses that use marks. */
   const marked = draft.courses
     .map((one) => one.id)
@@ -238,6 +274,7 @@ function Wizard({
           })
         ).id;
       setMade(activityId);
+      if (exam) await makeExam.mutateAsync(activityId);
       // First, because saving it twice is harmless.
       if (grading.type && marked.length > 0) {
         await saveGrading.mutateAsync({
@@ -268,18 +305,24 @@ function Wizard({
     <section className="rounded-3xl border border-line bg-card p-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">
-          {draft.from ? "Nueva versión" : "Nueva actividad"}
+          {draft.from
+            ? "Nueva versión"
+            : exam
+              ? "Nuevo examen"
+              : "Nueva actividad"}
         </h1>
         <Link to=".." relative="path" className="text-sm text-ink-muted">
           Cancelar
         </Link>
       </div>
-      <Steps step={step} go={setStep} locked={made !== null} />
+      <Steps steps={steps} step={step} go={setStep} locked={made !== null} />
       <form onSubmit={next} className="mt-8">
-        <h2 className="text-lg font-semibold">{STEPS[step]}</h2>
+        <h2 className="text-lg font-semibold">{at}</h2>
         <div className="mt-4 min-h-64">
           {step === 0 && (
             <ActivityStep
+              exam={exam}
+              alike={alike}
               all={all}
               year={year}
               draft={draft}
@@ -302,8 +345,10 @@ function Wizard({
               />
             </div>
           )}
-          {step === 2 && <GroupsStep draft={draft} setDraft={setDraft} />}
-          {step === 3 && (
+          {at === "Modalidad" && (
+            <GroupsStep draft={draft} setDraft={setDraft} />
+          )}
+          {at === "Repositorio" && (
             <RepoStep
               all={all}
               subjectId={subjectId}
@@ -311,16 +356,18 @@ function Wizard({
               setDraft={setDraft}
             />
           )}
-          {step === 4 && (
+          {at === "Cursos" && (
             <CoursesStep
+              exam={exam}
               offerings={offerings}
               grading={marked.length > 0 ? grading : null}
               draft={draft}
               setDraft={setDraft}
             />
           )}
-          {step === 5 && (
+          {last && (
             <ReviewStep
+              exam={exam}
               all={all}
               unit={unitLabel(content?.unitId ?? null, units)}
               written={!!content?.body.trim()}
@@ -336,15 +383,23 @@ function Wizard({
             {create.error.message}
           </p>
         )}
+        {last && makeExam.error && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            El examen no se terminó de crear: {makeExam.error.message}
+          </p>
+        )}
         {last && saveGrading.error && (
           <p role="alert" className="mt-6 text-sm text-red-600">
-            La actividad se creó, pero su calificación no se guardó:{" "}
+            {exam ? "El examen" : "La actividad"} se creó, pero su calificación
+            no se guardó:
             {saveGrading.error.message}
           </p>
         )}
         {last && instructions.error && (
           <p role="alert" className="mt-6 text-sm text-red-600">
-            La actividad se creó, pero sus instrucciones no se guardaron:{" "}
+            {exam
+              ? "El examen se creó, pero su temario no se guardó: "
+              : "La actividad se creó, pero sus instrucciones no se guardaron: "}
             {instructions.error.message}
           </p>
         )}
@@ -396,17 +451,19 @@ function Wizard({
 
 /** The numbered queue: done, current, to come. A done one goes back to it. */
 function Steps({
+  steps,
   step,
   go,
   locked,
 }: {
+  steps: string[];
   step: number;
   go: (to: number) => void;
   locked: boolean;
 }) {
   return (
     <ol className="mt-6 flex">
-      {STEPS.map((label, i) => (
+      {steps.map((label, i) => (
         <li
           key={label}
           aria-current={i === step ? "step" : undefined}
@@ -452,17 +509,21 @@ function Steps({
 }
 
 function ActivityStep({
+  exam,
+  alike,
   all,
   year,
   draft,
   setDraft,
 }: {
+  exam: boolean;
+  alike: Activity[];
   all: Activity[];
   year: string;
   draft: Draft;
   setDraft: (draft: Draft) => void;
 }) {
-  const earlier = families(all);
+  const earlier = families(alike);
   const used = draft.from ? taken(draft.from, all) : new Set<string>();
   const repeated = used.has(draft.version.trim());
 
@@ -473,7 +534,10 @@ function ActivityStep({
           label="Empezar"
           options={[
             { value: "blank", label: "En blanco" },
-            { value: "earlier", label: "Desde una anterior" },
+            {
+              value: "earlier",
+              label: exam ? "Desde uno anterior" : "Desde una anterior",
+            },
           ]}
           value={draft.from ? "earlier" : "blank"}
           onChange={(value) =>
@@ -488,7 +552,7 @@ function ActivityStep({
       {draft.from && (
         <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
           <label className="block text-sm font-medium">
-            Actividad anterior
+            {exam ? "Examen anterior" : "Actividad anterior"}
             <select
               value={draft.from.id}
               onChange={(event) =>
@@ -635,17 +699,21 @@ function RepoStep({
 }
 
 function CoursesStep({
+  exam,
   offerings,
   grading,
   draft,
   setDraft,
 }: {
+  exam: boolean;
   offerings: MyOffering[];
   /** Null when no ticked course uses marks. */
   grading: Grading | null;
   draft: Draft;
   setDraft: (draft: Draft) => void;
 }) {
+  const date = exam ? "Fecha del examen" : "Fecha de entrega";
+  const edge = exam ? "start" : "end";
   const setDue = (id: number, due: string | null) =>
     setDraft({
       ...draft,
@@ -656,11 +724,13 @@ function CoursesStep({
     <div className="space-y-5">
       <div>
         <p className="mb-1.5 text-sm font-medium">
-          Fecha de entrega <span className="text-ink-muted">(opcional)</span>
+          {date} {!exam && <span className="text-ink-muted">(opcional)</span>}
         </p>
         <DateField
-          label="Fecha de entrega"
-          edge="end"
+          label={date}
+          edge={edge}
+          // Not while every course has its own.
+          required={exam && draft.courses.some((one) => one.due === null)}
           value={draft.due}
           onChange={(due) => setDraft({ ...draft, due })}
         />
@@ -714,8 +784,9 @@ function CoursesStep({
                 {course && course.due !== null && (
                   <div className="w-full pb-2">
                     <DateField
-                      edge="end"
-                      label={`Fecha de entrega de ${name}`}
+                      edge={edge}
+                      required={exam}
+                      label={`${date} de ${name}`}
                       value={course.due}
                       onChange={(due) => setDue(id, due)}
                     />
@@ -728,6 +799,7 @@ function CoursesStep({
       </fieldset>
       {grading && (
         <GradingFields
+          exam={exam}
           value={grading}
           onChange={(grading) => setDraft({ ...draft, grading })}
         />
@@ -737,6 +809,7 @@ function CoursesStep({
 }
 
 function ReviewStep({
+  exam,
   all,
   unit,
   written,
@@ -745,6 +818,7 @@ function ReviewStep({
   draft,
   setDraft,
 }: {
+  exam: boolean;
   all: Activity[];
   unit: string;
   written: boolean;
@@ -758,30 +832,38 @@ function ReviewStep({
     ["Título", draft.title],
     ["Versión", draft.version],
     ["Unidad", unit],
-    ["Instrucciones", written ? "Escritas" : "Vacías"],
-    [
-      "Modalidad",
-      draft.kind === "individual"
-        ? "Individual"
-        : [
-            "En equipos",
-            draft.studentsForm ? "los arman estudiantes" : "los arma docente",
-            draft.maxSize && `hasta ${draft.maxSize}`,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-    ],
-    [
-      "Repositorio",
-      repo ? (
-        <>
-          {repo.template ?? "Repo vacío"} ·{" "}
-          <span className="font-mono">{slugOf(draft, all)}</span>
-        </>
-      ) : (
-        "Sin repo"
-      ),
-    ],
+    exam
+      ? ["Temario", written ? "Escrito" : "Vacío"]
+      : ["Instrucciones", written ? "Escritas" : "Vacías"],
+    ...(exam
+      ? []
+      : ([
+          [
+            "Modalidad",
+            draft.kind === "individual"
+              ? "Individual"
+              : [
+                  "En equipos",
+                  draft.studentsForm
+                    ? "los arman estudiantes"
+                    : "los arma docente",
+                  draft.maxSize && `hasta ${draft.maxSize}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+          ],
+          [
+            "Repositorio",
+            repo ? (
+              <>
+                {repo.template ?? "Repo vacío"} ·{" "}
+                <span className="font-mono">{slugOf(draft, all)}</span>
+              </>
+            ) : (
+              "Sin repo"
+            ),
+          ],
+        ] as [string, ReactNode][])),
     [
       "Cursos",
       <ul key="courses">
@@ -796,7 +878,7 @@ function ReviewStep({
                   {rotationName(offering)}
                 </span>
                 <span className="text-ink-muted">
-                  {dueLabel(dueOf(draft, course))}
+                  {(exam ? examLabel : dueLabel)(dueOf(draft, course))}
                 </span>
               </li>
             )
@@ -830,7 +912,7 @@ function ReviewStep({
       <div className="rounded-xl border border-line p-4">
         <Toggle
           label="Publicación"
-          hint="¿Querés que la actividad esté disponible ahora o más adelante?"
+          hint={`¿Querés que ${exam ? "el examen esté" : "la actividad esté"} disponible ahora o más adelante?`}
           options={[
             { value: "now", label: "Ahora" },
             { value: "later", label: "Más adelante" },

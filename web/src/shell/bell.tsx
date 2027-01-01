@@ -2,6 +2,7 @@ import {
   Bell as BellIcon,
   ClipboardCheck,
   ClipboardList,
+  ClipboardPen,
   Megaphone,
   MessageCircleQuestion,
   type LucideIcon,
@@ -23,6 +24,7 @@ const KINDS: Record<
     icon: ClipboardList,
     tone: "bg-peach-soft",
   },
+  exam: { label: "Nuevo examen", icon: ClipboardPen, tone: "bg-peach-soft" },
   marks: {
     label: "Nota publicada",
     icon: ClipboardCheck,
@@ -96,6 +98,7 @@ export function Bell() {
               const page = {
                 announcement: "",
                 activity: `/home/${one.slug}`,
+                exam: `/home/${one.slug}`,
                 marks: "/notas",
                 revision: "/revisiones",
               }[one.kind];

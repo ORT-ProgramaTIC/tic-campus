@@ -210,6 +210,23 @@ export const findableQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
+/** The activities that are exams (F58), by id. */
+export const examsQuery = queryOptions({
+  queryKey: ["exams"],
+  queryFn: () =>
+    api<number[]>("GET", "/api/offerings/exams").then((all) => new Set(all)),
+});
+
+export function useMakeExam(subjectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (activityId: number) =>
+      api("PUT", `/api/subjects/${subjectId}/exams/${activityId}`),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: examsQuery.queryKey }),
+  });
+}
+
 const bellQuery = queryOptions({
   queryKey: ["bell"],
   queryFn: () => api<Bell>("GET", "/api/notifications"),

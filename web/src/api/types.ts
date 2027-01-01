@@ -183,7 +183,7 @@ export interface Announcement {
 
 /** `GET /api/offerings/findable`: this year's, public. */
 export interface Findable {
-  kind: "article" | "activity" | "material";
+  kind: "article" | "activity" | "exam" | "material";
   title: string;
   subtitle: string;
   offerings: number[];
@@ -196,7 +196,7 @@ export interface Findable {
 /* ── The bell (`api/src/offerings/notifications.ts`, F30) ────────────────── */
 
 export interface Notification {
-  kind: "announcement" | "activity" | "marks" | "revision";
+  kind: "announcement" | "activity" | "exam" | "marks" | "revision";
   /** With `kind`, unique. */
   id: string;
   at: string;

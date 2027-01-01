@@ -71,27 +71,37 @@ export const revisionsLabel = ({ revisions, revisionsUntil }: Grading) =>
       ? `Revisiones hasta: ${formatDue(toInstant(revisionsUntil))}`
       : "Revisiones sin fecha límite";
 
+/** An exam is always marked from 1 to 10. */
+export const examGrading = (grading: Grading): Grading =>
+  grading.type === "numeric"
+    ? grading
+    : { ...grading, type: "numeric", compulsory: false };
+
 export function GradingFields({
+  exam = false,
   value,
   onChange,
 }: {
+  exam?: boolean;
   value: Grading;
   onChange: (value: Grading) => void;
 }) {
   return (
     <>
-      <Toggle
-        label="Calificación"
-        options={[...TYPES]}
-        value={value.type ?? "none"}
-        onChange={(type) =>
-          onChange({
-            ...value,
-            type: type === "none" ? null : type,
-            compulsory: false,
-          })
-        }
-      />
+      {!exam && (
+        <Toggle
+          label="Calificación"
+          options={[...TYPES]}
+          value={value.type ?? "none"}
+          onChange={(type) =>
+            onChange({
+              ...value,
+              type: type === "none" ? null : type,
+              compulsory: false,
+            })
+          }
+        />
+      )}
       {value.type === "done" && (
         <Toggle
           label="Obligatoria"

@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, ClipboardList, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ActivityBox } from "../activities/box.tsx";
-import { dueLabel } from "../activities/dates.ts";
+import { dueLabel, examLabel } from "../activities/dates.ts";
 import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
 import { STATE_TONE } from "../activities/ui.ts";
 import {
+  examsQuery,
   myActivitiesQuery,
   offeringQuery,
   readableArticleQuery,
@@ -142,6 +143,8 @@ function Facts({
   article: HomeArticle;
   accepted: boolean | null;
 }) {
+  const { data: exams } = useQuery(examsQuery);
+  const exam = !!article.activityId && !!exams?.has(article.activityId);
   const tags: [string, string][] = [];
   // Only staff are sent one the course cannot see yet.
   if (!article.public) {
@@ -153,7 +156,11 @@ function Facts({
   }
   if (article.isNew) tags.push(["Nuevo", "bg-lilac-700 text-white"]);
   if (article.activityId)
-    tags.push(["Actividad", "bg-lilac-100 text-lilac-700"]);
+    tags.push(
+      exam
+        ? ["Examen", "bg-onyx text-white"]
+        : ["Actividad", "bg-lilac-100 text-lilac-700"],
+    );
   if (article.optional) tags.push(["Opcional", "bg-sky-50 text-sky-700"]);
   if (accepted !== null)
     tags.push(
@@ -166,7 +173,7 @@ function Facts({
     <span className="flex flex-wrap items-center gap-2 text-xs font-medium">
       {article.activityId && (
         <span className="mr-1 text-sm font-normal text-ink-muted">
-          {dueLabel(article.dueAt)}
+          {(exam ? examLabel : dueLabel)(article.dueAt)}
         </span>
       )}
       {tags.map(([label, tone]) => (
@@ -186,9 +193,13 @@ function useMine(offering: ResolvedOffering | undefined) {
     ...myActivitiesQuery,
     enabled: !!offering?.can.seeOwnMarks,
   });
+  const { data: exams } = useQuery(examsQuery);
   const of = (article: HomeArticle) => {
     const activity =
-      article.activityId && data?.find((one) => one.id === article.activityId);
+      article.activityId &&
+      // Nobody accepts an exam.
+      exams?.has(article.activityId) === false &&
+      data?.find((one) => one.id === article.activityId);
     const run =
       activity &&
       activity.runs.find((one) => one.offering_id === offering?.offeringId);

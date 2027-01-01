@@ -13,6 +13,7 @@ import {
   setArchived,
   changeCourse,
 } from "../library/articles.js";
+import { makeExam } from "../library/exams.js";
 import { checkGrading, readGrading, writeGrading } from "../library/grading.js";
 import {
   checkMaterial,
@@ -287,6 +288,18 @@ export function createLibraryRoutes(
       })();
     },
   );
+
+  router.put("/:subjectId/exams/:activityId", (req, res, next) => {
+    void (async () => {
+      try {
+        const subjectId = await mustEdit(req);
+        await makeExam(db, subjectId, subjectIdFrom(req.params.activityId));
+        res.status(204).end();
+      } catch (cause) {
+        next(cause);
+      }
+    })();
+  });
 
   router.get("/:subjectId/grading", (req, res, next) => {
     void (async () => {
