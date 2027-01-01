@@ -400,6 +400,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   5. It takes one school block. Students see its date and its topics in advance.
   6. What is asked ("Enunciado") is a text, for an exam read in campus, or a PDF in one. Each
      course has its own, or several, or shares one. Each course publishes its own, by hand.
+     Published is public, also while the exam is on, and a course's students see all of its own.
 - **How it is kept:** the run's `due_at` is when it starts; a block lasts 80 minutes, so its end
   is not stored, and one at any other hour shows only its start. Its topics are the activity's
   instructions, so it has a page in the course's Home.
