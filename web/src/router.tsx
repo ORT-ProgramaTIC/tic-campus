@@ -2,6 +2,7 @@ import { createBrowserRouter, redirect } from "react-router";
 import { meQuery, queryClient } from "./api/queries.ts";
 import { comisionesRoutes } from "./areas/comisiones.tsx";
 import { dashboardRoutes } from "./areas/dashboard.tsx";
+import { horarioRoutes } from "./areas/horario.tsx";
 import { materiasRoutes } from "./areas/materias.tsx";
 import { proyectoRoutes } from "./areas/proyecto.tsx";
 import { Inicio } from "./areas/inicio.tsx";
@@ -9,7 +10,7 @@ import type { Handle } from "./shell/nav.ts";
 import { Shell } from "./shell/shell.tsx";
 
 /**
- * The 2027 shell (`navigation-shell.md`): Inicio, Materias, Proyecto,
+ * The 2027 shell (`navigation-shell.md`): Inicio, Materias, Horario, Proyecto,
  * Dashboard and Comisiones, each area in its own file with its routes and its
  * local nav.
  *
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
             : redirect("/materias"),
         element: <Inicio />,
       },
+      ...horarioRoutes,
       ...proyectoRoutes,
       ...dashboardRoutes,
       ...comisionesRoutes,

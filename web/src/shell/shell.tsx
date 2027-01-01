@@ -11,6 +11,7 @@ import { Switcher } from "./switcher.tsx";
 export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "inicio", label: "Inicio", to: "/" },
   { area: "materias", label: "Materias", to: "/materias" },
+  { area: "horario", label: "Horario", to: "/horario" },
   { area: "proyecto", label: "Proyecto", to: "/proyecto" },
   { area: "dashboard", label: "Dashboard", to: "/dashboard" },
   { area: "comisiones", label: "Comisiones", to: "/comisiones" },
@@ -46,22 +47,22 @@ export function Shell() {
             type="button"
             onClick={openDrawer}
             aria-label="Menú"
-            className="grid size-9 place-items-center rounded-xl sm:hidden"
+            className="grid size-9 place-items-center rounded-xl md:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </button>
           <Link
             to="/"
             aria-label="TIC Campus"
-            className="hidden items-center gap-2 text-lg font-extrabold tracking-tight sm:flex"
+            className="hidden items-center gap-2 text-lg font-extrabold tracking-tight md:flex"
           >
             <img src="/brand/tic-x.svg" alt="" aria-hidden className="size-7" />
-            {/* An admin's five items need its room on a small tablet. */}
-            <span className="hidden md:inline">
+            {/* An admin's six items need its room on a small tablet. */}
+            <span className="hidden lg:inline">
               <span className="text-tic-pink">TIC</span> Campus
             </span>
           </Link>
-          <nav className="ml-4 hidden gap-1 sm:flex">
+          <nav className="ml-4 hidden gap-1 md:flex">
             {global.map((item) => (
               <Link
                 key={item.area}
@@ -74,7 +75,7 @@ export function Shell() {
             ))}
           </nav>
           {/* Mobile title: the switcher when there is one, else the area. */}
-          <div className="min-w-0 flex-1 truncate font-semibold sm:hidden">
+          <div className="min-w-0 flex-1 truncate font-semibold md:hidden">
             {local?.switcher ? (
               <Switcher switcher={local.switcher} id="switcher-mobile" />
             ) : (
@@ -86,7 +87,7 @@ export function Shell() {
             {me ? (
               <>
                 <Bell />
-                <div className="hidden sm:block">
+                <div className="hidden md:block">
                   <Profile />
                 </div>
               </>
@@ -108,7 +109,7 @@ export function Shell() {
 /** Desktop only: the switcher, then the tabs. */
 function LocalBar({ local }: { local: Local }) {
   return (
-    <div className="hidden min-h-11.5 items-center gap-6 px-4 sm:flex sm:px-6">
+    <div className="hidden min-h-11.5 items-center gap-6 px-4 md:flex sm:px-6">
       {local.switcher && (
         <Switcher switcher={local.switcher} id="switcher-desktop" />
       )}

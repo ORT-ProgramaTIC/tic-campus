@@ -11,7 +11,7 @@ import type { Me } from "../api/types.ts";
  */
 
 export type Area =
-  "inicio" | "materias" | "proyecto" | "dashboard" | "comisiones";
+  "inicio" | "materias" | "horario" | "proyecto" | "dashboard" | "comisiones";
 
 export interface Link {
   label: string;

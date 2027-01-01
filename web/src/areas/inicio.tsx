@@ -2,6 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   CalendarClock,
+  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   Clock,
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { formatDue } from "../activities/dates.ts";
+import { BLOCKS, blockTime, formatDue } from "../activities/dates.ts";
 import { PILL } from "../activities/teams.tsx";
 import {
   activitiesQuery,
@@ -23,6 +24,7 @@ import {
   excusedQuery,
   myActivitiesQuery,
   offeringQuery,
+  timetableQuery,
   useMe,
   useMyOfferings,
 } from "../api/queries.ts";
@@ -34,6 +36,15 @@ import { AnnouncementItem, NewAnnouncement } from "./announcements.tsx";
 import { Calendar } from "./calendar.tsx";
 import { daysLeft, runsIn, toAccept, toMark, upcoming } from "./due.ts";
 import { isProyecto } from "./materias.tsx";
+import {
+  at,
+  classDetail,
+  className,
+  currentHalf,
+  DAYS,
+  inHalf,
+  schoolDay,
+} from "./timetable.ts";
 
 /**
  * Inicio: what waits for the caller across their subjects. One page for
@@ -80,6 +91,7 @@ export function Inicio() {
   const exams = useQuery(examsQuery);
   const excused = useQuery({ ...excusedQuery, enabled: studied.length > 0 });
   const announcements = useQuery(announcementsQuery);
+  const timetable = useQuery(timetableQuery);
   const posts = taught.length > 0 || !!me?.roles.includes("admin");
 
   const reads = [
@@ -87,6 +99,7 @@ export function Inicio() {
     exams,
     excused,
     announcements,
+    timetable,
     own,
     all,
     ...pages,
@@ -197,6 +210,47 @@ export function Inicio() {
     </Tile>
   );
 
+  const week = inHalf(
+    (timetable.data ?? []).filter((one) => one.mine),
+    currentHalf(now),
+  );
+  const { day, isToday } = schoolDay(now);
+  const classes = week.length > 0 && (
+    <Tile
+      title={isToday ? "Hoy" : DAYS.find((one) => one.value === day)!.label}
+      icon={CalendarDays}
+      tone="bg-mint-soft"
+      empty="No hay clases."
+      end={
+        <Link
+          to="/horario"
+          className="rounded-xl bg-lilac-300 px-3 py-1.5 text-sm font-medium text-ink hover:bg-lilac-500 hover:text-white"
+        >
+          Horario
+        </Link>
+      }
+    >
+      {BLOCKS.flatMap((start, index) =>
+        at(week, day, index + 1).map((one) => (
+          <Row
+            key={`${start} ${one.offeringId}`}
+            to={
+              offerings.data?.find((of) => of.offeringId === one.offeringId)
+                ?.path ?? "/horario"
+            }
+            title={className(one)}
+            of={[
+              `${start} a ${blockTime(start, "end")}`,
+              classDetail({ ...one, teachers: [] }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        )),
+      )}
+    </Tile>
+  );
+
   return (
     <>
       <h1 className="text-xl font-semibold">Inicio</h1>
@@ -229,6 +283,7 @@ export function Inicio() {
           </Tile>
         )}
         {/* After the first wide tile, whichever it is. */}
+        {marking.length > 0 && classes}
         {marking.length > 0 && news}
         {revisions.length > 0 && (
           <Tile
@@ -278,6 +333,7 @@ export function Inicio() {
             );
           })}
         </Tile>
+        {marking.length === 0 && classes}
         {marking.length === 0 && news}
         {mine.length > 0 && (
           <Calendar

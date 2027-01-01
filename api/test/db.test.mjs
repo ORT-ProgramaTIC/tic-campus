@@ -150,6 +150,7 @@ import {
   listMine,
   resolveBySlug,
 } from "../dist/offerings/catalog.js";
+import { readTimetable } from "../dist/offerings/timetable.js";
 import {
   myTeams,
   offeringTeams,
@@ -339,6 +340,76 @@ test(
         assert.deepEqual(
           await listMine(db, teacher, 2027, true),
           await listMine(db, teacher, 2027),
+        );
+      },
+    );
+
+    await t.test(
+      "the week's classes, and which are one's own (F61)",
+      async () => {
+        const slot = async (offeringId, day, block, room = null) =>
+          (
+            await root.query(
+              `insert into offering_time_slot (offering_id, day, slot, classroom)
+             values ($1, $2, $3, $4) returning id`,
+              [offeringId, day, block, room],
+            )
+          ).rows[0].id;
+        const first = await slot(ids.current, "monday", 1, "Lab 1");
+        const second = await slot(ids.current, "tuesday", 2);
+        // Nobody activated this one, and it shows.
+        const optional = await slot(ids.optional, "monday", 1);
+        const past = await slot(ids.pastYear, "monday", 1);
+        // Instead of the offering's teacher, not besides.
+        await root.query(
+          `insert into teacher_offering (teacher_id, offering_id) values ($1, $2)`,
+          [ids.otherTeacher, ids.current],
+        );
+        await root.query(
+          `insert into time_slot_teacher (time_slot_id, offering_id, teacher_id)
+         values ($1, $2, $3)`,
+          [second, ids.current, ids.otherTeacher],
+        );
+        const week = async (who) =>
+          (await readTimetable(db, who)).map((one) => [
+            one.subjectName,
+            one.day,
+            one.block,
+            one.teachers.join(", "),
+            one.mine,
+          ]);
+        const both = "Ana Docente, Beto Docente";
+        assert.deepEqual(await week(null), [
+          ["Bases de Datos", "monday", 1, both, null],
+          ["Bases de Datos", "tuesday", 2, "Beto Docente", null],
+          ["Proyecto", "monday", 1, "", null],
+        ]);
+        const mine = async (who) => (await week(who)).map((one) => one[4]);
+        assert.deepEqual(await mine(actor(ids.teacher, ["teacher"])), [
+          "teacher",
+          null,
+          null,
+        ]);
+        assert.deepEqual(await mine(actor(ids.otherTeacher, ["teacher"])), [
+          "teacher",
+          "teacher",
+          null,
+        ]);
+        assert.deepEqual(
+          (await mine(actor(ids.student, ["student"]))).slice(0, 2),
+          ["student", "student"],
+        );
+        const [one] = await readTimetable(db, null);
+        assert.deepEqual(one.courseNames, ["NR5A", "NR5B"]);
+        assert.equal(one.classroom, "Lab 1");
+
+        await root.query(`delete from time_slot_teacher`);
+        await root.query(`delete from offering_time_slot where id = any($1)`, [
+          [first, second, optional, past],
+        ]);
+        await root.query(
+          `delete from teacher_offering where teacher_id = $1 and offering_id = $2`,
+          [ids.otherTeacher, ids.current],
         );
       },
     );

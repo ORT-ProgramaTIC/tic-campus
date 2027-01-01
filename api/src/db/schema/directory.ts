@@ -194,9 +194,8 @@ export const directoryOfferingCourse = directory
  * Who teaches an offering (F5). Offering-level and never per-block: the
  * per-block table is `time_slot_teacher`, which **overrides** this one rather
  * than adding to it, and a consumer that unions the two shows people in rooms
- * they are not in (`tic-auth/docs/CONSISTENCY.md`). Campus reads neither
- * timetable table yet; the timetable is a campus-wide view rather than a home
- * section (F14, slice 13), and that resolution belongs to it.
+ * they are not in (`tic-auth/docs/CONSISTENCY.md`). `offerings/timetable.ts`
+ * resolves the two (F61).
  *
  * Teacher-*of-subject* (F5's library permission) has no relation of its own: it
  * is a row here joined through `offering.subject_id`, on any offering of that
@@ -233,16 +232,13 @@ export const directoryEnrollment = directory
 
 /**
  * An offering's weekly modules: which day, which block, which room — tic-registry's
- * `0010`. Read for one thing, F45's rule that a presentation block is one the
- * class actually meets in.
+ * `0010`. Read for the timetable (F61), and for F45's rule that a presentation
+ * block is one the class actually meets in.
  *
  * **`slot` is the block number** (1–6), and campus calls it a block: in F45 a
  * *slot* is a presentation turn inside a block, and two meanings of one word in
  * one feature is how a payload gets built wrong. `day` is a Postgres enum,
  * `monday`…`friday`, read as text.
- *
- * The per-module teacher override (`time_slot_teacher`) is not declared:
- * nothing here asks who teaches a module.
  */
 export const directoryOfferingTimeSlot = directory
   .view("offering_time_slot", {
@@ -251,6 +247,16 @@ export const directoryOfferingTimeSlot = directory
     day: text("day").notNull(),
     slot: integer("slot").notNull(),
     classroom: text("classroom"),
+  })
+  .existing();
+
+/** Who takes one module, **instead of** the offering's teachers (F61). */
+export const directoryTimeSlotTeacher = directory
+  .view("time_slot_teacher", {
+    id: integer("id").notNull(),
+    timeSlotId: integer("time_slot_id").notNull(),
+    offeringId: integer("offering_id").notNull(),
+    teacherId: integer("teacher_id").notNull(),
   })
   .existing();
 

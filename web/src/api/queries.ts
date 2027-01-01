@@ -24,6 +24,7 @@ import type {
   IntensificationBody,
   IntensificationPayload,
   Me,
+  ClassSlot,
   CourseMarks,
   Grading,
   Material,
@@ -112,6 +113,11 @@ export const myOfferingsQuery = queryOptions({
 export const managedOfferingsQuery = queryOptions({
   queryKey: [...myOfferingsQuery.queryKey, "managed"],
   queryFn: () => api<MyOffering[]>("GET", "/api/offerings/managed"),
+});
+
+export const timetableQuery = queryOptions({
+  queryKey: ["timetable"],
+  queryFn: () => api<ClassSlot[]>("GET", "/api/offerings/timetable"),
 });
 
 export const adminOfferingsQuery = queryOptions({

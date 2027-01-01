@@ -111,6 +111,7 @@ Every item, in order.
 | F57 · Search                                                                                         | building | waits on D3                                                 | below                                                           |
 | F58 · Exams                                                                                          | building | waits on D3; the room, on IT                                | below                                                           |
 | F59 · A file repository per subject                                                                  | decided  | for March 2027                                              | below                                                           |
+| F61 · The week's timetable                                                                           | building | waits on D3                                                 | below                                                           |
 | F60 · An activity's tutor, in MEV                                                                    | decided  | for March 2027                                              | below                                                           |
 
 ---
@@ -460,6 +461,19 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   6. Articles as the tutor's material come later (MEV F85).
 - **To mind:** the page of an activity with no instructions here offers to write them from its
   description (F52), which must not happen for one that is still MEV's.
+
+### F61 · The week's timetable
+
+- [ ] **Status:** building (2027-01-01)
+- **Decision, in short:** Horario, in the header and public, shows the week Monday to Friday by the
+  school's six blocks: one's own when signed in, or any course's. Inicio says today's classes.
+- **Decision (user, 2027-01-01):** teachers' names are public; every subject tic-registry has shows,
+  activated here or not (F34); the current cuatrimestre by itself, with a toggle to see the other.
+- It is read-only: BurocraTIC is where classes are edited. Its rules for a block with several are
+  followed here: in a course's week a seminar wins over what it replaces and Proyecto always stays;
+  a person's own week hides nothing.
+- A class with teachers of its own shows those and not the offering's (`time_slot_teacher`).
+- `GET /api/offerings/timetable`. Holidays and the school's recess are not known, so classes show then too.
 
 ### F28 · Results API
 
