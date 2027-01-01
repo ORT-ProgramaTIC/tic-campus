@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRevalidator } from "react-router";
+import { redirect, type RouteObject } from "react-router";
 import { CARD } from "../activities/page.tsx";
 import { SECONDARY } from "../activities/ui.ts";
-import { adminOfferingsQuery, useActivate } from "../api/queries.ts";
+import { adminOfferingsQuery, signedIn, useActivate } from "../api/queries.ts";
 import type { AdminOffering } from "../api/types.ts";
 import { rotationName } from "../labels.ts";
+import { isAdmin, type Handle } from "../shell/nav.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 
-/** Dashboard › Comisiones, for admins: which of the year's offerings are in
+/** Comisiones, for admins: which of the year's offerings are in
  *  campus (F34). One that is not is nowhere in it, for anybody. */
-export function Comisiones() {
+function Comisiones() {
   const { data, error } = useQuery(adminOfferingsQuery);
   if (error) return <Problem error={error} />;
   if (!data) return null;
@@ -30,7 +31,6 @@ export function Comisiones() {
 
 function Subject({ offerings }: { offerings: AdminOffering[] }) {
   const all = useActivate();
-  const { revalidate } = useRevalidator();
   const off = offerings.filter((one) => !one.activated);
   return (
     <section className="mt-6">
@@ -44,10 +44,7 @@ function Subject({ offerings }: { offerings: AdminOffering[] }) {
             aria-label={`Activar todas las de ${offerings[0].subjectName}`}
             disabled={all.isPending}
             onClick={() =>
-              all.mutate(
-                { ids: off.map((one) => one.offeringId), on: true },
-                { onSettled: () => void revalidate() },
-              )
+              all.mutate({ ids: off.map((one) => one.offeringId), on: true })
             }
             className={SECONDARY}
           >
@@ -67,7 +64,6 @@ function Subject({ offerings }: { offerings: AdminOffering[] }) {
 
 function Row({ offering }: { offering: AdminOffering }) {
   const change = useActivate();
-  const { revalidate } = useRevalidator();
   const name = rotationName(offering) || "Sin curso";
   // What was pressed, until the answer is back.
   const on = change.isPending ? change.variables.on : offering.activated;
@@ -83,10 +79,7 @@ function Row({ offering }: { offering: AdminOffering }) {
         ]}
         value={on ? "on" : "off"}
         onChange={(value) =>
-          change.mutate(
-            { ids: [offering.offeringId], on: value === "on" },
-            { onSettled: () => void revalidate() },
-          )
+          change.mutate({ ids: [offering.offeringId], on: value === "on" })
         }
       />
       {change.error && (
@@ -97,3 +90,12 @@ function Row({ offering }: { offering: AdminOffering }) {
     </li>
   );
 }
+
+export const comisionesRoutes: RouteObject[] = [
+  {
+    path: "comisiones",
+    handle: { area: "comisiones" } satisfies Handle,
+    loader: async () => (isAdmin((await signedIn()).me) ? null : redirect("/")),
+    element: <Comisiones />,
+  },
+];

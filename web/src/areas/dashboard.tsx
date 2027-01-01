@@ -19,15 +19,18 @@ import { ArticleList } from "../articles/list.tsx";
 import {
   examsQuery,
   managedOfferingsQuery,
-  meQuery,
   queryClient,
   signedIn,
 } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
-import { isStaff, type Handle, type Link as NavItem } from "../shell/nav.ts";
+import {
+  isAdmin,
+  isStaff,
+  type Handle,
+  type Link as NavItem,
+} from "../shell/nav.ts";
 import { isProyecto } from "./materias.tsx";
-import { Comisiones } from "./comisiones.tsx";
 import { AnnouncementsPage } from "./announcements.tsx";
 import { StudentPage } from "./marks-student.tsx";
 import { Marks } from "./marks.tsx";
@@ -37,8 +40,9 @@ import { ProgramEditor } from "./program.tsx";
 
 /**
  * Dashboard: staff's workspace (`navigation-shell.md`). The switcher lists the
- * teacher's subjects plus Proyecto; an admin's, every subject. A subject's tabs work across its
- * offerings; Actividades and Notas can be narrowed to one in the query:
+ * teacher's subjects plus Proyecto; an admin's, every subject. A subject's
+ * tabs work across its offerings; Actividades and Notas can be narrowed to one
+ * in the query:
  * `/dashboard/:year/:subject/notas?curso=nr5z` (none or unknown: all). A
  * course's page is edited on the page itself, in Materias.
  */
@@ -59,7 +63,8 @@ const SUBJECT_TABS = [
 const subjectPath = (offering: MyOffering) =>
   offering.path.slice(0, offering.path.lastIndexOf("/"));
 
-/** The offerings the caller teaches, or all for an admin, Proyecto's left for its own entry. */
+/** The offerings the caller teaches, or all for an admin, Proyecto's left for
+ *  its own entry. */
 async function taught() {
   const mine = await queryClient.ensureQueryData(managedOfferingsQuery);
   return mine.filter(
@@ -78,18 +83,11 @@ function subjects(offerings: MyOffering[]): NavItem[] {
   return [...seen.values()];
 }
 
-const COMISIONES = "/dashboard/comisiones";
-
-/** Known by now: the area's loader waits for it. */
-const isAdmin = () =>
-  !!queryClient.getQueryData(meQuery.queryKey)?.me.roles.includes("admin");
-
 const switcherOf = (offerings: MyOffering[], label: string) => ({
   label,
   options: [
     ...subjects(offerings),
     { label: "Proyecto", to: "/dashboard/proyecto" },
-    ...(isAdmin() ? [{ label: "Comisiones", to: COMISIONES }] : []),
   ],
 });
 
@@ -223,10 +221,10 @@ export const dashboardRoutes: RouteObject[] = [
         index: true,
         // The first subject taught; with none yet, where an admin adds them.
         loader: async () => {
-          await signedIn();
+          const { me } = await signedIn();
           const [first] = subjects(await taught());
           return redirect(
-            first?.to ?? (isAdmin() ? COMISIONES : "/dashboard/proyecto"),
+            first?.to ?? (isAdmin(me) ? "/comisiones" : "/dashboard/proyecto"),
           );
         },
       },
@@ -240,20 +238,6 @@ export const dashboardRoutes: RouteObject[] = [
           }),
         } satisfies Handle,
         element: <Empty title="Proyecto" />,
-      },
-      {
-        path: "comisiones",
-        loader: async () => {
-          await signedIn();
-          return isAdmin() ? taught() : redirect("/dashboard");
-        },
-        handle: {
-          local: (data) => ({
-            switcher: switcherOf(data as MyOffering[], "Comisiones"),
-            tabs: [],
-          }),
-        } satisfies Handle,
-        element: <Comisiones />,
       },
       {
         path: ":year/:subject",

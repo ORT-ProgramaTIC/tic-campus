@@ -89,7 +89,7 @@ client) are in `../README.md`, "Deploy".
   2. `make -C /opt/tic-registry deploy`
   3. D2, whose step 4 deploys this.
   4. `git -C /opt/tic-campus describe --tags` prints `v2027.1.0`.
-- **Then**, as an admin, turn on the courses of the trial in Dashboard › Comisiones: until then
+- **Then**, as an admin, turn on the courses of the trial in Comisiones: until then
   the campus has none. And with a teacher who is not an admin and two test students:
   1. An individual activity with a template: a student accepts, the repo is there within a minute
      and its link opens (closes tic-registry D13; with 2, D16).

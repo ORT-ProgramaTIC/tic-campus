@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { useMe } from "../api/queries.ts";
 import { Bell } from "./bell.tsx";
 import { Drawer, openDrawer } from "./drawer.tsx";
-import { isStaff, useShell, type Area, type Local } from "./nav.ts";
+import { isAdmin, isStaff, useShell, type Area, type Local } from "./nav.ts";
 import { Profile, SignIn } from "./profile.tsx";
 import { Search } from "./search.tsx";
 import { Switcher } from "./switcher.tsx";
@@ -13,17 +13,18 @@ export const GLOBAL: { area: Area; label: string; to: string }[] = [
   { area: "materias", label: "Materias", to: "/materias" },
   { area: "proyecto", label: "Proyecto", to: "/proyecto" },
   { area: "dashboard", label: "Dashboard", to: "/dashboard" },
+  { area: "comisiones", label: "Comisiones", to: "/comisiones" },
 ];
 
-/** The global items this user sees: Dashboard only for staff, and Inicio
- *  only for somebody signed in. */
+/** The global items this user sees: Dashboard only for staff, Comisiones for
+ *  admins, and Inicio only for somebody signed in. */
 export function useGlobal() {
   const me = useMe().data?.me;
-  return GLOBAL.filter((item) =>
-    item.area === "dashboard"
-      ? me && isStaff(me)
-      : item.area !== "inicio" || me,
-  );
+  return GLOBAL.filter(({ area }) => {
+    if (area === "dashboard") return me && isStaff(me);
+    if (area === "comisiones") return me && isAdmin(me);
+    return area !== "inicio" || me;
+  });
 }
 
 /**
@@ -55,7 +56,10 @@ export function Shell() {
             className="hidden items-center gap-2 text-lg font-extrabold tracking-tight sm:flex"
           >
             <img src="/brand/tic-x.svg" alt="" aria-hidden className="size-7" />
-            <span className="text-tic-pink">TIC</span> Campus
+            {/* An admin's five items need its room on a small tablet. */}
+            <span className="hidden md:inline">
+              <span className="text-tic-pink">TIC</span> Campus
+            </span>
           </Link>
           <nav className="ml-4 hidden gap-1 sm:flex">
             {global.map((item) => (
