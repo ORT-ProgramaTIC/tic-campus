@@ -202,26 +202,16 @@ export interface IntensificationEntry {
   note: string | null;
 }
 
-/**
- * From today on (in Buenos Aires), oldest first. `onlyFor` limits it to a
- * student's offerings; `undefined` is everything, for teachers.
- */
+/** Every entry from today on (in Buenos Aires), oldest first. */
 export async function listEntries(
   db: Db,
   offerings: OfferingSummary[],
-  onlyFor?: number[],
 ): Promise<IntensificationEntry[]> {
-  if (onlyFor?.length === 0) return [];
   const today = sql`(now() at time zone 'America/Argentina/Buenos_Aires')::date`;
   const rows = await db
     .select()
     .from(intensificationSlot)
-    .where(
-      and(
-        gte(intensificationSlot.date, today),
-        onlyFor ? inArray(intensificationSlot.offeringId, onlyFor) : undefined,
-      ),
-    )
+    .where(gte(intensificationSlot.date, today))
     .orderBy(asc(intensificationSlot.date), asc(intensificationSlot.block));
 
   const ids = [...new Set(rows.flatMap((row) => row.teacherIds))];

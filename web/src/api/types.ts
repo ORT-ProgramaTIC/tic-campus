@@ -447,16 +447,17 @@ export interface TeacherOption {
   offeringIds: number[];
 }
 
-/** `GET /api/intensificacion`: a teacher gets every entry and the form's
- *  lists; a student only their offerings' entries. */
+/** `GET /api/intensificacion`: every entry for everybody, and `mine`, the
+ *  offerings the caller is enrolled in. A teacher also gets the form's lists. */
 export type IntensificationPayload =
   | {
       canEdit: true;
       entries: IntensificationEntry[];
+      mine: number[];
       offerings: OfferingSummary[];
       teachers: TeacherOption[];
     }
-  | { canEdit: false; entries: IntensificationEntry[] };
+  | { canEdit: false; entries: IntensificationEntry[]; mine: number[] };
 
 export interface IntensificationBody {
   date: string;
