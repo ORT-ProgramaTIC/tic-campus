@@ -169,6 +169,15 @@ export const offeringQuery = (
       ),
   });
 
+/** Whether the caller runs a course's page; a past year's stays as it was. */
+export function useManages(offering: ResolvedOffering | undefined) {
+  const current = useOfferings().data;
+  return (
+    !!offering?.can.manageOffering &&
+    !!current?.some((one) => one.offeringId === offering.offeringId)
+  );
+}
+
 /** `path` is the offering's. */
 export const readableArticleQuery = (path: string, slug: string) =>
   queryOptions({
@@ -840,9 +849,16 @@ function useSaveYear<T extends { year: number }, New>(
       const all = await query.queryFn();
       return send(change(all.filter((one) => one.year === year)));
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: query.queryKey }),
+    onSuccess: () => refreshYear(client, query.queryKey),
   });
 }
+
+/** A subject's list and its courses' pages, which show it. */
+const refreshYear = (client: QueryClient, queryKey: QueryKey) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey }),
+    client.invalidateQueries({ queryKey: ["offering"] }),
+  ]);
 
 const programOf = (subjectId: number) => ({
   queryKey: ["program", subjectId],
@@ -881,7 +897,7 @@ export function useDeleteMaterial(subjectId: number) {
   return useMutation({
     mutationFn: (id: string) =>
       api("DELETE", `/api/subjects/${subjectId}/material/${id}`),
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: () => refreshYear(client, queryKey),
   });
 }
 
@@ -890,8 +906,7 @@ export function useDeleteUnit(subjectId: number) {
   return useMutation({
     mutationFn: (id: string) =>
       api("DELETE", `/api/subjects/${subjectId}/program/${id}`),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: programQuery(subjectId).queryKey }),
+    onSuccess: () => refreshYear(client, programQuery(subjectId).queryKey),
   });
 }
 

@@ -413,6 +413,9 @@ function Courses({
 }) {
   const { subjectId } = offerings[0];
   const gradings = useQuery(gradingQuery(subjectId));
+  const slug = useQuery(articlesQuery(subjectId)).data?.find(
+    (one) => one.activityId === activity.id,
+  )?.slug;
   const retake = !!useQuery(examsQuery).data?.get(activity.id)?.length;
   const gradingOf = (runId: number) =>
     gradings.data?.find((one) => one.runId === runId) ?? NOT_MARKED;
@@ -431,9 +434,10 @@ function Courses({
       {gradings.error && <Problem error={gradings.error} />}
       <ul className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
         {activity.runs.map((run) => {
-          const marks = !!offerings.find(
+          const mine = offerings.find(
             (one) => one.offeringId === run.offering_id,
-          )?.marks;
+          );
+          const marks = !!mine?.marks;
           const name = nameOf(run.offering_id);
           const state = stateOf(run, now);
           const live = !run.ended_at && !activity.archived_at;
@@ -466,6 +470,18 @@ function Courses({
                 </span>
                 {open !== run.id && (
                   <div className="flex flex-wrap max-sm:w-full max-sm:justify-end">
+                    {mine &&
+                      slug &&
+                      run.published_at &&
+                      new Date(run.published_at) <= now && (
+                        <Link
+                          to={`${mine.path}/home/${slug}`}
+                          aria-label={`Ver en la materia, ${name}`}
+                          className={LINK}
+                        >
+                          Ver
+                        </Link>
+                      )}
                     {!exam && (
                       <Link
                         to={`cursos/${run.id}`}

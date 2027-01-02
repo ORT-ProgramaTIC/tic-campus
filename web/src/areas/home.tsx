@@ -1,27 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, ClipboardList, FileText } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  ClipboardList,
+  ClipboardPen,
+  FileText,
+  Pencil,
+} from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ActivityBox } from "../activities/box.tsx";
 import { dueLabel, examLabel } from "../activities/dates.ts";
 import { outcomeOf } from "../activities/mark.ts";
 import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
-import { STATE_TONE } from "../activities/ui.ts";
+import { SECONDARY, STATE_TONE } from "../activities/ui.ts";
 import {
   articlesQuery,
   examsQuery,
+  gradingQuery,
   myActivitiesQuery,
   offeringQuery,
   ownMarksQuery,
   readableArticleQuery,
+  useManages,
   useMe,
 } from "../api/queries.ts";
 import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
 import { homeGroups, withHidden } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
+import { dashboardOf } from "../labels.ts";
 import { fileUrl, Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
-import { EditRows, EditTabs } from "./home-edit.tsx";
+import { editorOf, EditRows, EditTabs } from "./home-edit.tsx";
 import { Mark, MarkGlance } from "./marks-summary.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
@@ -257,6 +267,48 @@ function useMine(offering: ResolvedOffering | undefined) {
   return { of, accepted, error };
 }
 
+/** From an article to where its teacher edits it and, if it is a marked
+ *  activity, marks this course. */
+function StaffLinks({
+  offering,
+  slug,
+}: {
+  offering: ResolvedOffering;
+  slug: string;
+}) {
+  const { subjectId, year, offeringId } = offering;
+  const article = useQuery(articlesQuery(subjectId)).data?.find(
+    (one) => one.slug === slug && one.year === year,
+  );
+  const gradings = useQuery({
+    ...gradingQuery(subjectId),
+    enabled: !!article?.activityId && offering.sections.includes("marks"),
+  }).data;
+  if (!article) return null;
+  const run = article.courses.find(
+    (one) => one.offeringId === offeringId,
+  )?.runId;
+  const marked = gradings?.some((one) => one.runId === run && one.type);
+  const button = `${SECONDARY} inline-flex items-center gap-2`;
+  return (
+    <div className="flex gap-3">
+      {marked && (
+        <Link
+          to={`${dashboardOf(offering)}/actividades/${article.activityId}/cursos/${run}/notas`}
+          className={button}
+        >
+          <ClipboardPen className="size-4" aria-hidden />
+          Calificar
+        </Link>
+      )}
+      <Link to={editorOf(offering, article)} className={button}>
+        <Pencil className="size-4" aria-hidden />
+        Editar
+      </Link>
+    </div>
+  );
+}
+
 /** `/:year/:subject/:offering/home/:article`. */
 export function ArticlePage() {
   const { year, subject, offering, article: slug } = useParams();
@@ -264,16 +316,20 @@ export function ArticlePage() {
   const { data: article, error } = useQuery(
     readableArticleQuery(`/${year}/${subject}/${offering}`, slug!),
   );
+  const manages = useManages(page);
   const { of, accepted, error: away } = useMine(page);
   const mine = article && of(article);
   const outcome = useOutcome(page);
   const got = article ? outcome(article) : null;
   return (
     <div className="space-y-4">
-      <Link to=".." relative="path" className={LINK}>
-        <ArrowLeft className="size-4" aria-hidden />
-        Home
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link to=".." relative="path" className={LINK}>
+          <ArrowLeft className="size-4" aria-hidden />
+          Home
+        </Link>
+        {manages && article && <StaffLinks offering={page!} slug={slug!} />}
+      </div>
       {error && <Problem error={error} />}
       {article && (
         <div className={CARD}>

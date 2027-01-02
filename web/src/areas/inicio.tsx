@@ -29,7 +29,7 @@ import {
   useMyOfferings,
 } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
-import { rotationName } from "../labels.ts";
+import { dashboardOf, rotationName, subjectPath } from "../labels.ts";
 import { BAR, FRAME } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { AnnouncementItem, NewAnnouncement } from "./announcements.tsx";
@@ -52,10 +52,6 @@ import {
  * subject and studies another gets both kinds.
  */
 
-const subjectPath = (offering: MyOffering) =>
-  offering.path.slice(0, offering.path.lastIndexOf("/"));
-const dashboard = (offering: MyOffering) =>
-  `/dashboard${subjectPath(offering)}`;
 const courseName = (offering: MyOffering) =>
   `${offering.subjectName} · ${rotationName(offering)}`;
 const idsOf = (offerings: MyOffering[]) =>
@@ -149,7 +145,7 @@ export function Inicio() {
           run,
           title: activity.title,
           of: kindOf(activity.id) + courseName(offering),
-          to: `${dashboard(offering)}/actividades/${activity.id}`,
+          to: `${dashboardOf(offering)}/actividades/${activity.id}`,
         };
       }),
   ];
@@ -269,7 +265,7 @@ export function Inicio() {
               return (
                 <Row
                   key={run.id}
-                  to={`${dashboard(offering)}/actividades/${activity.id}/cursos/${run.id}/notas`}
+                  to={`${dashboardOf(offering)}/actividades/${activity.id}/cursos/${run.id}/notas`}
                   date={run.due_at}
                   title={activity.title}
                   of={kindOf(activity.id) + courseName(offering)}
@@ -294,7 +290,7 @@ export function Inicio() {
             {revisions.map((one) => (
               <Row
                 key={one.offeringId}
-                to={`${dashboard(one)}/revisiones`}
+                to={`${dashboardOf(one)}/revisiones`}
                 title={one.subjectName}
                 of={rotationName(one)}
               >
@@ -404,7 +400,7 @@ export function Inicio() {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3"
                 >
                   <Link
-                    to={teaches ? dashboard(courses[0]) : courses[0].path}
+                    to={teaches ? dashboardOf(courses[0]) : courses[0].path}
                     className="min-w-0 flex-1 font-medium wrap-break-word hover:text-lilac-700"
                   >
                     {courses[0].subjectName}
