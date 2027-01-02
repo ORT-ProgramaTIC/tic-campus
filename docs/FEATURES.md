@@ -345,7 +345,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   recuperatorio shows once an activity it covers is published, and only names those.
 - **Revisions (user, 2026-12-31), amends F29:** each marked activity takes them or not, with an
   optional last date, course by course; the wizard asks. Off by default. A
-  student asks from an activity whose marks are published, with one of the 2026 reasons and a
+  student asks from an activity whose marks are published and where they have one (2027-01-01), with one of the 2026 reasons and a
   comment that also says which extras. In a team it is one request for all of it, and the team
   is tic-registry's, never the browser's word. One open request at a time. The teacher answers
   in Dashboard › Revisiones: changes each student's mark or not, and always writes a reply.

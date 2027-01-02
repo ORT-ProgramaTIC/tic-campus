@@ -1250,8 +1250,8 @@ test(
           revisions,
           revisionsUntil,
         });
-      const ask = (offering = ids.current) =>
-        fileRevision(db, offering, run.id, [ids.student], ids.student, {
+      const ask = (offering = ids.current, who = ids.student) =>
+        fileRevision(db, offering, run.id, [who], who, {
           reason: "Para aprobar",
           comment: "",
         });
@@ -1261,6 +1261,9 @@ test(
       await assert.rejects(ask(), { code: "revisions_closed" });
       await until(new Date(Date.now() + 60_000));
       await assert.rejects(ask(999999), { code: "not_found" });
+      await assert.rejects(ask(ids.current, ids.orphanStudent), {
+        code: "not_marked",
+      });
       const both = await Promise.allSettled([ask(), ask()]);
       assert.deepEqual(both.map((one) => one.status).sort(), [
         "fulfilled",
