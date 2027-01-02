@@ -136,17 +136,32 @@ function FindTeam({
                 </p>
                 <Members group={one} />
               </div>
-              <button
-                type="button"
-                aria-label={`Unirme a ${one.label}`}
-                disabled={change.isPending}
-                onClick={() =>
-                  change.mutate({ method: "PUT", path: `team/${one.id}` })
-                }
-                className={SECONDARY}
-              >
-                Unirme
-              </button>
+              {one.accepted_at ? (
+                <ConfirmButton
+                  tone="primary"
+                  label="Unirme"
+                  question={`¿Unirte a ${one.label}?`}
+                  note="Ya aceptó la actividad. Solo tu docente puede sacarte."
+                  run={() =>
+                    change.mutateAsync({
+                      method: "PUT",
+                      path: `team/${one.id}`,
+                    })
+                  }
+                />
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Unirme a ${one.label}`}
+                  disabled={change.isPending}
+                  onClick={() =>
+                    change.mutate({ method: "PUT", path: `team/${one.id}` })
+                  }
+                  className={SECONDARY}
+                >
+                  Unirme
+                </button>
+              )}
             </li>
           ))}
         </ul>
