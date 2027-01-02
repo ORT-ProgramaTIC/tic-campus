@@ -70,7 +70,7 @@ export function HomePage({
             onToggle={(event) =>
               editing || toggled.set(key, event.currentTarget.open)
             }
-            className="group overflow-hidden rounded-3xl border border-line bg-card"
+            className="unfold group overflow-hidden rounded-3xl border border-line bg-card"
           >
             <summary className="flex cursor-pointer list-none items-center gap-4 bg-onyx px-6 py-4 text-white hover:bg-onyx/90 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
