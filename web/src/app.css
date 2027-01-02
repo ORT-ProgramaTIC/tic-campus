@@ -226,20 +226,23 @@ select {
   --check-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
-/* A unit opening and closing; at once where the browser cannot (Firefox). */
+/* A unit opening and closing. A grid row, which Firefox animates too; it does
+   not animate a height to `auto`. */
 @media (prefers-reduced-motion: no-preference) {
   .unfold {
-    interpolate-size: allow-keywords;
-
     &::details-content {
-      height: 0;
-      overflow: clip;
+      display: grid;
+      grid-template-rows: 0fr;
       transition:
-        height 250ms ease,
+        grid-template-rows 250ms ease,
         content-visibility 250ms allow-discrete;
     }
     &[open]::details-content {
-      height: auto;
+      grid-template-rows: 1fr;
+    }
+    > :not(summary) {
+      min-height: 0;
+      overflow: clip;
     }
   }
 }
