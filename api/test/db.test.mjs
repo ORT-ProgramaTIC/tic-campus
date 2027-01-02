@@ -1011,8 +1011,11 @@ test(
         baseVersionId: (await readArticle(db, ids.subject, id)).draft.id,
         leave: [ids.current],
       });
-      await assert.rejects(at(PUBLISHED), { status: 404 });
+      assert.equal(await read(), null);
+      await at(PUBLISHED);
+      assert.equal((await read()).body, "uno", "a course without it gets it");
       await setArchived(db, ids.subject, id, true);
+      await assert.rejects(at(PUBLISHED), { status: 404 });
     });
 
     await t.test("an activity's instructions follow the activity", async () => {

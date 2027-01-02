@@ -1,17 +1,28 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil } from "lucide-react";
+import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { formatDue } from "../activities/dates.ts";
+import { PublishInCourse } from "../activities/page.tsx";
 import {
   articlesQuery,
   examsQuery,
+  managedOfferingsQuery,
   useArticlesChange,
   useSetSection,
 } from "../api/queries.ts";
-import type { Article, HomeArticle, ResolvedOffering } from "../api/types.ts";
-import { CourseMenu, STATE_ICON } from "../articles/course-chip.tsx";
-import { stateIn } from "../articles/state.ts";
+import type {
+  Article,
+  HomeArticle,
+  MyOffering,
+  ResolvedOffering,
+} from "../api/types.ts";
+import {
+  CourseMenu,
+  DialogButton,
+  STATE_ICON,
+} from "../articles/course-chip.tsx";
+import { everyCourse, stateIn } from "../articles/state.ts";
 import { rotationName } from "../labels.ts";
 import { ARROW, movedPast } from "../order.ts";
 import { Problem } from "../problem.tsx";
@@ -143,10 +154,7 @@ function EditRow({
   offering: ResolvedOffering;
 }) {
   const { data: exams } = useQuery(examsQuery);
-  const dialog = useRef<HTMLDialogElement>(null);
-  // Each opening starts at the menu.
-  const [opened, setOpened] = useState(0);
-  const course = found?.courses.find(
+  const mine = useQuery(managedOfferingsQuery).data?.find(
     (one) => one.offeringId === offering.offeringId,
   );
   const state = stateIn(
@@ -162,67 +170,67 @@ function EditRow({
     article.optional && "Opcional",
   ].filter(Boolean);
   return (
-    <>
-      <button
-        type="button"
-        disabled={!course}
-        onClick={() => {
-          setOpened(opened + 1);
-          dialog.current?.showModal();
-        }}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-4 pr-3 pl-6 text-left hover:bg-lilac-50"
+    <DialogButton
+      title={article.title}
+      disabled={!found || !mine}
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-4 pr-3 pl-6 text-left hover:bg-lilac-50"
+      contents={(close) =>
+        found &&
+        mine && <CourseActions article={found} offering={mine} close={close} />
+      }
+    >
+      <span
+        className={`grid size-11 shrink-0 place-items-center rounded-xl ${TONE[state]}`}
       >
-        <span
-          className={`grid size-11 shrink-0 place-items-center rounded-xl ${TONE[state]}`}
-        >
-          <Icon className="size-5" aria-hidden />
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium wrap-break-word">
+          {article.title}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium wrap-break-word">
-            {article.title}
-          </span>
-          <span className="block text-sm text-ink-muted">
-            {[
-              state === "Programado"
-                ? `${state}: ${formatDue(article.publishedAt!)}`
-                : state,
-              ...tags,
-            ].join(" · ")}
-          </span>
+        <span className="block text-sm text-ink-muted">
+          {[
+            state === "Programado"
+              ? `${state}: ${formatDue(article.publishedAt!)}`
+              : state,
+            ...tags,
+          ].join(" · ")}
         </span>
-        <Pencil className="size-4 shrink-0 text-ink-muted" aria-hidden />
-      </button>
-      <dialog
-        ref={dialog}
-        closedby="any"
-        aria-label={article.title}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-4 text-sm text-ink backdrop:bg-ink/40"
-      >
-        <div className="mb-3 flex items-start gap-3 px-2 pt-1">
-          <h2 className="min-w-0 flex-1 text-lg font-semibold wrap-break-word">
-            {article.title}
-          </h2>
-          <button
-            type="button"
-            aria-label="Cerrar"
-            onClick={() => dialog.current?.close()}
-            className="rounded-xl p-1.5 text-ink-muted hover:bg-lilac-50 hover:text-lilac-700"
-          >
-            <X className="size-5" aria-hidden />
-          </button>
-        </div>
-        {opened > 0 && found && course && (
-          <CourseMenu
-            key={opened}
-            article={found}
-            course={course}
-            name={rotationName(offering)}
-            state={state}
-            subjectId={offering.subjectId}
-            close={() => dialog.current?.close()}
-          />
-        )}
-      </dialog>
-    </>
+      </span>
+      <Pencil className="size-4 shrink-0 text-ink-muted" aria-hidden />
+    </DialogButton>
+  );
+}
+
+/** What can be done with an article in a course; as it was on opening, since
+ *  the form that adds an activity goes on after the course has it. */
+function CourseActions({
+  article,
+  offering,
+  close,
+}: {
+  article: Article;
+  offering: MyOffering;
+  close: () => void;
+}) {
+  const course = everyCourse(article, [offering.offeringId]).find(
+    (one) => one.offeringId === offering.offeringId,
+  )!;
+  const [adding] = useState(!!article.activityId && !course.runId);
+  if (adding)
+    return (
+      <div className="px-2">
+        <PublishInCourse article={article} offering={offering} close={close} />
+      </div>
+    );
+  return (
+    <CourseMenu
+      article={article}
+      course={course}
+      name={rotationName(offering)}
+      state={stateIn(article, course.publishedAt, new Date())}
+      subjectId={offering.subjectId}
+      close={close}
+    />
   );
 }

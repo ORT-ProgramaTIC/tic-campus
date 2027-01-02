@@ -16,7 +16,7 @@ import { ARROW, moved } from "../order.ts";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { CourseChip } from "./course-chip.tsx";
-import { byUnit, stateIn } from "./state.ts";
+import { byUnit, everyCourse, stateIn } from "./state.ts";
 
 const VIEWS = [
   { value: "actuales", label: "Este año" },
@@ -142,7 +142,10 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                             Cambios sin publicar
                           </li>
                         )}
-                        {one.courses.map((course) => {
+                        {everyCourse(
+                          one,
+                          offerings.map((mine) => mine.offeringId),
+                        ).map((course) => {
                           const state = stateIn(one, course.publishedAt, now);
                           return (
                             <li key={course.offeringId}>
@@ -151,21 +154,14 @@ export function ArticleList({ offerings }: { offerings: MyOffering[] }) {
                                 course={course}
                                 name={names.get(course.offeringId) ?? ""}
                                 state={state}
-                                subjectId={
-                                  offerings.some(
-                                    (mine) =>
-                                      mine.offeringId === course.offeringId,
-                                  )
-                                    ? subjectId
-                                    : null
-                                }
+                                mine={offerings.find(
+                                  (mine) =>
+                                    mine.offeringId === course.offeringId,
+                                )}
                               />
                             </li>
                           );
                         })}
-                        {one.courses.length === 0 && (
-                          <li className="text-ink-muted">Sin cursos</li>
-                        )}
                       </ul>
                     )}
                     {view === "actuales" && (
