@@ -113,13 +113,13 @@ function LocalBar({ local }: { local: Local }) {
       {local.switcher && (
         <Switcher switcher={local.switcher} id="switcher-desktop" />
       )}
-      <nav className="flex gap-6">
+      <nav className="relative -mb-px flex gap-6 overflow-x-auto pb-px">
         {local.tabs.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}
             className={({ isActive }) =>
-              `-mb-px border-b-2 px-1 py-3 text-sm font-medium ${
+              `-mb-px border-b-2 px-1 py-3 text-sm font-medium whitespace-nowrap ${
                 isActive
                   ? "border-lilac-500 text-ink"
                   : "border-transparent text-ink-muted hover:text-ink"
