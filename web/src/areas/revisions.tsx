@@ -48,12 +48,9 @@ const REASONS = [
 export function AskRevision({
   offeringId,
   activityId,
-  state = false,
 }: {
   offeringId: number;
   activityId: number;
-  /** Say so when there is one open. */
-  state?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Each opening starts with an empty form.
@@ -63,16 +60,13 @@ export function AskRevision({
     (one) => one.activityId === activityId,
   );
   if (!data?.student || !activity?.published) return null;
-  const { revisions, revisionsUntil: until, runId, title } = activity;
-  if (data.revisions.some((one) => one.runId === runId && !one.answeredAt)) {
-    return state ? (
-      <span
-        className={`${PILL} ${STATE_TONE.Programada} mt-3 inline-block w-fit`}
-      >
-        En revisión
-      </span>
-    ) : null;
-  }
+  const { revisions, revisionsUntil: until, runId, title, type } = activity;
+  const mark = data.student.marks.find((one) => one.runId === runId);
+  // A class activity with nothing recorded counts as a cross.
+  if (type === "numeric" && !mark?.absent && (mark?.value ?? null) === null)
+    return null;
+  if (data.revisions.some((one) => one.runId === runId && !one.answeredAt))
+    return null;
   if (!revisions || (until && new Date(until) < new Date())) return null;
   const close = () => dialog.current?.close();
   return (

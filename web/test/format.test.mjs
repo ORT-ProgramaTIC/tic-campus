@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { format } from "../src/articles/format.ts";
 
 /** The text after it, with `|` around what is left selected. */
-function apply(kind, marked) {
+function apply(kind, marked, language) {
   const start = marked.indexOf("|");
   const end = marked.lastIndexOf("|") - 1;
   const text = marked.replaceAll("|", "");
-  const edit = format(kind, text, start, end);
+  const edit = format(kind, text, start, end, language);
   const next = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
   return `${next.slice(0, edit.start)}|${next.slice(edit.start, edit.end)}|${next.slice(edit.end)}`;
 }
@@ -17,7 +17,22 @@ test("bold and code go around the selection, which stays selected", () => {
   assert.equal(apply("bold", "||"), "**||**");
   assert.equal(apply("code", "|SELECT|"), "`|SELECT|`");
   assert.equal(apply("italic", "|JOIN|"), "*|JOIN|*");
-  assert.equal(apply("code", "|a\nb|"), "```\n|a\nb|\n```");
+});
+
+test("a code block has a language, which changes from inside it", () => {
+  assert.equal(apply("code", "|a\nb|", ""), "```\n|a\nb|\n```");
+  assert.equal(apply("code", "|<p>|", "html"), "```html\n|<p>|\n```");
+  const two = (one, other) => `${one}\na\n\`\`\`\n${other}\n\`\`\``;
+  assert.equal(
+    apply("code", two("```", "x\n```js\nb|c|"), "css"),
+    two("```", "x\n```css\nb|c|"),
+  );
+  assert.equal(apply("code", "|```\na\n```|", "sql"), "```sql|\na\n```|");
+  // Between two blocks it is a new one.
+  assert.equal(
+    apply("code", "```\na\n```\n|b|\n```\nc\n```", "sql"),
+    "```\na\n```\n```sql\n|b|\n```\n```\nc\n```",
+  );
 });
 
 test("a link asks for what it lacks", () => {

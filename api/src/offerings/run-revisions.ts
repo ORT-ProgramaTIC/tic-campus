@@ -1,7 +1,16 @@
-import { and, arrayOverlaps, asc, eq, inArray, isNull } from "drizzle-orm";
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+} from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { directoryActivityRun, directoryUser } from "../db/schema/directory.js";
 import { runGrading } from "../db/schema/run-grading.js";
+import { runResult } from "../db/schema/run-result.js";
 import { runRevision } from "../db/schema/run-revision.js";
 import { ApiError } from "../middleware/errors.js";
 
@@ -77,6 +86,7 @@ export async function fileRevision(
     // Locked, so of two at once the second sees the first.
     const [grading] = await tx
       .select({
+        type: runGrading.type,
         publishedAt: runGrading.resultsPublishedAt,
         revisions: runGrading.revisions,
         until: runGrading.revisionsUntil,
@@ -115,6 +125,24 @@ export async function fileRevision(
         "revisions_closed",
         "Ya pasó la fecha límite para pedir revisión.",
       );
+    }
+    // A class activity with nothing recorded counts as a cross, which is a mark.
+    if (grading.type === "numeric") {
+      const [mark] = await tx
+        .select({ value: runResult.value, absent: runResult.absent })
+        .from(runResult)
+        .where(
+          and(eq(runResult.runId, runId), eq(runResult.studentId, requestedBy)),
+        )
+        .orderBy(desc(runResult.recordedAt))
+        .limit(1);
+      if (!mark || (mark.value === null && !mark.absent)) {
+        throw new ApiError(
+          409,
+          "not_marked",
+          "Esa actividad todavía no tiene tu nota.",
+        );
+      }
     }
     const open = await tx
       .select({ id: runRevision.id })

@@ -13,6 +13,7 @@ import { BOX, SECONDARY } from "../activities/ui.ts";
 import { surnameFirst } from "../activities/versions.ts";
 import { CourseFilter, segment, useCourse } from "../course-filter.tsx";
 import { rotationName } from "../labels.ts";
+import { Mark } from "./marks-summary.tsx";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { marksCsv } from "./marks-csv.ts";
@@ -170,10 +171,10 @@ function Student({
       <td className={`${NUMBER} ${WIDE}`}>
         {year.compulsory.total === 0 ? (
           "—"
-        ) : year.compulsory.done === year.compulsory.total ? (
-          "Hechas"
         ) : (
-          <span className="text-red-600">Faltan</span>
+          <span className="inline-flex">
+            <Mark ok={year.compulsory.done === year.compulsory.total} />
+          </span>
         )}
       </td>
       <td className={`${NUMBER} font-semibold ${markTone(year.final)}`}>

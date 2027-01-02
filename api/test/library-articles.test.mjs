@@ -152,7 +152,7 @@ test("a mark is what its activity takes, and may be only a comment", () => {
   });
   assert.equal(mark(null, "done").value, null);
   assert.throws(() => mark(0, "numeric"), /1 a 10/);
-  assert.throws(() => mark(7, "done"), /hecha/);
+  assert.throws(() => mark(7, "done"), /✓/);
   assert.throws(() => mark(undefined, "numeric"), /número/);
   assert.throws(() => checkRunMark({ value: 7 }, "numeric"), /comentario/);
   const away = (type) =>

@@ -21,7 +21,14 @@ import { rotationName } from "../labels.ts";
 import { Picks } from "../picks.tsx";
 import { Panel } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
-import { Activities, byHand, LISTS, sits, Summary } from "./marks-summary.tsx";
+import {
+  Activities,
+  byHand,
+  LISTS,
+  sits,
+  Summary,
+  Tile,
+} from "./marks-summary.tsx";
 
 /** One student's year in a course (F55): each mark, what they add up to, and
  *  their recuperatorios. */
@@ -134,46 +141,46 @@ function Redos({
                 close={close}
               />
             ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="min-w-0 flex-1 basis-40 font-medium wrap-break-word">
-                    {redo.title}
-                  </span>
-                  <span
-                    className={`font-semibold tabular-nums ${redo.value < 6 ? "text-red-600" : ""}`}
-                  >
-                    {formatMark(redo.value)}
-                  </span>
-                  <div className="flex max-sm:w-full max-sm:justify-end">
-                    <button
-                      type="button"
-                      aria-label={`Editar ${redo.title}`}
-                      onClick={() => setOpen(redo.id)}
-                      className={LINK}
-                    >
-                      Editar
-                    </button>
-                    <ConfirmButton
-                      label="Borrar"
-                      question={`¿Borrar ${redo.title}?`}
-                      run={() =>
-                        change.mutateAsync({
-                          method: "DELETE",
-                          path: `${path}/${redo.id}`,
-                        })
-                      }
-                    />
+              <div className="flex items-center gap-4">
+                <Tile value={redo.value} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="min-w-0 flex-1 basis-40 font-medium wrap-break-word">
+                      {redo.title}
+                    </span>
+                    <div className="flex max-sm:w-full max-sm:justify-end">
+                      <button
+                        type="button"
+                        aria-label={`Editar ${redo.title}`}
+                        onClick={() => setOpen(redo.id)}
+                        className={LINK}
+                      >
+                        Editar
+                      </button>
+                      <ConfirmButton
+                        label="Borrar"
+                        question={`¿Borrar ${redo.title}?`}
+                        run={() =>
+                          change.mutateAsync({
+                            method: "DELETE",
+                            path: `${path}/${redo.id}`,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-                <p className="mt-1 text-ink-muted">
-                  {redo.covers.flatMap((one) => titleOf(one) ?? []).join(", ")}
-                </p>
-                {redo.feedback && (
-                  <p className="mt-1 whitespace-pre-line text-ink-muted">
-                    {redo.feedback}
+                  <p className="mt-1 text-ink-muted">
+                    {redo.covers
+                      .flatMap((one) => titleOf(one) ?? [])
+                      .join(", ")}
                   </p>
-                )}
-              </>
+                  {redo.feedback && (
+                    <p className="mt-1 whitespace-pre-line text-ink-muted">
+                      {redo.feedback}
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
           </li>
         ))}
