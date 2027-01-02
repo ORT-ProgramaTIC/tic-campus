@@ -1,19 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ChevronRight,
-  ClipboardList,
-  ClipboardPen,
-  FileText,
-  Pencil,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, ClipboardPen, Pencil } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ActivityBox } from "../activities/box.tsx";
 import { dueLabel, examLabel } from "../activities/dates.ts";
 import { outcomeOf } from "../activities/mark.ts";
 import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
-import { SECONDARY, STATE_TONE } from "../activities/ui.ts";
+import { SECONDARY } from "../activities/ui.ts";
 import {
   articlesQuery,
   examsQuery,
@@ -26,12 +19,12 @@ import {
   useMe,
 } from "../api/queries.ts";
 import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
-import { homeGroups, withHidden } from "../articles/state.ts";
+import { homeGroups, stateIn, withHidden } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
 import { dashboardOf } from "../labels.ts";
-import { fileUrl, Text } from "../markdown.tsx";
+import { Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
-import { editorOf, EditRows, EditTabs } from "./home-edit.tsx";
+import { editorOf, EditRows, EditTabs, Logo, TONE } from "./home-edit.tsx";
 import { Mark, MarkGlance } from "./marks-summary.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
@@ -55,7 +48,8 @@ export function HomePage({
   });
   const articles = editing
     ? withHidden(offering.articles, library.data ?? [], offering.year)
-    : offering.articles;
+    : // Staff are sent the hidden ones too, which are for editing.
+      offering.articles.filter((one) => stateOf(one) !== "Oculto");
   const { loose, units } = homeGroups(articles, offering.program);
   const rows = (articles: HomeArticle[]) =>
     editing ? (
@@ -121,6 +115,9 @@ export function HomePage({
   );
 }
 
+const stateOf = (article: HomeArticle) =>
+  stateIn(article, article.publishedAt, new Date());
+
 function Row({
   article,
   accepted,
@@ -130,23 +127,12 @@ function Row({
   accepted: boolean | null;
   outcome: Outcome;
 }) {
-  const Icon = article.activityId ? ClipboardList : FileText;
   return (
     <Link
       to={article.slug}
       className="flex items-center gap-4 px-6 py-4 hover:bg-lilac-50"
     >
-      {article.imageId ? (
-        <img
-          src={fileUrl(article.imageId)}
-          alt=""
-          className="size-11 shrink-0 rounded-xl object-cover"
-        />
-      ) : (
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lilac-100 text-lilac-700">
-          <Icon className="size-5" aria-hidden />
-        </span>
-      )}
+      <Logo article={article} />
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
         <span className="min-w-0 flex-1 basis-48">
           <span className="block font-medium wrap-break-word">
@@ -178,13 +164,8 @@ function Facts({
   const exam = !!article.activityId && !!exams?.has(article.activityId);
   const tags: [string, string][] = [];
   // Only staff are sent one the course cannot see yet.
-  if (!article.public) {
-    const state =
-      article.publishedAt && new Date(article.publishedAt) > new Date()
-        ? "Programado"
-        : "Oculto";
-    tags.push([state, STATE_TONE[state]]);
-  }
+  const state = stateOf(article);
+  if (state !== "Publicado") tags.push([state, TONE[state]]);
   if (article.isNew) tags.push(["Nuevo", "bg-lilac-700 text-white"]);
   if (article.activityId)
     tags.push(

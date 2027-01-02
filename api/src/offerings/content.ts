@@ -57,6 +57,8 @@ export interface HomeArticle {
   unitId: string | null;
   position: number;
   publishedAt: Date | null;
+  /** Whether its text ever was: one that was not is only a draft. */
+  published: boolean;
   restricted: boolean;
   /** Whether it tells the class when it appears (F30). */
   notify: boolean;
@@ -782,8 +784,9 @@ export function assertUnlocked(
  * and the instructions of the activities it runs. With a `slug`, that one, and
  * its text.
  *
- * The published version, not the draft (F8): staff previewing their own
- * unpublished work still read what everyone else will read. Whatever is
+ * The published version, not the draft (F8): staff read what everyone else
+ * does. One never published has only its draft, which `mayRead` leaves to
+ * them, so every caller must ask it. Whatever is
  * archived stops being served everywhere at once.
  */
 async function usesOf(db: Db, offeringIds: number[], slug?: string) {
@@ -811,7 +814,10 @@ async function usesOf(db: Db, offeringIds: number[], slug?: string) {
     eq(articleFlag.offeringHomeId, offeringHome.id),
     eq(articleFlag.articleId, article.id),
   );
-  const version = eq(articleVersion.id, article.publishedVersionId);
+  const version = eq(
+    articleVersion.id,
+    sql`coalesce(${article.publishedVersionId}, ${article.draftVersionId})`,
+  );
 
   const [articles, activities] = await Promise.all([
     db
@@ -876,6 +882,7 @@ const asHomeArticle = (
   unitId: use.programUnitId,
   position: use.position,
   publishedAt: use.publishedAt,
+  published: use.published,
   restricted: use.restricted,
   notify: use.notify,
   public: mayRead(use, NONE),

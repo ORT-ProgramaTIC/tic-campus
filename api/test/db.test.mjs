@@ -636,6 +636,37 @@ test(
       );
     });
 
+    await t.test("staff read the draft of one never published", async () => {
+      const home = await activeHome(db, ids.current);
+      const teacherCan = await capabilitiesFor(
+        db,
+        actor(ids.teacher, ["teacher"]),
+        ids.current,
+        ids.subject,
+      );
+      const id = await save(null, {
+        title: "Borrador",
+        subtitle: "Sin publicar",
+        body: "# Borrador",
+      });
+      // Dated in the past: the text not being published is what hides it.
+      await useArticle(db, home.homeId, ids.subject, id, {
+        publishedAt: PUBLISHED,
+        restricted: false,
+        ...NOT_GRADED,
+      });
+      const read = (can) => readableArticle(db, ids.current, "borrador", can);
+      const seen = await read(teacherCan);
+      assert.equal(seen.body, "# Borrador");
+      assert.equal(seen.subtitle, "Sin publicar");
+      assert.equal(seen.public, false);
+      assert.equal(await read(NONE), null);
+      assert.equal(await read({ ...NONE, seeOwnMarks: true }), null);
+      assert.ok(!(await findable(db)).some((one) => one.slug === "borrador"));
+      await removeUse(db, home.homeId, id);
+      await setArchived(db, ids.subject, id, true);
+    });
+
     await t.test("restricted is the enrolled and the staff", async () => {
       const home = await activeHome(db, ids.current);
       const article = await bySlug("tp-sql");

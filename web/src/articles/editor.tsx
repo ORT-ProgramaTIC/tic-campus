@@ -185,8 +185,6 @@ function Editor({
 }) {
   const { subjectId } = offerings[0];
   const [draft, setDraft] = useState(initial);
-  /** As the api has it, and the version it is there. */
-  const [saved, setSaved] = useState({ draft: initial, version: base });
   const [noCourse, setNoCourse] = useState(false);
   const save = useSaveArticle(subjectId);
   const archive = useArticlesChange(subjectId);
@@ -197,7 +195,7 @@ function Editor({
     setDraft((now) => ({ ...now, ...change }));
   };
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const leaving = useUnsaved(dirty);
 
   const submit = (event: FormEvent) => {
@@ -222,7 +220,7 @@ function Editor({
         body: {
           ...rest,
           title: draft.title.trim(),
-          baseVersionId: saved.version,
+          baseVersionId: base,
           versionOf,
           publish,
           courses: sent.courses.map((one) => ({
@@ -237,15 +235,9 @@ function Editor({
         },
       },
       {
-        onSuccess: (made) => {
-          leaving.current = publish || !id;
-          if (publish) navigate(list, { relative: "path" });
-          else if (!id)
-            navigate(`../${made.id}/editar`, {
-              relative: "path",
-              replace: true,
-            });
-          else setSaved({ draft, version: made.draftId });
+        onSuccess: () => {
+          leaving.current = true;
+          navigate(list, { relative: "path" });
         },
       },
     );
@@ -312,11 +304,6 @@ function Editor({
             </button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-            {id && !dirty && save.isSuccess && (
-              <p role="status" className="text-sm text-ink-muted">
-                Guardado
-              </p>
-            )}
             <button
               type="submit"
               value="draft"

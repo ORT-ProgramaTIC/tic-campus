@@ -1,5 +1,14 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ClipboardList,
+  Eye,
+  EyeOff,
+  FileText,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { formatDue } from "../activities/dates.ts";
@@ -27,6 +36,7 @@ import { everyCourse, stateIn } from "../articles/state.ts";
 import { dashboardOf, rotationName } from "../labels.ts";
 import { SECONDARY } from "../activities/ui.ts";
 import { NewAnnouncement } from "./announcements.tsx";
+import { fileUrl } from "../markdown.tsx";
 import { ARROW, movedPast } from "../order.ts";
 import { Problem } from "../problem.tsx";
 
@@ -39,7 +49,7 @@ const OPTIONAL = [
 ] as const;
 
 /** Stronger than the tags': these are read at a glance, down a whole page. */
-const TONE = {
+export const TONE = {
   Oculto: "bg-gray-200 text-gray-700",
   Programado: "bg-amber-200 text-amber-900",
   Publicado: "bg-emerald-200 text-emerald-900",
@@ -154,7 +164,10 @@ export function EditRows({
             );
           };
           return (
-            <li key={article.slug} className="flex items-center pr-3">
+            <li
+              key={article.slug}
+              className="flex items-center pr-3 hover:bg-lilac-50 has-data-hidden:bg-gray-100"
+            >
               <EditRow article={article} found={found} offering={offering} />
               {arrow(-1)}
               {arrow(1)}
@@ -164,6 +177,22 @@ export function EditRows({
       </ul>
       {(error ?? change.error) && <Problem error={(error ?? change.error)!} />}
     </>
+  );
+}
+
+/** An article's image in a row, or its kind's icon. */
+export function Logo({ article }: { article: HomeArticle }) {
+  const Icon = article.activityId ? ClipboardList : FileText;
+  return article.imageId ? (
+    <img
+      src={fileUrl(article.imageId)}
+      alt=""
+      className="size-11 shrink-0 rounded-xl object-cover"
+    />
+  ) : (
+    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lilac-100 text-lilac-700">
+      <Icon className="size-5" aria-hidden />
+    </span>
   );
 }
 
@@ -188,6 +217,7 @@ function EditRow({
     new Date(),
   );
   const Icon = STATE_ICON[state];
+  const hidden = state === "Oculto";
   const tags = [
     article.activityId &&
       (exams?.has(article.activityId) ? "Examen" : "Actividad"),
@@ -198,28 +228,38 @@ function EditRow({
     <DialogButton
       title={article.title}
       disabled={!found || !mine}
-      className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-4 pr-3 pl-6 text-left hover:bg-lilac-50"
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-4 pr-3 pl-6 text-left"
       contents={(close) =>
         found &&
         mine && <CourseActions article={found} offering={mine} close={close} />
       }
     >
       <span
-        className={`grid size-11 shrink-0 place-items-center rounded-xl ${TONE[state]}`}
+        data-hidden={hidden || undefined}
+        className={hidden ? "opacity-50 grayscale" : ""}
       >
-        <Icon className="size-5" aria-hidden />
+        <Logo article={article} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium wrap-break-word">
-          {article.title}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
+        <span className="min-w-0 flex-1 basis-40">
+          <span
+            className={`block font-medium wrap-break-word ${hidden ? "text-ink-muted" : ""}`}
+          >
+            {article.title}
+          </span>
+          {tags.length > 0 && (
+            <span className="block text-sm text-ink-muted">
+              {tags.join(" · ")}
+            </span>
+          )}
         </span>
-        <span className="block text-sm text-ink-muted">
-          {[
-            state === "Programado"
-              ? `${state}: ${formatDue(article.publishedAt!)}`
-              : state,
-            ...tags,
-          ].join(" · ")}
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${TONE[state]}`}
+        >
+          <Icon className="size-4" aria-hidden />
+          {state === "Programado"
+            ? `${state}: ${formatDue(article.publishedAt!)}`
+            : state}
         </span>
       </span>
       <Pencil className="size-4 shrink-0 text-ink-muted" aria-hidden />
