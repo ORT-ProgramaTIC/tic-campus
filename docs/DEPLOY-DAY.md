@@ -47,27 +47,10 @@ client) are in `../README.md`, "Deploy".
 | Entry                                         | Source                       | Status | Who  | Touched    | Blocks                          | Where                                                               |
 | --------------------------------------------- | ---------------------------- | ------ | ---- | ---------- | ------------------------------- | ------------------------------------------------------------------- |
 | D1 · tic-campus answers tic-platform's doctor | F31                          | done   | —    | —          | —                               | [`docs/deploy-day/M1-the-rebuild.md`](deploy-day/M1-the-rebuild.md) |
-| D2 · Campus calls tic-registry as itself      | F52                          | open   | root | 2026-12-30 | teachers: no activity screens   | below                                                               |
+| D2 · Campus calls tic-registry as itself      | F52                          | done   | —    | —          | —                               | [`docs/deploy-day/M1-the-rebuild.md`](deploy-day/M1-the-rebuild.md) |
 | D3 · The 2027 campus, tried whole on the box  | F52, F53, F55, F56, F57, F58 | open   | root | 2027-01-01 | data: migrations do not go back | below                                                               |
 
 ## Open entries
-
-### D2 · Campus calls tic-registry as itself
-
-- **Assumed:** tic-auth gives campus a `client_credentials` token with `activities:act`, tic-edge
-  carries it to tic-registry, and the new secret still signs people in.
-- **Why not verified locally:** the real client, its secrets, and tic-edge.
-- **Check**, as root, in `/opt/tic-auth`. The old secret keeps working until step 6:
-  1. `docker compose exec -T app python -m scripts.manage_clients set-grants --client-id tic-campus --grant authorization_code --grant refresh_token --grant client_credentials`
-  2. `docker compose exec -T app python -m scripts.manage_clients set-scopes --client-id tic-campus --scope activities:act`
-  3. `(umask 077; docker compose exec -T app python -m scripts.manage_clients issue-secret --client-id tic-campus --name 'campus api 2027' --scope activities:act --days 365 --quiet > /opt/tic-campus/secrets/tic_auth_client_secret.new) && test -s /opt/tic-campus/secrets/tic_auth_client_secret.new && mv /opt/tic-campus/secrets/tic_auth_client_secret.new /opt/tic-campus/secrets/tic_auth_client_secret`
-  4. `make -C /opt/tic-campus deploy`, with the release that has this code.
-  5. Sign out and in, then open Dashboard › Actividades: it lists the subject's activities.
-  6. `docker compose exec -T app python -m scripts.manage_clients list-secrets --client-id tic-campus`,
-     then `revoke-secret` with the old one's prefix.
-- **If it fails:** `docker logs tic-campus-api` has a `registry:` line. `tic-auth` in it is 1 to 3;
-  a 401 or 403 is the scope or the audience; `not JSON` is the `Host` tic-edge was sent.
-- **Source:** F52
 
 ### D3 · The 2027 campus, tried whole on the box
 
@@ -90,6 +73,8 @@ client) are in `../README.md`, "Deploy".
   3. `make -C /opt/mev deploy`, after tic-registry, whose publication date it reads.
   4. D2, whose step 4 deploys this.
   5. `git -C /opt/tic-campus describe --tags` prints `v2027.1.0`.
+- **Seen 2027-01-01:** rehearsed on last night's backup, then all five steps done on the box;
+  `/api/readyz` counts 34 of 34 migrations. What follows is left.
 - **Then**, as an admin, turn on the courses of the trial in Comisiones: until then
   the campus has none. And with an admin who teaches the test subject and the two test students
   (user, 2027-01-01: there is no teacher at hand who is not an admin; look at the first real one
