@@ -567,8 +567,42 @@ function Courses({
 
 type Publish = "draft" | "now" | "later";
 
+/** An activity in a course that does not have it yet: its form, set to publish. */
+export function PublishInCourse({
+  article,
+  offering,
+  close,
+}: {
+  article: Article;
+  offering: MyOffering;
+  close: () => void;
+}) {
+  const { subjectId } = offering;
+  const activityId = article.activityId!;
+  const gradings = useQuery(gradingQuery(subjectId));
+  const exams = useQuery(examsQuery);
+  const error = gradings.error ?? exams.error;
+  // The other courses' is the likely one.
+  const other = article.courses.find((one) => one.runId)?.runId;
+  if (error) return <Problem error={error} />;
+  if (!gradings.data || !exams.data) return null;
+  return (
+    <CourseForm
+      publishing
+      exam={exams.data.has(activityId)}
+      missing={[offering]}
+      subjectId={subjectId}
+      activityId={activityId}
+      before={gradings.data.find((one) => one.runId === other) ?? NOT_MARKED}
+      path={`/activities/${activityId}/runs`}
+      close={close}
+    />
+  );
+}
+
 /** A run's dates and how it is marked; without a `run`, a new one for a `missing` course. */
 function CourseForm({
+  publishing = false,
   exam,
   run,
   missing,
@@ -579,6 +613,8 @@ function CourseForm({
   path,
   close,
 }: {
+  /** Opened to publish in the one `missing` course, which is named outside. */
+  publishing?: boolean;
   exam: boolean;
   run?: ActivityRun;
   missing?: MyOffering[];
@@ -592,16 +628,15 @@ function CourseForm({
 }) {
   const [offering, setOffering] = useState(missing?.[0]?.offeringId);
   const [due, setDue] = useState(toLocal(run?.due_at ?? null));
-  const [publish, setPublish] = useState<Publish>(
-    run?.published_at ? "later" : "draft",
-  );
-  const [publishAt, setPublishAt] = useState(
-    toLocal(run?.published_at ?? null),
-  );
-  // Once students can see it, only its deadline changes. As it was on opening:
-  // a scheduled date passing meanwhile must not drop the field.
+  // As it was on opening: a scheduled date may pass meanwhile.
   const [published] = useState(
     !!run?.published_at && new Date(run.published_at) <= new Date(),
+  );
+  const [publish, setPublish] = useState<Publish>(
+    publishing || published ? "now" : run?.published_at ? "later" : "draft",
+  );
+  const [publishAt, setPublishAt] = useState(
+    published ? "" : toLocal(run?.published_at ?? null),
   );
   const [grading, setGrading] = useState(exam ? examGrading(before) : before);
   const change = useActivityChange();
@@ -621,7 +656,8 @@ function CourseForm({
           body: {
             ...(!run && { offering_id: offering }),
             due_at: toInstant(due),
-            ...(!published && {
+            // Left published, it keeps the date it came out.
+            ...(!(published && publish === "now") && {
               published_at:
                 publish === "draft"
                   ? null
@@ -648,7 +684,7 @@ function CourseForm({
 
   return (
     <form onSubmit={(event) => void save(event)} className="space-y-5 py-3">
-      {missing && (
+      {missing && !publishing && (
         <label className="block text-sm font-medium">
           Curso
           <select
@@ -686,19 +722,20 @@ function CourseForm({
       {usesMarks && (
         <GradingFields exam={exam} value={grading} onChange={setGrading} />
       )}
-      {!published && (
-        <Toggle<Publish>
-          label="Publicación"
-          options={[
-            { value: "draft", label: exam ? "Oculto" : "Oculta" },
-            { value: "now", label: "Ahora" },
-            { value: "later", label: "Más adelante" },
-          ]}
-          value={publish}
-          onChange={setPublish}
-        />
-      )}
-      {!published && publish === "later" && (
+      <Toggle<Publish>
+        label="Publicación"
+        options={[
+          { value: "draft", label: exam ? "Oculto" : "Oculta" },
+          {
+            value: "now",
+            label: !published ? "Ahora" : exam ? "Publicado" : "Publicada",
+          },
+          { value: "later", label: "Más adelante" },
+        ]}
+        value={publish}
+        onChange={setPublish}
+      />
+      {publish === "later" && (
         <div>
           <p className="mb-1.5 font-medium">Fecha de publicación</p>
           <DateField

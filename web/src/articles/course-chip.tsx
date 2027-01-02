@@ -1,10 +1,11 @@
-import { ChevronDown, Clock, Eye, EyeOff } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { ChevronDown, Clock, Eye, EyeOff, X } from "lucide-react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DateField } from "../activities/date-field.tsx";
 import { toInstant, today, toLocal } from "../activities/dates.ts";
+import { PublishInCourse } from "../activities/page.tsx";
 import { PRIMARY, STATE_TONE } from "../activities/ui.ts";
 import { useActivityChange, useArticlesChange } from "../api/queries.ts";
-import type { Article, ArticleCourse } from "../api/types.ts";
+import type { Article, ArticleCourse, MyOffering } from "../api/types.ts";
 import { Problem } from "../problem.tsx";
 import type { stateIn } from "./state.ts";
 
@@ -17,6 +18,67 @@ export const STATE_ICON = {
   Publicado: Eye,
 };
 
+/** A button and the dialog it opens, whose contents start afresh each time. */
+export function DialogButton({
+  title,
+  disabled,
+  className,
+  onOpen,
+  onClose,
+  contents,
+  children,
+}: {
+  title: string;
+  disabled?: boolean;
+  className: string;
+  onOpen?: () => void;
+  onClose?: () => void;
+  contents: (close: () => void) => ReactNode;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(0);
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setOpened(opened + 1);
+          onOpen?.();
+          dialog.current?.showModal();
+        }}
+        className={className}
+      >
+        {children}
+      </button>
+      <dialog
+        ref={dialog}
+        closedby="any"
+        aria-label={title}
+        onClose={onClose}
+        className="m-auto w-[min(26rem,calc(100vw-2rem))] has-[form]:w-[min(38rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-4 text-sm font-normal text-ink backdrop:bg-ink/40"
+      >
+        <div className="mb-3 flex items-start gap-3 px-2 pt-1">
+          <h2 className="min-w-0 flex-1 text-lg font-semibold wrap-break-word">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={close}
+            className="rounded-xl p-1.5 text-ink-muted hover:bg-lilac-50 hover:text-lilac-700"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        {opened > 0 && <div key={opened}>{contents(close)}</div>}
+      </dialog>
+    </>
+  );
+}
+
 /** A course and its state; in the caller's own, a menu to publish the article
  *  there and to mark it. */
 export function CourseChip({
@@ -24,15 +86,17 @@ export function CourseChip({
   course,
   name,
   state,
-  subjectId,
+  mine,
 }: {
   article: Article;
   course: ArticleCourse;
   name: string;
   state: ReturnType<typeof stateIn>;
-  /** Null for a course of somebody else's. */
-  subjectId: number | null;
+  /** Undefined for a course of somebody else's. */
+  mine: MyOffering | undefined;
 }) {
+  // The form outlives the course being added: its marking is saved after that.
+  const [adding, setAdding] = useState(false);
   // Each opening starts at the menu, not at a date left half typed.
   const [closed, setClosed] = useState(0);
   const text = [
@@ -42,8 +106,30 @@ export function CourseChip({
     course.optional && "Opcional",
   ].filter(Boolean);
   const chip = `inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${STATE_TONE[state]}`;
-  if (subjectId === null)
-    return <span className={chip}>{text.join(" · ")}</span>;
+  if (!mine) return <span className={chip}>{text.join(" · ")}</span>;
+  const button = `${chip} hover:ring-1 hover:ring-current`;
+  const label = (
+    <>
+      {text.join(" · ")}
+      <ChevronDown className="size-3" aria-hidden />
+    </>
+  );
+  if (adding || (article.activityId && !course.runId))
+    return (
+      <DialogButton
+        title={`${article.title} · ${name}`}
+        className={button}
+        onOpen={() => setAdding(true)}
+        onClose={() => setAdding(false)}
+        contents={(close) => (
+          <div className="px-2">
+            <PublishInCourse article={article} offering={mine} close={close} />
+          </div>
+        )}
+      >
+        {label}
+      </DialogButton>
+    );
 
   const id = `curso-${article.id}-${course.offeringId}`;
   return (
@@ -52,10 +138,9 @@ export function CourseChip({
         type="button"
         popoverTarget={id}
         style={{ anchorName: `--${id}` }}
-        className={`${chip} hover:ring-1 hover:ring-current`}
+        className={button}
       >
-        {text.join(" · ")}
-        <ChevronDown className="size-3" aria-hidden />
+        {label}
       </button>
       <div
         id={id}
@@ -77,7 +162,7 @@ export function CourseChip({
           course={course}
           name={name}
           state={state}
-          subjectId={subjectId}
+          subjectId={mine.subjectId}
           close={() => document.getElementById(id)?.hidePopover()}
         />
       </div>

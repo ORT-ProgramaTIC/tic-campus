@@ -1,5 +1,6 @@
 import type {
   Article,
+  ArticleCourse,
   ArticleDetail,
   HomeArticle,
   Unit,
@@ -13,6 +14,55 @@ export function stateIn(
 ): "Oculto" | "Programado" | "Publicado" {
   if (!article.published || !publishedAt) return "Oculto";
   return new Date(publishedAt) > now ? "Programado" : "Publicado";
+}
+
+/** Its courses and, hidden, those of `offeringIds` that do not have it. */
+export function everyCourse(
+  article: Pick<Article, "courses">,
+  offeringIds: number[],
+): ArticleCourse[] {
+  const missing = offeringIds.filter(
+    (id) => !article.courses.some((one) => one.offeringId === id),
+  );
+  return [
+    ...article.courses,
+    ...missing.map((offeringId) => ({
+      offeringId,
+      publishedAt: null,
+      runId: null,
+      isNew: false,
+      optional: false,
+    })),
+  ].sort((a, b) => a.offeringId - b.offeringId);
+}
+
+/** A course's articles and, hidden, the rest of its year's, in their order. */
+export function withHidden(
+  shown: HomeArticle[],
+  library: Article[],
+  year: number,
+): HomeArticle[] {
+  const rest = library.filter((one) => one.year === year && !one.archivedAt);
+  return [
+    ...rest.map(
+      (one) =>
+        shown.find((other) => other.slug === one.slug) ?? {
+          slug: one.slug,
+          title: one.title,
+          subtitle: one.subtitle,
+          imageId: one.imageId,
+          unitId: one.unitId,
+          publishedAt: null,
+          public: false,
+          activityId: one.activityId,
+          dueAt: null,
+          isNew: false,
+          optional: false,
+        },
+    ),
+    // Until the library is read, or read again.
+    ...shown.filter((one) => !rest.some((other) => other.slug === one.slug)),
+  ];
 }
 
 export interface Group {
