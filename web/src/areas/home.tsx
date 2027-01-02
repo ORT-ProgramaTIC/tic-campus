@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, ClipboardList, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ActivityBox } from "../activities/box.tsx";
 import { dueLabel, examLabel } from "../activities/dates.ts";
+import { outcomeOf } from "../activities/mark.ts";
 import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
 import { STATE_TONE } from "../activities/ui.ts";
@@ -11,6 +12,7 @@ import {
   examsQuery,
   myActivitiesQuery,
   offeringQuery,
+  ownMarksQuery,
   readableArticleQuery,
   useMe,
 } from "../api/queries.ts";
@@ -35,6 +37,7 @@ export function HomePage({
   editing?: boolean;
 }) {
   const { accepted } = useMine(offering);
+  const outcome = useOutcome(offering);
   const library = useQuery({
     ...articlesQuery(offering.subjectId),
     enabled: editing,
@@ -50,7 +53,11 @@ export function HomePage({
       <ul className="divide-y divide-line">
         {articles.map((one) => (
           <li key={one.slug}>
-            <Row article={one} accepted={accepted(one)} />
+            <Row
+              article={one}
+              accepted={accepted(one)}
+              outcome={outcome(one)}
+            />
           </li>
         ))}
       </ul>
@@ -105,9 +112,11 @@ export function HomePage({
 function Row({
   article,
   accepted,
+  outcome,
 }: {
   article: HomeArticle;
   accepted: boolean | null;
+  outcome: Outcome;
 }) {
   const Icon = article.activityId ? ClipboardList : FileText;
   return (
@@ -137,7 +146,7 @@ function Row({
             </span>
           )}
         </span>
-        <Facts article={article} accepted={accepted} />
+        <Facts article={article} accepted={accepted} outcome={outcome} />
       </span>
     </Link>
   );
@@ -147,9 +156,11 @@ function Row({
 function Facts({
   article,
   accepted,
+  outcome,
 }: {
   article: HomeArticle;
   accepted: boolean | null;
+  outcome: Outcome;
 }) {
   const { data: exams } = useQuery(examsQuery);
   const exam = !!article.activityId && !!exams?.has(article.activityId);
@@ -173,7 +184,8 @@ function Facts({
         : ["Actividad", "bg-lilac-100 text-lilac-700"],
     );
   if (article.optional) tags.push(["Opcional", "bg-sky-50 text-sky-700"]);
-  if (accepted !== null)
+  if (outcome) tags.push([outcome.label, outcomeTone(outcome)]);
+  else if (accepted !== null)
     tags.push(
       accepted
         ? ["Aceptada", "bg-emerald-50 text-emerald-700"]
@@ -194,6 +206,25 @@ function Facts({
       ))}
     </span>
   );
+}
+
+type Outcome = ReturnType<typeof outcomeOf>;
+
+const outcomeTone = ({ good }: NonNullable<Outcome>) =>
+  good === null
+    ? "bg-amber-50 text-amber-700"
+    : good
+      ? "bg-emerald-700 text-white"
+      : "bg-red-600 text-white";
+
+/** What came of each of the caller's activities (F55). */
+function useOutcome(offering: ResolvedOffering | undefined) {
+  const { data } = useQuery({
+    ...ownMarksQuery(offering?.offeringId ?? 0),
+    enabled: !!offering?.can.seeOwnMarks && offering.sections.includes("marks"),
+  });
+  return ({ activityId }: HomeArticle): Outcome =>
+    data && activityId ? outcomeOf(data, activityId) : null;
 }
 
 /** What tic-registry has of the caller in a course's activities. `of` answers
@@ -232,6 +263,8 @@ export function ArticlePage() {
   );
   const { of, accepted, error: away } = useMine(page);
   const mine = article && of(article);
+  const outcome = useOutcome(page);
+  const got = article ? outcome(article) : null;
   return (
     <div className="space-y-4">
       <Link to=".." relative="path" className={LINK}>
@@ -256,13 +289,31 @@ export function ArticlePage() {
                     <AskRevision
                       offeringId={page.offeringId}
                       activityId={article.activityId}
-                      state
                     />
                   )}
               </>
             }
           >
-            <Facts article={article} accepted={accepted(article)} />
+            <Facts
+              article={article}
+              // Once it is marked, that goes below, larger.
+              accepted={got ? null : accepted(article)}
+              outcome={null}
+            />
+            {got && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span
+                  className={`rounded-full px-4 py-1.5 text-lg font-semibold tabular-nums ${outcomeTone(got)}`}
+                >
+                  {got.label}
+                </span>
+                {got.feedback && (
+                  <p className="min-w-0 flex-1 basis-60 whitespace-pre-line wrap-break-word">
+                    {got.feedback}
+                  </p>
+                )}
+              </div>
+            )}
           </ArticleView>
           {article.papers.map((one) => (
             <section

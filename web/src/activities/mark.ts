@@ -1,4 +1,4 @@
-import type { MarkedActivity, StudentMarks } from "../api/types.ts";
+import type { MarkedActivity, OwnMarks, StudentMarks } from "../api/types.ts";
 
 /** A mark as typed, comma or dot. Empty is null; not from 1 to 10 with up to
  *  two decimals, undefined. */
@@ -16,6 +16,38 @@ export const formatMark = (value: number | null) =>
 
 export const markTone = (value: number | null) =>
   value === null ? "" : value < 6 ? "text-red-600" : "text-emerald-700";
+
+/** What came of an activity, for its own student: nothing while its marks are
+ *  not published or it has none. `good` is null while a revision is open. */
+export function outcomeOf(
+  { student, activities, revisions }: OwnMarks,
+  activityId: number,
+): { label: string; good: boolean | null; feedback: string } | null {
+  const activity = activities.find((one) => one.activityId === activityId);
+  if (!student || !activity?.published) return null;
+  const { runId, type } = activity;
+  const mark = student.marks.find((one) => one.runId === runId);
+  // Of two over the same one, the newest counts.
+  const redo = student.redos.findLast((one) => one.covers.includes(runId));
+  const feedback = (redo ?? mark)?.feedback ?? "";
+  if (revisions.some((one) => one.runId === runId && !one.answeredAt))
+    return { label: "En revisión", good: null, feedback };
+  if (redo)
+    return {
+      label: `Recuperado: ${formatMark(redo.value)}`,
+      good: redo.value >= 6,
+      feedback,
+    };
+  if (mark?.absent) return { label: "Ausente", good: false, feedback };
+  const value = mark?.value ?? null;
+  if (type === "done") {
+    const done = value === 1;
+    return { label: done ? "Hecha" : "No hecha", good: done, feedback };
+  }
+  return value === null
+    ? null
+    : { label: formatMark(value), good: value >= 6, feedback };
+}
 
 /** Whether a student missed some of these or did not pass it. One with no mark
  *  yet says nothing. */
