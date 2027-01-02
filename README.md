@@ -28,7 +28,7 @@ make deploy
 ```
 
 `tic-campus-web` (nginx) serves the frontend at `/` and proxies `/api/` to
-`tic-campus-api`. tic-proxy reaches it over `tic-campus-edge`.
+`tic-campus-api`. tic-edge reaches it over `tic-campus-edge`.
 
 **Once per box, before the first deploy**, the volume that holds every uploaded file (F9):
 
@@ -630,14 +630,14 @@ read by `tic-platform/bin/tic-doctor` from its `STACKS` table. Python 3, stdlib 
 executable file: on the box Node exists only inside the containers. Every finding is
 `platform`; exit 1 only on a `fail`. Off the box every check `skip`s and it exits 0.
 
-| Check                | What moves it                                                                                                                                                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `containers-settled` | **fail** a container named in `docker-compose.yml` is missing, not `running` across three reads, or `unhealthy` (the api's is `/api/health`) · **warn** health `starting`, or a restart within the last minute                                                                 |
-| `web-api-proxy`      | **fail** `/api/health` asked inside `tic-campus-web` does not come back from the api — the nginx hop neither healthcheck covers                                                                                                                                                |
-| `db-reachable`       | **fail** the `db` half of `/api/readyz`, asked inside `tic-campus-api`, is not ok — the stack is up and cannot serve anything that needs data, which no healthcheck notices                                                                                                    |
-| `schema-current`     | **fail** the database has fewer migrations applied than this build carries — `make deploy` rolled and `make migrate` was skipped or failed, so the new routes run against an old schema                                                                                        |
-| `auth-reachable`     | **fail** `tic-campus-api` cannot read tic-auth's key set through tic-proxy — the stack is up and nobody can sign in. It asserts a `kid` and **never** a 200: the `Host` header fails soft, and without it nginx's default server answers 200 with a body that is not a key set |
+| Check                | What moves it                                                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `containers-settled` | **fail** a container named in `docker-compose.yml` is missing, not `running` across three reads, or `unhealthy` (the api's is `/api/health`) · **warn** health `starting`, or a restart within the last minute                                                                |
+| `web-api-proxy`      | **fail** `/api/health` asked inside `tic-campus-web` does not come back from the api — the nginx hop neither healthcheck covers                                                                                                                                               |
+| `db-reachable`       | **fail** the `db` half of `/api/readyz`, asked inside `tic-campus-api`, is not ok — the stack is up and cannot serve anything that needs data, which no healthcheck notices                                                                                                   |
+| `schema-current`     | **fail** the database has fewer migrations applied than this build carries — `make deploy` rolled and `make migrate` was skipped or failed, so the new routes run against an old schema                                                                                       |
+| `auth-reachable`     | **fail** `tic-campus-api` cannot read tic-auth's key set through tic-edge — the stack is up and nobody can sign in. It asserts a `kid` and **never** a 200: the `Host` header fails soft, and without it nginx's default server answers 200 with a body that is not a key set |
 
 Left to tic-platform, because a stack checks only what it deploys: `/opt/tic-campus`'s git
-drift, `tic-campus-edge` membership, and the origin through tic-proxy (which `make smoke`
+drift, `tic-campus-edge` membership, and the origin through tic-edge (which `make smoke`
 also asks).

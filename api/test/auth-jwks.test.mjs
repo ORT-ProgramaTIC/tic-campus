@@ -19,7 +19,7 @@ jwk.kid = "test-1";
 jwk.alg = "RS256";
 jwk.use = "sig";
 
-/** A stand-in for tic-proxy: it records the `Host` it was given, and answers as
+/** A stand-in for tic-edge: it records the `Host` it was given, and answers as
  *  tic-auth only when that header says so — which is precisely how the real one
  *  behaves, and why omitting it is not an error. */
 async function proxy(body) {

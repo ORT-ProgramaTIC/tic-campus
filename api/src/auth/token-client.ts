@@ -7,7 +7,7 @@ import type { AuthConfig } from "../config.js";
  *
  * **undici and not global `fetch`, for `jwks.ts`'s reason.** Node's `fetch`
  * silently drops a `Host` header — it is a forbidden header name there — and
- * tic-proxy dispatches on exactly that. Dropping it does not error: nginx serves
+ * tic-edge dispatches on exactly that. Dropping it does not error: nginx serves
  * whatever its default server answers, so the first symptom is a JSON parse
  * failure several layers from the cause. That finding cost MEV a day; this is
  * the second module in this repository that has to honour it.

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { examsQuery, gradingQuery, templatesQuery } from "../api/queries.ts";
 import type {
   Activity,
@@ -215,7 +215,9 @@ export function TemplateField({
   resources: RepoResource[];
   onChange: (resources: RepoResource[]) => void;
 }) {
-  const { data, error } = useQuery(templatesQuery(subjectId));
+  const { data, error, isFetching, refetch } = useQuery(
+    templatesQuery(subjectId),
+  );
   const [repo] = resources;
   const names = data?.templates.map((one) => one.name) ?? [];
   // The one it has, archived in giTIC since, still works.
@@ -250,6 +252,30 @@ export function TemplateField({
             )}
           </select>
         </label>
+        <button
+          type="button"
+          title="Actualizar plantillas"
+          aria-label="Actualizar plantillas"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+          className="grid size-10.5 place-items-center rounded-xl border border-line bg-card hover:bg-lilac-50"
+        >
+          <RefreshCw
+            className={`size-4 ${isFetching ? "animate-spin" : ""}`}
+            aria-hidden
+          />
+        </button>
+        {data?.org_url && (
+          <a
+            href={data.org_url}
+            target="_blank"
+            rel="noreferrer"
+            className={`${SECONDARY} inline-flex items-center gap-2`}
+          >
+            Ver plantillas
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+        )}
         {data?.new_url && (
           <a
             href={data.new_url}

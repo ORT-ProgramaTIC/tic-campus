@@ -6,7 +6,7 @@ import { request } from "undici";
  * repository. It is MEV's `api/src/auth/jwks.ts`, copied with its reasoning
  * rather than rediscovered — the family shares a contract, not a library.
  *
- * The key set is fetched from `http://tic-proxy/.well-known/jwks.json` carrying
+ * The key set is fetched from `http://tic-edge/.well-known/jwks.json` carrying
  * `Host: tic-auth.ort.edu.ar` — **never** `https://tic-auth.ort.edu.ar`. That
  * hostname does not resolve from inside the VM: both FortiWeb addresses time
  * out, measured 2026-09-05.
@@ -14,7 +14,7 @@ import { request } from "undici";
  * **Why this module exists at all: Node's global `fetch` silently DROPS a `Host`
  * header.** `Host` is a forbidden header name in the Fetch spec and undici
  * enforces it, so `fetch(url, {headers: {Host: …}})` sends the socket address
- * instead. That failure is invisible: tic-proxy dispatches on `Host`, so
+ * instead. That failure is invisible: tic-edge dispatches on `Host`, so
  * omitting it does not error — nginx serves whatever its default server answers,
  * and a JSON parse failure is the first symptom, several layers from the cause.
  * tic-auth's own smoke test passed against a 404 exactly this way.
@@ -81,7 +81,7 @@ export class JwksError extends Error {}
  * through `scripts/check-jwks.ts`, so the smoke test, the doctor and the app
  * cannot disagree about what "reachable" means. **`/api/readyz` does NOT call
  * it**, deliberately: that route is about tic-db and the migrations, and adding
- * a network hop to tic-proxy would make it fail off the box, where it is a
+ * a network hop to tic-edge would make it fail off the box, where it is a
  * liveness answer rather than a diagnosis.
  */
 export async function assertKeySetUsable(
@@ -119,7 +119,7 @@ export async function assertKeySetUsable(
       `${options.url} contestó, pero sin ninguna clave que traiga un \`kid\`. ` +
         (options.hostHeader
           ? `Lo más probable es que el header Host (${options.hostHeader}) no haya ` +
-            `llegado a tic-proxy, que despacha por él y cae en su server por defecto — ` +
+            `llegado a tic-edge, que despacha por él y cae en su server por defecto — ` +
             `ese contesta 200 con algo que no es un key set. `
           : "") +
         `El cuerpo empieza: ${JSON.stringify(body).slice(0, 200)}`,

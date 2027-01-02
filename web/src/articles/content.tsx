@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { LINK } from "../activities/page.tsx";
 import { FIELD, SECONDARY } from "../activities/ui.ts";
@@ -6,6 +6,7 @@ import { useUpload } from "../api/queries.ts";
 import type { Unit } from "../api/types.ts";
 import { fileUrl } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
+import { CropDialog } from "./crop.tsx";
 import type { Content } from "./state.ts";
 import { IMAGES, TextField } from "./text-field.tsx";
 
@@ -82,13 +83,17 @@ export function ImageField({
   subjectId,
   value,
   onChange,
+  aspect = 1,
 }: {
   subjectId: number;
   value: string | null;
+  /** The shape it is shown in. */
+  aspect?: number;
   onChange: (id: string | null) => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const upload = useUpload(subjectId);
+  const [picked, setPicked] = useState<File | null>(null);
   return (
     <div>
       <p className="text-sm font-medium">
@@ -99,7 +104,8 @@ export function ImageField({
           <img
             src={fileUrl(value)}
             alt=""
-            className="size-24 rounded-2xl object-cover"
+            style={{ aspectRatio: aspect }}
+            className="h-24 rounded-2xl object-cover"
           />
         )}
         <button
@@ -121,13 +127,22 @@ export function ImageField({
           accept={IMAGES}
           hidden
           onChange={(event) => {
-            const [picked] = event.target.files ?? [];
+            setPicked(event.target.files?.[0] ?? null);
             event.target.value = "";
-            if (picked)
-              upload.mutate(picked, { onSuccess: ({ id }) => onChange(id) });
           }}
         />
       </div>
+      {picked && (
+        <CropDialog
+          file={picked}
+          aspect={aspect}
+          onClose={() => setPicked(null)}
+          onCrop={(cropped) => {
+            setPicked(null);
+            upload.mutate(cropped, { onSuccess: ({ id }) => onChange(id) });
+          }}
+        />
+      )}
       {upload.error && (
         <div className="mt-2">
           <Problem error={upload.error} />
