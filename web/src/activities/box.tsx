@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { LoaderCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { myActivitiesQuery, useMyTeamChange } from "../api/queries.ts";
 import type { ActivityRun, MyActivity, MyGroup } from "../api/types.ts";
@@ -26,8 +27,14 @@ export function ActivityBox({
   const live = !run.ended_at && !activity.archived_at;
   const accepted = !!own?.accepted_at;
   const waiting = accepted && activity.resources.length > 0 && !own.repo_url;
-  // tic-registry's syncer makes the repo within a minute or so.
-  useQuery({ ...myActivitiesQuery, refetchInterval: waiting ? 20_000 : false });
+  // tic-registry's syncer makes the repo in seconds; the interval stops in a tab
+  // out of sight, so coming back asks again.
+  const { dataUpdatedAt } = useQuery({
+    ...myActivitiesQuery,
+    refetchInterval: waiting ? 5_000 : false,
+    refetchOnWindowFocus: true,
+  });
+  const late = waiting && dataUpdatedAt - Date.parse(own.accepted_at!) > 60_000;
 
   // Nothing to do and nothing to show.
   if (!own && !live) return null;
@@ -46,8 +53,14 @@ export function ActivityBox({
       )}
       {own?.repo_url && <RepoLink url={own.repo_url} />}
       {waiting && (
-        <p role="status" className="text-sm text-ink-muted">
-          Creando el repositorio…
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-ink-muted"
+        >
+          <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+          {late
+            ? "El repositorio está tardando. Avisale a tu docente si no aparece."
+            : "Creando el repositorio…"}
         </p>
       )}
       {live && !accepted && (own || !team) && (
@@ -123,17 +136,32 @@ function FindTeam({
                 </p>
                 <Members group={one} />
               </div>
-              <button
-                type="button"
-                aria-label={`Unirme a ${one.label}`}
-                disabled={change.isPending}
-                onClick={() =>
-                  change.mutate({ method: "PUT", path: `team/${one.id}` })
-                }
-                className={SECONDARY}
-              >
-                Unirme
-              </button>
+              {one.accepted_at ? (
+                <ConfirmButton
+                  tone="primary"
+                  label="Unirme"
+                  question={`¿Unirte a ${one.label}?`}
+                  note="Ya aceptó la actividad. Solo tu docente puede sacarte."
+                  run={() =>
+                    change.mutateAsync({
+                      method: "PUT",
+                      path: `team/${one.id}`,
+                    })
+                  }
+                />
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Unirme a ${one.label}`}
+                  disabled={change.isPending}
+                  onClick={() =>
+                    change.mutate({ method: "PUT", path: `team/${one.id}` })
+                  }
+                  className={SECONDARY}
+                >
+                  Unirme
+                </button>
+              )}
             </li>
           ))}
         </ul>
