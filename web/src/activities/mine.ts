@@ -9,12 +9,14 @@ export const groupOf = (
     group.members.some((one) => one.user_id === userId),
   );
 
-/** The teams a student may still join. */
+/** The teams a student may still join. One accepted and then emptied is closed:
+ *  its repo is the work of who was in it. */
 export const openTeams = (
   { max_team_size }: Pick<Activity, "max_team_size">,
   run: ActivityRun<MyGroup>,
 ): MyGroup[] =>
   run.groups.filter(
     (group) =>
-      !group.accepted_at && group.members.length < (max_team_size ?? 0),
+      group.members.length < (max_team_size ?? 0) &&
+      (!group.accepted_at || group.members.length > 0),
   );

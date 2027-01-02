@@ -261,6 +261,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   "Todavía no tenés equipo" when the teacher forms them; anybody joins freely. In a team, its
   members, _Aceptar_ and _Salir del equipo_. Once accepted, the team and its repo. The only
   resource is a repo (tic-registry F10), so the steps are one line, "Creando el repositorio…".
+- **Amended (user, 2027-01-01): a team that accepted can still be joined** while it has room; it
+  asks first, since only the teacher can take a student out.
 - **Amended in tic-registry F11 (2026-11-28):** the list is the activity's, not each run's,
   so every offering running an activity sets up the same steps. Teachers choose them once per
   activity in Dashboard (`../../navigation-shell.md`).
