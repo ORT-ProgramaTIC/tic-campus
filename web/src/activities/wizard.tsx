@@ -216,6 +216,8 @@ function Wizard({
   const steps = exam ? EXAM_STEPS : STEPS;
   const at = steps[step];
   const last = step === steps.length - 1;
+  /** With no course there is nobody to publish it to. */
+  const draftOnly = draft.courses.length === 0;
   const create = useCreateActivity();
   const subjectId = offerings[0].subjectId;
   const instructions = useSaveInstructions(subjectId);
@@ -315,6 +317,7 @@ function Wizard({
   const next = (event: FormEvent) => {
     event.preventDefault();
     if (!last) setStep(step + 1);
+    else if (draftOnly) void save(null);
     else if (draft.publishAt === null) void save(new Date().toISOString());
     else void save(toInstant(draft.publishAt));
   };
@@ -439,7 +442,7 @@ function Wizard({
             <span />
           )}
           <div className="ml-auto flex flex-wrap justify-end gap-3">
-            {last && made === null && (
+            {last && made === null && !draftOnly && (
               <button
                 type="button"
                 disabled={pending}
@@ -461,9 +464,11 @@ function Wizard({
                 ? "Siguiente"
                 : made !== null
                   ? "Reintentar"
-                  : draft.publishAt === null
-                    ? "Publicar"
-                    : "Programar"}
+                  : draftOnly
+                    ? "Guardar borrador"
+                    : draft.publishAt === null
+                      ? "Publicar"
+                      : "Programar"}
             </button>
           </div>
         </div>
@@ -787,9 +792,11 @@ function CoursesStep({
         />
       </div>
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-sm font-medium">Cursos</legend>
+        <legend className="mb-1.5 text-sm font-medium">
+          Cursos <span className="text-ink-muted">(opcional)</span>
+        </legend>
         <ul className="divide-y divide-line rounded-xl border border-line">
-          {offerings.map((offering, i) => {
+          {offerings.map((offering) => {
             const id = offering.offeringId;
             const course = draft.courses.find((one) => one.id === id);
             const name = rotationName(offering);
@@ -809,13 +816,6 @@ function CoursesStep({
                           ? [...draft.courses, { id, due: null }]
                           : draft.courses.filter((one) => one.id !== id),
                       })
-                    }
-                    ref={(input) =>
-                      input?.setCustomValidity(
-                        i === 0 && draft.courses.length === 0
-                          ? "Elegí al menos un curso."
-                          : "",
-                      )
                     }
                   />
                   {name}
@@ -927,25 +927,29 @@ function ReviewStep({
         ] as [string, ReactNode][])),
     [
       "Cursos",
-      <ul key="courses">
-        {offerings.map((offering) => {
-          const course = draft.courses.find(
-            (one) => one.id === offering.offeringId,
-          );
-          return (
-            course && (
-              <li key={course.id} className="flex gap-4">
-                <span className="w-10 shrink-0 font-medium">
-                  {rotationName(offering)}
-                </span>
-                <span className="text-ink-muted">
-                  {(exam ? examLabel : dueLabel)(dueOf(draft, course))}
-                </span>
-              </li>
-            )
-          );
-        })}
-      </ul>,
+      draft.courses.length === 0 ? (
+        "Sin cursos"
+      ) : (
+        <ul key="courses">
+          {offerings.map((offering) => {
+            const course = draft.courses.find(
+              (one) => one.id === offering.offeringId,
+            );
+            return (
+              course && (
+                <li key={course.id} className="flex gap-4">
+                  <span className="w-10 shrink-0 font-medium">
+                    {rotationName(offering)}
+                  </span>
+                  <span className="text-ink-muted">
+                    {(exam ? examLabel : dueLabel)(dueOf(draft, course))}
+                  </span>
+                </li>
+              )
+            );
+          })}
+        </ul>
+      ),
     ],
     ...(grading
       ? [
@@ -970,35 +974,37 @@ function ReviewStep({
           </div>
         ))}
       </dl>
-      <div className="rounded-xl border border-line p-4">
-        <Toggle
-          label="Publicación"
-          hint={`¿Querés que ${exam ? "el examen esté" : "la actividad esté"} disponible ahora o más adelante?`}
-          options={[
-            { value: "now", label: "Ahora" },
-            { value: "later", label: "Más adelante" },
-          ]}
-          value={draft.publishAt === null ? "now" : "later"}
-          onChange={(value) =>
-            setDraft({ ...draft, publishAt: value === "now" ? null : "" })
-          }
-        />
-        {draft.publishAt !== null && (
-          <div className="mt-4 space-y-2.5 border-t border-line pt-4">
-            <p aria-hidden className="text-sm font-medium">
-              Fecha de publicación
-            </p>
-            <DateField
-              label="Fecha de publicación"
-              value={draft.publishAt}
-              onChange={(publishAt) => setDraft({ ...draft, publishAt })}
-              edge="start"
-              required
-              min={today()}
-            />
-          </div>
-        )}
-      </div>
+      {draft.courses.length > 0 && (
+        <div className="rounded-xl border border-line p-4">
+          <Toggle
+            label="Publicación"
+            hint={`¿Querés que ${exam ? "el examen esté" : "la actividad esté"} disponible ahora o más adelante?`}
+            options={[
+              { value: "now", label: "Ahora" },
+              { value: "later", label: "Más adelante" },
+            ]}
+            value={draft.publishAt === null ? "now" : "later"}
+            onChange={(value) =>
+              setDraft({ ...draft, publishAt: value === "now" ? null : "" })
+            }
+          />
+          {draft.publishAt !== null && (
+            <div className="mt-4 space-y-2.5 border-t border-line pt-4">
+              <p aria-hidden className="text-sm font-medium">
+                Fecha de publicación
+              </p>
+              <DateField
+                label="Fecha de publicación"
+                value={draft.publishAt}
+                onChange={(publishAt) => setDraft({ ...draft, publishAt })}
+                edge="start"
+                required
+                min={today()}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -142,10 +142,10 @@ test-db:  ## las pruebas que necesitan un Postgres de verdad — en una base des
 	  TEST_DATABASE_URL="postgresql://postgres:harness-only-not-a-secret@127.0.0.1:$(TEST_DB_PORT)/tic_auth" \
 	    pnpm --filter tic-campus-api test
 
-smoke:  ## through tic-proxy with the real Host header, not around it
+smoke:  ## through tic-edge with the real Host header, not around it
 	@curl -fsS -H 'Host: $(HOST)' $(SMOKE_BASE)/api/health | grep -q '"ok"' \
-	  && echo "ok: /api/health through tic-proxy" \
-	  || { echo "FAIL: /api/health did not answer through tic-proxy"; exit 1; }
+	  && echo "ok: /api/health through tic-edge" \
+	  || { echo "FAIL: /api/health did not answer through tic-edge"; exit 1; }
 	@curl -fsS -H 'Host: $(HOST)' $(SMOKE_BASE)/ | grep -q 'TIC Campus' \
 	  && echo "ok: / serves the frontend" \
 	  || { echo "FAIL: / did not serve the frontend"; exit 1; }
@@ -169,12 +169,12 @@ smoke:  ## through tic-proxy with the real Host header, not around it
 	@curl -fsS -H 'Host: $(HOST)' $(SMOKE_BASE)/api/offerings | grep -q '^\[' \
 	  && echo "ok: /api/offerings lee el directorio como campus_svc" \
 	  || { echo "FAIL: /api/offerings no devolvió una lista — \`docker logs tic-campus-api\`"; exit 1; }
-	@# **A `kid`, never a 200.** The JWKS goes through tic-proxy with a Host
+	@# **A `kid`, never a 200.** The JWKS goes through tic-edge with a Host
 	@# header, and that header fails soft: omit it and nginx's default server
 	@# answers 200 with a body that is not a key set. Asked with the api's own
 	@# probe, so this and the application cannot disagree about "reachable".
 	@docker compose exec -T api node dist/scripts/check-jwks.js >/dev/null \
-	  && echo "ok: tic-campus-api lee el JWKS de tic-auth por tic-proxy" \
+	  && echo "ok: tic-campus-api lee el JWKS de tic-auth por tic-edge" \
 	  || { echo "FAIL: no se pudo leer el JWKS — \`docker compose exec api node dist/scripts/check-jwks.js\`"; exit 1; }
 
 # This stack's own diagnosis, in tic-host's contract (README, "Doctor"). Plain python3 on

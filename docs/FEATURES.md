@@ -103,8 +103,8 @@ Every item, in order.
 | F49 · Track colours                                                                                  | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F50 · Nota: the student tab                                                                          | done     | in use for 2026 Proyecto                                    | [`docs/features/M1-the-rebuild.md`](features/M1-the-rebuild.md) |
 | F51 · URL segments come from the registry's slugs, amends F32                                        | decided  | waits on tic-registry F2                                    | below                                                           |
-| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38                  | building | on the box, waits on D2 and D3                              | below                                                           |
-| F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D2 and D3                              | below                                                           |
+| F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38                  | building | on the box, waits on D3                                     | below                                                           |
+| F53 · A student accepts an activity here, and accepting sets it up step by step                      | building | on the box, waits on D3                                     | below                                                           |
 | F54 · Proyecto is its own global section, hung from the project, amends F17                          | decided  | June 2027 (v1.5); an empty page until then                  | below                                                           |
 | F55 · One marking rule for every subject, amends F20, amends F21, amends F23, amends F26, amends F29 | building | waits on D3                                                 | below                                                           |
 | F56 · Announcements                                                                                  | building | waits on D3                                                 | below                                                           |
@@ -178,7 +178,7 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 ### F52 · Activities are tic-registry's, articles stay campus's, amends F18, amends F38
 
 - [ ] **Status:** building since 2026-12-30: campus reaches tic-registry; the screens are next.
-      On the box it waits on D2.
+      On the box since 2027-01-01 (D2).
 - **Decision, in short:** an activity and an article are separate things. **Every activity is
   keyed by tic-registry** (its run for the offering), created or picked through its API, and
   its deadline is the run's `due_at`. Campus keeps, per run it grades, only what grading
@@ -228,8 +228,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 
 ### F53 · A student accepts an activity here, and accepting sets it up step by step
 
-- [ ] **Status:** building: the student's box is built (2026-12-31). On the box it waits on
-      D2, and on a tic-registry that names a team's members (its F5).
+- [ ] **Status:** building: the student's box is built (2026-12-31). On the box it waits
+      on D3.
 - **Decision, in short:** a student accepts an activity in campus, never in BurocraTIC
   (students have no access to it; their actions live in student-facing apps that call
   tic-registry's API). For a team, one member's acceptance counts. Accepting records the

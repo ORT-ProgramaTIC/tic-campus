@@ -149,7 +149,7 @@ export function createAuthRoutes(
    * indexed DELETE and never leaves the box. MEV's callback took the same
    * reading. What an attacker *can* drive unauthenticated is `/login` above,
    * which writes a row rather than calling anybody — hence the sweep there. If a
-   * throttle is ever added it belongs on both, and in tic-proxy rather than in
+   * throttle is ever added it belongs on both, and in tic-edge rather than in
    * this process, which is where a limit can outlive a restart.
    */
   router.get("/callback", (req, res, next) => {

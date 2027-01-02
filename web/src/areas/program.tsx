@@ -27,9 +27,7 @@ export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {
       remove={remove}
       row={(unit, at) => (
         <>
-          <h2 className="font-semibold wrap-break-word">
-            {at + 1}. {unit.title}
-          </h2>
+          <UnitTitle number={at + 1} title={unit.title} />
           {unit.contents && (
             <div className="mt-1 text-sm text-ink-muted">
               <Text under={2}>{unit.contents}</Text>
@@ -39,6 +37,14 @@ export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {
       )}
       form={(props) => <UnitForm {...props} />}
     />
+  );
+}
+
+function UnitTitle({ number, title }: { number: number; title: string }) {
+  return (
+    <h2 className="text-lg font-semibold wrap-break-word">
+      <span className="text-lilac-700">Unidad {number}</span> · {title}
+    </h2>
   );
 }
 
@@ -87,10 +93,7 @@ export function ProgramPage({ offering }: { offering: ResolvedOffering }) {
     <ol className="mt-6 space-y-4">
       {units.map((unit, at) => (
         <li key={unit.id} className={CARD}>
-          <p className="text-sm font-medium text-lilac-700">Unidad {at + 1}</p>
-          <h2 className="mt-1 text-lg font-semibold wrap-break-word">
-            {unit.title}
-          </h2>
+          <UnitTitle number={at + 1} title={unit.title} />
           {unit.contents && (
             <div className="mt-3 text-sm text-ink-muted">
               <Text under={2}>{unit.contents}</Text>

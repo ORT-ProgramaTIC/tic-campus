@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import type { ComponentProps } from "react";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { Diagram } from "./diagram.tsx";
@@ -61,6 +62,7 @@ export function Text({ children, under }: { children: string; under: 1 | 2 }) {
     <div className="markdown">
       <Markdown
         remarkPlugins={[remarkGfm, remarkDirective, directives]}
+        rehypePlugins={[[rehypeHighlight, { plainText: ["mermaid"] }]]}
         components={UNDER[under]}
       >
         {children}

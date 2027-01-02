@@ -13,7 +13,7 @@ import type { Config } from "../config.js";
  * weaker name is never read there.
  *
  * **`Secure` is a boot-time boolean and not derived from `X-Forwarded-Proto`.**
- * Deriving it fails *open*: nginx and tic-proxy both stand in front of this
+ * Deriving it fails *open*: nginx and tic-edge both stand in front of this
  * process, and a missing header would silently produce a cookie without `Secure`
  * on an origin the browser reached over TLS. A static `true` in production fails
  * closed — the cookie simply does not set, which is loud. tic-auth spent a week

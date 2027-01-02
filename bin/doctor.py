@@ -286,7 +286,7 @@ class Ctx:
 #
 # `fn(ctx) -> list[Finding]`; raising Unanswerable is how a check says its precondition is
 # not here. A stack checks only what it deploys (§8): the membership of `tic-campus-edge`,
-# the origin through tic-proxy and `/opt/tic-campus`'s git drift are all
+# the origin through tic-edge and `/opt/tic-campus`'s git drift are all
 # tic-platform's, and a second opinion here would go red every time a neighbour restarts.
 
 
@@ -364,7 +364,7 @@ def check_containers_settled(ctx: Ctx) -> list[Finding]:
 
 def check_web_api_proxy(ctx: Ctx) -> list[Finding]:
     """The one hop neither healthcheck covers: nginx's `/api/` → tic-campus-api, asked from
-    inside tic-campus-web the way a request through tic-proxy arrives. Both containers can be
+    inside tic-campus-web the way a request through tic-edge arrives. Both containers can be
     healthy with this broken — a wrong upstream name, a resolver that lost the api."""
     subject = Subject.container(WEB)
     done = ctx.in_container(WEB, "wget", "-q", "-O", "-", "http://127.0.0.1/api/health")
@@ -485,8 +485,8 @@ def check_schema_current(ctx: Ctx) -> list[Finding]:
 
 
 def check_auth_reachable(ctx: Ctx) -> list[Finding]:
-    """¿Llega la api al key set de tic-auth, por tic-proxy, con el header `Host` que hace que
-    tic-proxy conteste como tic-auth?
+    """¿Llega la api al key set de tic-auth, por tic-edge, con el header `Host` que hace que
+    tic-edge conteste como tic-auth?
 
     Sin esto el stack está entero y nadie puede iniciar sesión: los tokens se verifican
     contra esas claves, así que el login falla en el paso que ya gastó el código.
@@ -519,7 +519,7 @@ def check_auth_reachable(ctx: Ctx) -> list[Finding]:
             "está arriba y nadie puede iniciar sesión",
             remedy=(
                 "revisá TIC_AUTH_JWKS_URL y TIC_AUTH_JWKS_HOST_HEADER en .env (va por "
-                "http://tic-proxy, no por https://tic-auth.ort.edu.ar) y que "
+                "http://tic-edge, no por https://tic-auth.ort.edu.ar) y que "
                 "secrets/tic_auth_client_secret exista; docker logs tic-campus-api"
             ),
             subject=subject,

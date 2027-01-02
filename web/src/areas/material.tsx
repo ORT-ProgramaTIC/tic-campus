@@ -166,6 +166,7 @@ function MaterialForm({
       <ImageField
         subjectId={subjectId}
         value={draft.imageId}
+        aspect={16 / 9}
         onChange={(imageId) => set({ imageId })}
       />
       <FormEnd {...end} />
