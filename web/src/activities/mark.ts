@@ -18,11 +18,12 @@ export const markTone = (value: number | null) =>
   value === null ? "" : value < 6 ? "text-red-600" : "text-emerald-700";
 
 /** What came of an activity, for its own student: nothing while its marks are
- *  not published or it has none. `good` is null while a revision is open. */
+ *  not published or it has none. `good` is null while a revision is open. A
+ *  class activity has no label: it is a tick or a cross. */
 export function outcomeOf(
   { student, activities, revisions }: OwnMarks,
   activityId: number,
-): { label: string; good: boolean | null; feedback: string } | null {
+): { label: string | null; good: boolean | null; feedback: string } | null {
   const activity = activities.find((one) => one.activityId === activityId);
   if (!student || !activity?.published) return null;
   const { runId, type } = activity;
@@ -40,10 +41,7 @@ export function outcomeOf(
     };
   if (mark?.absent) return { label: "Ausente", good: false, feedback };
   const value = mark?.value ?? null;
-  if (type === "done") {
-    const done = value === 1;
-    return { label: done ? "Hecha" : "No hecha", good: done, feedback };
-  }
+  if (type === "done") return { label: null, good: value === 1, feedback };
   return value === null
     ? null
     : { label: formatMark(value), good: value >= 6, feedback };

@@ -174,18 +174,18 @@ export function Summary({ student }: { student: StudentMarks }) {
       passed.total ? passed.done === passed.total : null,
     ],
     [
-      "Actividades obligatorias hechas",
+      "Actividades obligatorias",
       compulsory.total ? compulsory.done === compulsory.total : null,
     ],
   ];
   const progress = [
     {
-      label: "actividades de clase hechas",
+      label: "actividades de clase",
       done: year.done,
       total: year.total,
     },
     { label: "actividades con nota aprobadas", ...passed },
-    { label: "actividades obligatorias hechas", ...compulsory },
+    { label: "actividades obligatorias", ...compulsory },
   ].filter((one) => one.total > 0);
 
   return (
@@ -242,17 +242,24 @@ export function Summary({ student }: { student: StudentMarks }) {
   );
 }
 
-function Mark({ ok }: { ok: boolean | null }) {
+/** A tick, a cross, or dots while there is neither. */
+export function Mark({
+  ok,
+  large = false,
+}: {
+  ok: boolean | null;
+  large?: boolean;
+}) {
   const Icon = ok === null ? Ellipsis : ok ? Check : X;
   return (
     <span
       role="img"
       aria-label={ok === null ? "Todavía no" : ok ? "Sí" : "No"}
-      className={`grid size-6 shrink-0 place-items-center rounded-full text-white ${
+      className={`grid ${large ? "size-10" : "size-6"} shrink-0 place-items-center rounded-full text-white ${
         ok === null ? "bg-ink-muted" : ok ? "bg-emerald-700" : "bg-red-600"
       }`}
     >
-      <Icon className="size-4" aria-hidden />
+      <Icon className={large ? "size-6" : "size-4"} aria-hidden />
     </span>
   );
 }
@@ -475,7 +482,7 @@ function ActivityRow({
           )}
         </div>
         <span
-          className={`text-right sm:w-24 tabular-nums ${
+          className={`flex justify-end text-right sm:w-24 tabular-nums ${
             failed
               ? "font-semibold text-red-600"
               : value === null
@@ -483,17 +490,15 @@ function ActivityRow({
                 : "font-semibold"
           }`}
         >
-          {mark?.absent
-            ? "Ausente"
-            : value === null
-              ? !numeric && activity.published && !redo
-                ? "No hecha"
-                : "Sin calificar"
-              : numeric
-                ? formatMark(value)
-                : value === 1
-                  ? "Hecha"
-                  : "No hecha"}
+          {mark?.absent ? (
+            "Ausente"
+          ) : value === null && (numeric || !activity.published || redo) ? (
+            "Sin calificar"
+          ) : numeric ? (
+            formatMark(value)
+          ) : (
+            <Mark ok={value === 1} />
+          )}
         </span>
       </div>
       {mark?.feedback && (

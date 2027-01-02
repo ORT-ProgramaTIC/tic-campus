@@ -22,7 +22,7 @@ import { ArticleView } from "../articles/view.tsx";
 import { fileUrl, Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
 import { EditRows, EditTabs } from "./home-edit.tsx";
-import { MarkGlance } from "./marks-summary.tsx";
+import { Mark, MarkGlance } from "./marks-summary.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
 
@@ -186,8 +186,8 @@ function Facts({
         : ["Actividad", "bg-lilac-100 text-lilac-700"],
     );
   if (article.optional) tags.push(["Opcional", "bg-sky-50 text-sky-700"]);
-  if (outcome) tags.push([outcome.label, outcomeTone(outcome)]);
-  else if (accepted !== null)
+  if (outcome?.label) tags.push([outcome.label, outcomeTone(outcome)]);
+  else if (!outcome && accepted !== null)
     tags.push(
       accepted
         ? ["Aceptada", "bg-emerald-50 text-emerald-700"]
@@ -206,6 +206,7 @@ function Facts({
           {label}
         </span>
       ))}
+      {outcome?.label === null && <Mark ok={outcome.good} />}
     </span>
   );
 }
@@ -304,11 +305,15 @@ export function ArticlePage() {
             />
             {got && (
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span
-                  className={`rounded-full px-4 py-1.5 text-lg font-semibold tabular-nums ${outcomeTone(got)}`}
-                >
-                  {got.label}
-                </span>
+                {got.label === null ? (
+                  <Mark ok={got.good} large />
+                ) : (
+                  <span
+                    className={`rounded-full px-4 py-1.5 text-lg font-semibold tabular-nums ${outcomeTone(got)}`}
+                  >
+                    {got.label}
+                  </span>
+                )}
                 {got.feedback && (
                   <p className="min-w-0 flex-1 basis-60 whitespace-pre-line wrap-break-word">
                     {got.feedback}

@@ -116,8 +116,8 @@ function Sitters({
                           : type === "numeric"
                             ? formatMark(mark!.value)
                             : mark!.value === 1
-                              ? "Hecha"
-                              : "No hecha"
+                              ? "✓"
+                              : "✗"
                     }`;
                   })
                   .join(" · ")}

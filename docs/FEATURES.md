@@ -355,7 +355,8 @@ directly. See F15 for why there is no per-offering copy of the units yet.
 - **Marked work also shows outside Notas (user, 2027-01-01), as in the 2026 campus:** once its
   marks are published, an activity carries its student's mark in Home and, with the teacher's
   comment, on its own page: green from 6 or done, red below, yellow while a revision is open.
-  Home starts with the year's mark, which opens Notas; on a phone, without its details.
+  A class activity is a tick or a cross everywhere, never "Hecha": one partly done can count as
+  well. Home starts with the year's mark, which opens Notas; on a phone, without its details.
 - **A course's page is edited on the page (user, 2026-12-31), amends F14:** no Dashboard ›
   Página. "Editar página" on Materias › Home shows each article and activity as its state, and
   opens the same menu as Dashboard › Artículos: publish, schedule, hide, nuevo,

@@ -41,9 +41,9 @@ test("what came of an activity", () => {
   assert.deepEqual(says("numeric", { value: 5.5 }), ["5,5", false]);
   assert.equal(says("numeric"), null);
   assert.equal(says("numeric", { value: 8 }, { published: false }), null);
-  assert.deepEqual(says("done", { value: 1 }), ["Hecha", true]);
+  assert.deepEqual(says("done", { value: 1 }), [null, true]);
   // Once published, one not recorded is not done.
-  assert.deepEqual(says("done"), ["No hecha", false]);
+  assert.deepEqual(says("done"), [null, false]);
   assert.deepEqual(says("numeric", { value: 1, absent: true }), [
     "Ausente",
     false,
