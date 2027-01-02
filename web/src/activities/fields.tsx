@@ -62,7 +62,7 @@ export const NOT_MARKED: Grading = {
 
 const TYPES = [
   { value: "none", label: "Sin nota" },
-  { value: "done", label: "Hecha / no hecha" },
+  { value: "done", label: "✓ / ✗" },
   { value: "numeric", label: "Nota 1 a 10" },
 ] as const;
 

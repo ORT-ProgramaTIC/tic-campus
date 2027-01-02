@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import {
@@ -330,17 +330,18 @@ function Done({
       className="grid w-56 grid-cols-2 overflow-hidden rounded-xl border border-line bg-canvas"
     >
       {[
-        { mark: 1, label: "Hecha" },
-        { mark: 0, label: "No hecha" },
-      ].map(({ mark, label }) => (
+        { mark: 1, label: "Sí", Icon: Check },
+        { mark: 0, label: "No", Icon: X },
+      ].map(({ mark, label, Icon }) => (
         <button
           key={mark}
           type="button"
+          aria-label={label}
           aria-pressed={value === mark}
           onClick={() => onChange(value === mark ? null : mark)}
-          className="px-2 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink aria-pressed:bg-lilac-300 aria-pressed:text-ink"
+          className="grid place-items-center px-2 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink aria-pressed:bg-lilac-300 aria-pressed:text-ink"
         >
-          {label}
+          <Icon className="size-5" aria-hidden />
         </button>
       ))}
     </div>

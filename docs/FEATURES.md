@@ -345,13 +345,19 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   recuperatorio shows once an activity it covers is published, and only names those.
 - **Revisions (user, 2026-12-31), amends F29:** each marked activity takes them or not, with an
   optional last date, course by course; the wizard asks. Off by default. A
-  student asks from an activity whose marks are published, with one of the 2026 reasons and a
+  student asks from an activity whose marks are published and where they have one (2027-01-01), with one of the 2026 reasons and a
   comment that also says which extras. In a team it is one request for all of it, and the team
   is tic-registry's, never the browser's word. One open request at a time. The teacher answers
   in Dashboard › Revisiones: changes each student's mark or not, and always writes a reply.
   The tab says how many
   wait. A student asks in a popup, from Notas or the activity's own page, and has the history in
   a Revisiones tab of its own. `campus.run_revision`; F29's table goes unused.
+- **Marked work also shows outside Notas (user, 2027-01-01), as in the 2026 campus:** once its
+  marks are published, an activity carries its student's mark in Home and, with the teacher's
+  comment, on its own page: green from 6 or done, red below, yellow while a revision is open.
+  A class activity is a tick or a cross everywhere, never "Hecha": one partly done can count as
+  well. In Notas each activity starts with its mark on its colour; one made up shows the new mark
+  and says the old one. Home starts with the year's mark, which opens Notas; on a phone, without its details.
 - **A course's page is edited on the page (user, 2026-12-31), amends F14:** no Dashboard ›
   Página. "Editar página" on Materias › Home shows each article and activity as its state, and
   opens the same menu as Dashboard › Artículos: publish, schedule, hide, nuevo,

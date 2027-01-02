@@ -137,7 +137,7 @@ export function checkGrading(raw: unknown): Grading[] {
       throw invalid("`type` no es válido.");
     }
     if (typeof compulsory !== "boolean" || (compulsory && type !== "done")) {
-      throw invalid("Solo una actividad hecha / no hecha es obligatoria.");
+      throw invalid("Solo una actividad ✓ / ✗ es obligatoria.");
     }
     const until =
       typeof revisionsUntil === "string" ? new Date(revisionsUntil) : null;

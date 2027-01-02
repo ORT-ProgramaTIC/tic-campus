@@ -14,6 +14,7 @@ import { useId, useRef, useState } from "react";
 import { FIELD } from "../activities/ui.ts";
 import { useUpload } from "../api/queries.ts";
 import { fileUrl, Text } from "../markdown.tsx";
+import { POPOVER } from "../panel.tsx";
 import { Problem } from "../problem.tsx";
 import { Toggle } from "../toggle.tsx";
 import { format, type Format } from "./format.ts";
@@ -31,6 +32,22 @@ const BUTTONS: { kind: Format; label: string; Icon: typeof Bold }[] = [
   { kind: "box", label: "Recuadro", Icon: TriangleAlert },
   { kind: "diagram", label: "Diagrama", Icon: Workflow },
 ];
+/** By highlight.js's names, which is what colors them. */
+const LANGUAGES: [string | undefined, string][] = [
+  [undefined, "En línea"],
+  ["python", "Python"],
+  ["javascript", "JavaScript"],
+  ["typescript", "TypeScript"],
+  ["html", "HTML"],
+  ["css", "CSS"],
+  ["sql", "SQL"],
+  ["csharp", "C#"],
+  ["java", "Java"],
+  ["cpp", "C++"],
+  ["bash", "Bash"],
+  ["json", "JSON"],
+  ["", "Sin lenguaje"],
+];
 const TOOL = "rounded-lg p-2 text-ink-muted hover:bg-lilac-50 hover:text-ink";
 
 /** An article's Markdown, with buttons for whoever does not write it. */
@@ -44,6 +61,8 @@ export function TextField({
   onChange: (value: string) => void;
 }) {
   const id = useId();
+  // `useId`'s own characters are not valid in an anchor's name.
+  const menu = `codigo-${id.replace(/\W/g, "")}`;
   const area = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   const upload = useUpload(subjectId);
@@ -58,13 +77,14 @@ export function TextField({
       onChange(field.value);
     }
   };
-  const press = (kind: Format) => {
+  const press = (kind: Format, language?: string) => {
     const field = area.current!;
     const edit = format(
       kind,
       field.value,
       field.selectionStart,
       field.selectionEnd,
+      language,
     );
     replace(edit.from, edit.to, edit.insert);
     field.setSelectionRange(edit.start, edit.end);
@@ -111,12 +131,46 @@ export function TextField({
               type="button"
               title={label}
               aria-label={label}
-              onClick={() => press(kind)}
+              {...(kind === "code"
+                ? {
+                    popoverTarget: menu,
+                    style: { anchorName: `--${menu}` },
+                  }
+                : { onClick: () => press(kind) })}
               className={TOOL}
             >
               <Icon className="size-4" aria-hidden />
             </button>
           ))}
+          <div
+            id={menu}
+            popover="auto"
+            style={{
+              positionAnchor: `--${menu}`,
+              top: "anchor(bottom)",
+              left: "anchor(left)",
+              // The browser's 0 would win once flipped.
+              right: "auto",
+              bottom: "auto",
+              positionTryFallbacks:
+                "flip-inline, flip-block, flip-block flip-inline",
+            }}
+            className={`${POPOVER} max-h-[50vh] w-44 overflow-y-auto bg-card p-2 text-ink`}
+          >
+            {LANGUAGES.map(([language, label]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  document.getElementById(menu)?.hidePopover();
+                  press("code", language);
+                }}
+                className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-lilac-50"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <Attach
             label="Imagen"
             Icon={Image}

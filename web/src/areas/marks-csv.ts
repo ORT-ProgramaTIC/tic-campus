@@ -30,7 +30,7 @@ export function marksCsv({ activities, students }: CourseMarks): string {
           const value = mark?.value ?? null;
           if (type === "numeric") return formatMark(value);
           if (value === null && !published) return "";
-          return value === 1 ? "Hecha" : "No hecha";
+          return value === 1 ? "✓" : "✗";
         }),
         redos
           .map(
@@ -47,8 +47,8 @@ export function marksCsv({ activities, students }: CourseMarks): string {
         year.compulsory.total === 0
           ? ""
           : year.compulsory.done === year.compulsory.total
-            ? "Hechas"
-            : "Faltan",
+            ? "✓"
+            : "✗",
         formatMark(year.final),
       ];
     }),

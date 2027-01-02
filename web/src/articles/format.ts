@@ -13,11 +13,32 @@ export interface Edit {
   end: number;
 }
 
+/** The opening line of the code block a position is in, between its marks. */
+function fenceAt(text: string, at: number) {
+  let open: { from: number; to: number } | null = null;
+  let from = 0;
+  for (const line of text.split("\n")) {
+    const to = from + line.length;
+    if (open && /^```\s*$/.test(line)) {
+      if (at < from) return open;
+      open = null;
+    } else if (!open && line.startsWith("```")) {
+      if (at < from) return null;
+      open = { from, to };
+    }
+    from = to + 1;
+  }
+  return open;
+}
+
 export function format(
   kind: Format,
   text: string,
   start: number,
   end: number,
+  /** Of a code block, by highlight.js's names; empty is none. Without it, the
+   *  code goes in its line. */
+  language?: string,
 ): Edit {
   const chosen = text.slice(start, end);
   const around = (before: string, after: string): Edit => ({
@@ -41,8 +62,16 @@ export function format(
   if (kind === "italic") return around("*", "*");
   if (kind === "box") return block(":::importante", ":::");
   if (kind === "diagram") return block("```mermaid", "```");
-  if (kind === "code")
-    return chosen.includes("\n") ? block("```", "```") : around("`", "`");
+  if (kind === "code") {
+    if (language === undefined) return around("`", "`");
+    const fence = fenceAt(text, start);
+    if (!fence) return block("```" + language, "```");
+    // One there is changes its language, and the cursor stays.
+    const insert = "```" + language;
+    const moved = (at: number) =>
+      Math.max(at, fence.to) + insert.length - (fence.to - fence.from);
+    return { ...fence, insert, start: moved(start), end: moved(end) };
+  }
   if (kind === "link") {
     const url = "https://";
     const at = start + chosen.length + 3;

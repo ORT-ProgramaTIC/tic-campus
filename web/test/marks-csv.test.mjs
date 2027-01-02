@@ -48,8 +48,8 @@ test("a course's marks as a spreadsheet", () => {
   });
   assert.deepEqual(csv.split("\r\n"), [
     '\uFEFFEstudiante;"TP ""1""; Modelado";\'=SELECT;Joins (sin publicar);Recuperatorios;De clase;Con nota;Promedio;Obligatorias;Final',
-    'Alumne, Cami;4,5;Hecha;;"Recu: 7 (TP ""1""; Modelado)";1 de 2;7,5;6,25;Faltan;4',
-    "Gael (ya no cursa);Ausente;No hecha;;;;;;;",
+    'Alumne, Cami;4,5;✓;;"Recu: 7 (TP ""1""; Modelado)";1 de 2;7,5;6,25;✗;4',
+    "Gael (ya no cursa);Ausente;✗;;;;;;;",
     "",
   ]);
 });

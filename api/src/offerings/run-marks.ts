@@ -191,7 +191,7 @@ export function checkRunMark(
     return { value: null, absent, feedback: feedback.trim() };
   }
   if (type === "done" && value !== 0 && value !== 1) {
-    throw new ApiError(400, "invalid_body", "Es hecha o no hecha.");
+    throw new ApiError(400, "invalid_body", "Va ✓ o ✗.");
   }
   return {
     absent,
