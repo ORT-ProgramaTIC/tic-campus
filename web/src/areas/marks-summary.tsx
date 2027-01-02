@@ -79,28 +79,22 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
           <Panel title="Recuperatorios">
             <ul className={ROWS}>
               {student.redos.filter(byHand).map((redo) => (
-                <li key={redo.id} className="px-4 py-3">
-                  <div className="flex items-center gap-4">
-                    <span className="min-w-0 flex-1 font-medium wrap-break-word">
-                      {redo.title}
-                    </span>
-                    <span
-                      className={`font-semibold tabular-nums ${redo.value < 6 ? "text-red-600" : ""}`}
-                    >
-                      {formatMark(redo.value)}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-ink-muted">
-                    {activities
-                      .filter((one) => redo.covers.includes(one.runId))
-                      .map((one) => one.title)
-                      .join(", ")}
-                  </p>
-                  {redo.feedback && (
-                    <p className="mt-1 whitespace-pre-line text-ink-muted">
-                      {redo.feedback}
+                <li key={redo.id} className="flex items-center gap-4 px-4 py-3">
+                  <Tile value={redo.value} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium wrap-break-word">{redo.title}</p>
+                    <p className="text-ink-muted">
+                      {activities
+                        .filter((one) => redo.covers.includes(one.runId))
+                        .map((one) => one.title)
+                        .join(", ")}
                     </p>
-                  )}
+                    {redo.feedback && (
+                      <p className="mt-1 whitespace-pre-line text-ink-muted">
+                        {redo.feedback}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -121,11 +115,15 @@ export function MarkGlance({ offering }: { offering: ResolvedOffering }) {
     enabled: offering.can.seeOwnMarks && offering.sections.includes("marks"),
   });
   if (!data?.student) return null;
-  const { final, average, passed, done, total } = data.student.year;
+  const { final, average, passed, compulsory, done, total } = data.student.year;
   const facts = [
     average !== null && ["Promedio", formatMark(average)],
     passed.total > 0 && ["Con nota", `${passed.done}/${passed.total}`],
     total > 0 && ["De clase", `${formatMark(done)}/${total}`],
+    compulsory.total > 0 && [
+      "Obligatorias",
+      `${compulsory.done}/${compulsory.total}`,
+    ],
   ].filter((one) => one !== false);
   return (
     <Link
@@ -147,7 +145,7 @@ export function MarkGlance({ offering }: { offering: ResolvedOffering }) {
         <span className="block text-sm text-lilac-300">Nota parcial</span>
         <span className="block text-lg font-semibold">{verdict(final)}</span>
       </span>
-      <span className="flex gap-8 max-sm:hidden">
+      <span className="flex gap-8 max-md:hidden">
         {facts.map(([label, value]) => (
           <span key={label} className="flex flex-col-reverse">
             <span className="text-sm text-lilac-300">{label}</span>
@@ -445,25 +443,37 @@ function ActivityRow({
     one.covers.includes(activity.runId),
   );
   const numeric = activity.type === "numeric";
-  // What of it pulls the mark down, once it counts.
-  const failed = redo
-    ? redo.value < 6
+  // Once its marks are out, a class one with nothing recorded is a cross.
+  const ok = value === null ? (activity.published ? false : null) : value === 1;
+  const before = mark?.absent
+    ? "ausente"
     : numeric
-      ? value !== null && value < 6
-      : value === 0 || (value === null && activity.published);
+      ? formatMark(value)
+      : ok === null
+        ? ""
+        : ok
+          ? "✓"
+          : "✗";
   return (
-    <li className="px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="min-w-0 flex-1 basis-32 font-medium wrap-break-word">
-          {to ? (
-            <Link to={to} relative="route" className="hover:underline">
-              {activity.title}
-            </Link>
-          ) : (
-            activity.title
-          )}
-        </span>
-        <div className="flex gap-2 empty:hidden max-sm:order-last max-sm:w-full">
+    <li className="flex items-center gap-4 px-4 py-3">
+      {redo ? (
+        <Tile value={redo.value} />
+      ) : mark?.absent ? (
+        <Tile value="A" />
+      ) : (
+        <Tile value={numeric ? value : ok} />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 font-medium wrap-break-word">
+            {to ? (
+              <Link to={to} relative="route" className="hover:underline">
+                {activity.title}
+              </Link>
+            ) : (
+              activity.title
+            )}
+          </span>
           {!activity.published && !own && (
             <span className={`${PILL} ${STATE_TONE.Oculto}`}>Sin publicar</span>
           )}
@@ -477,36 +487,57 @@ function ActivityRow({
           )}
           {redo && (
             <span className={`${PILL} bg-lilac-100 text-lilac-700`}>
-              Recuperado: {formatMark(redo.value)}
+              Recuperado{before && `, antes ${before}`}
             </span>
           )}
         </div>
-        <span
-          className={`flex justify-end text-right sm:w-24 tabular-nums ${
-            failed
-              ? "font-semibold text-red-600"
-              : value === null
-                ? "text-ink-muted"
-                : "font-semibold"
-          }`}
-        >
-          {mark?.absent ? (
-            "Ausente"
-          ) : value === null && (numeric || !activity.published || redo) ? (
-            "Sin calificar"
-          ) : numeric ? (
-            formatMark(value)
+        {!redo &&
+          (mark?.absent ? (
+            <p className="text-red-600">Ausente</p>
           ) : (
-            <Mark ok={value === 1} />
-          )}
-        </span>
+            (numeric ? value : ok) === null && (
+              <p className="text-ink-muted">Sin calificar</p>
+            )
+          ))}
+        {mark?.feedback && (
+          <p className="mt-0.5 whitespace-pre-line text-ink-muted">
+            {mark.feedback}
+          </p>
+        )}
+        {children}
       </div>
-      {mark?.feedback && (
-        <p className="mt-1 whitespace-pre-line text-ink-muted">
-          {mark.feedback}
-        </p>
-      )}
-      {children}
     </li>
+  );
+}
+
+/** A mark in its colour: a number, a tick or a cross, "A" for absent. Null is
+ *  not marked. */
+export function Tile({ value }: { value: number | boolean | "A" | null }) {
+  const good = typeof value === "number" ? value >= 6 : value === true;
+  const Icon = value === null ? Ellipsis : value ? Check : X;
+  return (
+    <span
+      className={`grid h-12 w-14 shrink-0 place-items-center rounded-xl text-xl font-bold tabular-nums ${
+        value === null
+          ? "bg-canvas text-ink-muted"
+          : good
+            ? "bg-emerald-700 text-white"
+            : "bg-red-600 text-white"
+      }`}
+    >
+      {typeof value === "number" ? (
+        formatMark(value)
+      ) : value === "A" ? (
+        // The row says it in full.
+        <span aria-hidden>A</span>
+      ) : (
+        <Icon
+          className="size-6"
+          {...(value === null
+            ? { "aria-hidden": true }
+            : { role: "img", "aria-label": value ? "Sí" : "No" })}
+        />
+      )}
+    </span>
   );
 }
