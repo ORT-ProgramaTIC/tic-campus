@@ -58,7 +58,7 @@ export function DialogButton({
         closedby="any"
         aria-label={title}
         onClose={onClose}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-4 text-sm font-normal text-ink backdrop:bg-ink/40"
+        className="m-auto w-[min(26rem,calc(100vw-2rem))] has-[form]:w-[min(38rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-4 text-sm font-normal text-ink backdrop:bg-ink/40"
       >
         <div className="mb-3 flex items-start gap-3 px-2 pt-1">
           <h2 className="min-w-0 flex-1 text-lg font-semibold wrap-break-word">
