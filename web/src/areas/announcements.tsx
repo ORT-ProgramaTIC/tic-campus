@@ -9,7 +9,6 @@ import {
   announcementsQuery,
   useAnnouncementsChange,
   useMe,
-  useMyOfferings,
   managedOfferingsQuery,
   useOfferings,
 } from "../api/queries.ts";
@@ -108,6 +107,11 @@ function Editor({
   const dialog = useRef<HTMLDialogElement>(null);
   // Each opening starts from what is saved.
   const [opened, setOpened] = useState(0);
+  // An admin's are every course.
+  const { data: managed, error } = useQuery({
+    ...managedOfferingsQuery,
+    enabled: opened > 0,
+  });
   const title = announcement ? "Editar anuncio" : "Nuevo anuncio";
   return (
     <>
@@ -139,9 +143,12 @@ function Editor({
         className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-3xl border border-line bg-card p-6 text-sm font-normal text-ink backdrop:bg-ink/40"
       >
         <h2 className="text-lg font-semibold">{title}</h2>
-        {opened > 0 && (
+        {error && <Problem error={error} />}
+        {/* What it starts with depends on them: without, the whole school. */}
+        {opened > 0 && managed && (
           <Form
             key={opened}
+            taught={managed.filter((one) => one.roles.includes("teacher"))}
             announcement={announcement}
             offeringId={offeringId}
             close={() => dialog.current?.close()}
@@ -153,20 +160,17 @@ function Editor({
 }
 
 function Form({
+  taught,
   announcement,
   offeringId,
   close,
 }: {
+  taught: MyOffering[];
   announcement?: Announcement;
   offeringId?: number;
   close: () => void;
 }) {
   const isAdmin = !!useMe().data?.me.roles.includes("admin");
-  const mine = useMyOfferings().data;
-  const all = useQuery({ ...managedOfferingsQuery, enabled: isAdmin }).data;
-  const taught = ((isAdmin ? all : mine) ?? []).filter((one) =>
-    one.roles.includes("teacher"),
-  );
   // An admin may be changing somebody else's: its courses are there too.
   const already = (useOfferings().data ?? []).filter(
     (one) =>
