@@ -123,6 +123,8 @@ export interface HomeArticle {
   imageId: string | null;
   unitId: string | null;
   publishedAt: string | null;
+  /** Whether its text was: one that was not is only a draft. */
+  published: boolean;
   /** False when only staff see it here. */
   public: boolean;
   /** Set on an activity's instructions; `dueAt` is its deadline. */

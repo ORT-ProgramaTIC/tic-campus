@@ -53,6 +53,7 @@ export function withHidden(
           imageId: one.imageId,
           unitId: one.unitId,
           publishedAt: null,
+          published: one.published,
           public: false,
           activityId: one.activityId,
           dueAt: null,
