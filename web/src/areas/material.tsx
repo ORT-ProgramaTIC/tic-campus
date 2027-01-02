@@ -191,16 +191,11 @@ export function MaterialPage({
   offering: ResolvedOffering;
   editing?: boolean;
 }) {
-  if (editing)
-    return (
-      <div className="mt-6">
-        <MaterialEditor offering={offering} />
-      </div>
-    );
+  if (editing) return <MaterialEditor offering={offering} />;
   if (offering.material.length === 0)
-    return <p className="mt-6 text-sm text-ink-muted">No hay material.</p>;
+    return <p className="text-sm text-ink-muted">No hay material.</p>;
   return (
-    <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {offering.material.map((one) => (
         <li key={one.id}>
           <a

@@ -204,7 +204,7 @@ export function RevisionsPage({ offering }: { offering: ResolvedOffering }) {
   if (error) return <Problem error={error} />;
   if (!data) return <></>;
   return (
-    <section className={`${CARD} mt-4`}>
+    <section className={CARD}>
       {data.revisions.length === 0 ? (
         <p className="text-sm text-ink-muted">
           {data.student

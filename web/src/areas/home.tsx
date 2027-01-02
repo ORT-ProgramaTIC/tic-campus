@@ -74,7 +74,7 @@ export function HomePage({
       </ul>
     );
   return (
-    <div className="mt-6 space-y-4">
+    <div className="space-y-4">
       {editing && <EditTabs offering={offering} />}
       {!editing && <MarkGlance offering={offering} />}
       {!editing && <CourseAnnouncements offeringId={offering.offeringId} />}
