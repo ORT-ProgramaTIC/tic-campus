@@ -366,6 +366,11 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   Dashboard. An activity already published can be hidden too: its repos stay, and marks already
   published keep showing and counting. Units keep the program's order, so F15's order and
   hiding per course go unused.
+- **From a course's page to its tools (user, 2027-01-01):** who runs a course edits Programa and
+  Material on the page, with the Dashboard's own forms; an article or activity has "Editar" and, if
+  marked, "Calificar"; Notas and Revisiones open the Dashboard's, on that course. Editing Home also
+  starts an article, an activity or an announcement. Back, "Ver en la materia" from Dashboard ›
+  Artículos and "Ver" from an activity's courses. None of it in a past year.
 - **Every article is in every course, hidden where nobody published it (user, 2027-01-01):** in
   Dashboard › Artículos and in "Editar página" a course without it reads "Oculto", and publishing
   there adds it. An activity opens its course form instead, with the due date and how it is marked.

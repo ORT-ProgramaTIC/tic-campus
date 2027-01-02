@@ -1,7 +1,7 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import { formatDue } from "../activities/dates.ts";
 import { PublishInCourse } from "../activities/page.tsx";
 import {
@@ -15,6 +15,7 @@ import type {
   Article,
   HomeArticle,
   MyOffering,
+  OfferingSummary,
   ResolvedOffering,
 } from "../api/types.ts";
 import {
@@ -23,7 +24,9 @@ import {
   STATE_ICON,
 } from "../articles/course-chip.tsx";
 import { everyCourse, stateIn } from "../articles/state.ts";
-import { rotationName } from "../labels.ts";
+import { dashboardOf, rotationName } from "../labels.ts";
+import { SECONDARY } from "../activities/ui.ts";
+import { NewAnnouncement } from "./announcements.tsx";
 import { ARROW, movedPast } from "../order.ts";
 import { Problem } from "../problem.tsx";
 
@@ -45,39 +48,61 @@ const TONE = {
 export function EditTabs({ offering }: { offering: ResolvedOffering }) {
   const change = useSetSection(offering.offeringId);
   const { revalidate } = useRevalidator();
+  const base = dashboardOf(offering);
+  const create = `${SECONDARY} inline-flex items-center gap-1.5`;
   return (
-    <div className="rounded-3xl border border-line bg-card px-6 py-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-2 font-semibold">Pestañas</h2>
-        {OPTIONAL.map(({ section, label }) => {
-          const on = offering.sections.includes(section);
-          const Icon = on ? Eye : EyeOff;
-          return (
-            <button
-              key={section}
-              type="button"
-              role="switch"
-              aria-checked={on}
-              disabled={change.isPending}
-              onClick={() =>
-                change.mutate(
-                  { section, on: !on },
-                  // The tabs above come from the route's data.
-                  { onSuccess: () => void revalidate() },
-                )
-              }
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium hover:ring-1 hover:ring-current ${TONE[on ? "Publicado" : "Oculto"]}`}
-            >
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </button>
-          );
-        })}
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Link to={`${base}/articulos/nuevo`} className={create}>
+          <Plus className="size-4" aria-hidden />
+          Nuevo artículo
+        </Link>
+        <Link to={`${base}/actividades/nueva`} className={create}>
+          <Plus className="size-4" aria-hidden />
+          Nueva actividad
+        </Link>
+        <NewAnnouncement offeringId={offering.offeringId} />
       </div>
-      {change.error && <Problem error={change.error} />}
-    </div>
+      <div className="rounded-3xl border border-line bg-card px-6 py-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-2 font-semibold">Pestañas</h2>
+          {OPTIONAL.map(({ section, label }) => {
+            const on = offering.sections.includes(section);
+            const Icon = on ? Eye : EyeOff;
+            return (
+              <button
+                key={section}
+                type="button"
+                role="switch"
+                aria-checked={on}
+                disabled={change.isPending}
+                onClick={() =>
+                  change.mutate(
+                    { section, on: !on },
+                    // The tabs above come from the route's data.
+                    { onSuccess: () => void revalidate() },
+                  )
+                }
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium hover:ring-1 hover:ring-current ${TONE[on ? "Publicado" : "Oculto"]}`}
+              >
+                <Icon className="size-4" aria-hidden />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {change.error && <Problem error={change.error} />}
+      </div>
+    </>
   );
 }
+
+/** Where an article, or its activity, is edited. */
+export const editorOf = (
+  offering: OfferingSummary,
+  { id, activityId }: Pick<Article, "id" | "activityId">,
+) =>
+  `${dashboardOf(offering)}/${activityId ? `actividades/${activityId}` : `articulos/${id}/editar`}`;
 
 /** One unit's. Their order is the subject's: moving one moves it in every course. */
 export function EditRows({
@@ -230,6 +255,11 @@ function CourseActions({
       name={rotationName(offering)}
       state={stateIn(article, course.publishedAt, new Date())}
       subjectId={offering.subjectId}
+      link={{
+        to: editorOf(offering, article),
+        label: "Editar",
+        Icon: Pencil,
+      }}
       close={close}
     />
   );

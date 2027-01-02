@@ -1,5 +1,14 @@
-import { ChevronDown, Clock, Eye, EyeOff, X } from "lucide-react";
+import {
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  type LucideIcon,
+  X,
+} from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { DateField } from "../activities/date-field.tsx";
 import { toInstant, today, toLocal } from "../activities/dates.ts";
 import { PublishInCourse } from "../activities/page.tsx";
@@ -163,6 +172,15 @@ export function CourseChip({
           name={name}
           state={state}
           subjectId={mine.subjectId}
+          link={
+            state === "Publicado"
+              ? {
+                  to: `${mine.path}/home/${article.slug}`,
+                  label: "Ver en la materia",
+                  Icon: ExternalLink,
+                }
+              : undefined
+          }
           close={() => document.getElementById(id)?.hidePopover()}
         />
       </div>
@@ -177,6 +195,7 @@ export function CourseMenu({
   name,
   state,
   subjectId,
+  link,
   close,
 }: {
   article: Article;
@@ -184,6 +203,8 @@ export function CourseMenu({
   name: string;
   state: ReturnType<typeof stateIn>;
   subjectId: number;
+  /** Where else it is seen or edited. */
+  link?: { to: string; label: string; Icon: LucideIcon };
   close: () => void;
 }) {
   const change = useArticlesChange(subjectId);
@@ -245,6 +266,12 @@ export function CourseMenu({
   return (
     <>
       <div className="mb-2 border-b border-line pb-2">
+        {link && (
+          <Link to={link.to} className={ITEM}>
+            <link.Icon className="size-4 text-lilac-700" aria-hidden />
+            {link.label}
+          </Link>
+        )}
         {state !== "Publicado" && (
           <button
             type="button"

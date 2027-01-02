@@ -3,14 +3,19 @@ import { useState } from "react";
 import { CARD } from "../activities/page.tsx";
 import { FIELD } from "../activities/ui.ts";
 import { programQuery, useDeleteUnit, useSaveProgram } from "../api/queries.ts";
-import type { MyOffering, ResolvedOffering, Unit } from "../api/types.ts";
+import type { OfferingSummary, ResolvedOffering, Unit } from "../api/types.ts";
 import { Text } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
 import { FormEnd, YearList, type FormProps } from "../year-list.tsx";
 
-/** Dashboard › Programa. */
-export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {
-  const { subjectId, year } = offerings[0];
+/** Dashboard › Programa, and the same on a course's page, which has the title. */
+export function ProgramEditor({
+  offering: { subjectId, year },
+  title,
+}: {
+  offering: OfferingSummary;
+  title?: string;
+}) {
   const { data, error } = useQuery(programQuery(subjectId));
   const save = useSaveProgram(subjectId, year);
   const remove = useDeleteUnit(subjectId);
@@ -18,7 +23,7 @@ export function ProgramEditor({ offerings }: { offerings: MyOffering[] }) {
   if (!data) return null;
   return (
     <YearList<Unit>
-      title="Programa"
+      title={title}
       empty="No hay unidades."
       add="Agregar unidad"
       items={data}
@@ -85,7 +90,19 @@ function UnitForm({ item, onSave, ...end }: FormProps<Unit>) {
 }
 
 /** Materias › Programa: a card per unit, as a student sees it. */
-export function ProgramPage({ offering }: { offering: ResolvedOffering }) {
+export function ProgramPage({
+  offering,
+  editing = false,
+}: {
+  offering: ResolvedOffering;
+  editing?: boolean;
+}) {
+  if (editing)
+    return (
+      <div className="mt-6">
+        <ProgramEditor offering={offering} />
+      </div>
+    );
   const units = offering.program.filter((one) => !one.hidden);
   if (units.length === 0)
     return <p className="mt-6 text-sm text-ink-muted">No hay unidades.</p>;
