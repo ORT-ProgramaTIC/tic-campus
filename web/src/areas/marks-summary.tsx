@@ -48,13 +48,13 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
   const { student, activities, revisions } = data;
   if (!student) {
     return (
-      <p className={`${CARD} mt-4 text-sm text-ink-muted`}>
+      <p className={`${CARD} text-sm text-ink-muted`}>
         No cursás esta materia.
       </p>
     );
   }
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-4">
       <Summary student={student} />
       <div className={LISTS}>
         <Activities
