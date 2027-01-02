@@ -38,7 +38,8 @@ export function YearList<T extends Item>({
   row,
   form: render,
 }: {
-  title: string;
+  /** None where the page already has it. */
+  title?: string;
   empty: string;
   add: string;
   /** Every year's, newest first. */
@@ -85,8 +86,8 @@ export function YearList<T extends Item>({
 
   return (
     <section className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
+        {title && <h1 className="text-xl font-semibold">{title}</h1>}
         {past.length > 0 && (
           <select
             aria-label="Año"

@@ -27,15 +27,16 @@ async function cut(url: string, file: File, area: Area): Promise<File> {
       canvas.width,
       canvas.height,
     );
-  // A photo stays small; anything else may be see-through.
-  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+  // See-through where it was, and a tenth of a PNG.
+  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
   const blob = await new Promise<Blob | null>((done) =>
     canvas.toBlob(done, type, 0.9),
   );
   if (!blob) throw new Error("The canvas gave no image");
   const name = file.name.replace(/\.[^.]*$/, "");
-  return new File([blob], `${name}.${type === "image/png" ? "png" : "jpg"}`, {
-    type,
+  // A browser that does not write WebP gives a PNG.
+  return new File([blob], `${name}.${blob.type.replace("image/", "")}`, {
+    type: blob.type,
   });
 }
 

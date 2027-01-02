@@ -10,6 +10,14 @@ export const rotationName = (offering: OfferingSummary) =>
   offering.offeringName ??
   offering.courseNames.map((name) => name.slice(-2)).join("/");
 
+/** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
+export const subjectPath = ({ path }: OfferingSummary) =>
+  path.slice(0, path.lastIndexOf("/"));
+
+/** Its subject's, in the Dashboard. */
+export const dashboardOf = (offering: OfferingSummary) =>
+  `/dashboard${subjectPath(offering)}`;
+
 /** What each state is called on screen — the 2025 sheet's words. */
 export const STATE_LABEL: Record<PresentationState, string> = {
   pending: "Pendiente",

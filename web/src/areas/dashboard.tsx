@@ -24,13 +24,14 @@ import {
 } from "../api/queries.ts";
 import type { MyOffering } from "../api/types.ts";
 import { Empty } from "../empty.tsx";
+import { subjectPath } from "../labels.ts";
 import {
   isAdmin,
   isStaff,
   type Handle,
   type Link as NavItem,
 } from "../shell/nav.ts";
-import { isProyecto } from "./materias.tsx";
+import { isProyecto, Waiting } from "./materias.tsx";
 import { AnnouncementsPage } from "./announcements.tsx";
 import { StudentPage } from "./marks-student.tsx";
 import { Marks } from "./marks.tsx";
@@ -59,10 +60,6 @@ const SUBJECT_TABS = [
   { slug: "revisiones", label: "Revisiones", screen: <RevisionsTab /> },
 ];
 
-/** `/2027/sistemas-operativos/nr5z` → `/2027/sistemas-operativos`. */
-const subjectPath = (offering: MyOffering) =>
-  offering.path.slice(0, offering.path.lastIndexOf("/"));
-
 /** The offerings the caller teaches, or all for an admin, Proyecto's left for
  *  its own entry. */
 async function taught() {
@@ -90,24 +87,6 @@ const switcherOf = (offerings: MyOffering[], label: string) => ({
     { label: "Proyecto", to: "/dashboard/proyecto" },
   ],
 });
-
-/** How many revision requests a subject has unanswered. */
-function Waiting({ path }: { path: string }) {
-  const count = useTaught(path).reduce(
-    (sum, one) => sum + (one.marks ? one.openRevisions : 0),
-    0,
-  );
-  if (count === 0) return null;
-  return (
-    <>
-      {" "}
-      <span className="ml-2 rounded-full bg-lilac-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
-        {count}
-        <span className="sr-only"> pendientes</span>
-      </span>
-    </>
-  );
-}
 
 /** This subject's offerings, from the subject route's data. */
 function useSubjectOfferings(): MyOffering[] {
@@ -172,7 +151,13 @@ function OneCourseMarks() {
 function Program() {
   const offerings = useSubjectOfferings();
   // Another subject starts with no form open.
-  return <ProgramEditor key={offerings[0].subjectId} offerings={offerings} />;
+  return (
+    <ProgramEditor
+      key={offerings[0].subjectId}
+      title="Programa"
+      offering={offerings[0]}
+    />
+  );
 }
 
 function Articles() {
@@ -180,7 +165,9 @@ function Articles() {
 }
 
 function MaterialTab() {
-  return <MaterialEditor offerings={useSubjectOfferings()} />;
+  return (
+    <MaterialEditor title="Material" offering={useSubjectOfferings()[0]} />
+  );
 }
 
 function PreviewArticle() {
@@ -263,7 +250,7 @@ export const dashboardRoutes: RouteObject[] = [
               ).map((tab) => ({
                 label: tab.label,
                 to: `${base}/${tab.slug}`,
-                badge: tab.slug === "revisiones" && <Waiting path={path} />,
+                badge: tab.slug === "revisiones" && <Waiting under={path} />,
               })),
             };
           },

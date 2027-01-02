@@ -88,18 +88,22 @@ export function AnnouncementItem({
   );
 }
 
-/** `dark` is for a black title bar. */
-export const NewAnnouncement = ({ dark = false }: { dark?: boolean }) => (
-  <Editor dark={dark} />
-);
+/** `dark` is for a black title bar; `offeringId` is the course it starts with,
+ *  on that course's page. */
+export const NewAnnouncement = (look: {
+  dark?: boolean;
+  offeringId?: number;
+}) => <Editor {...look} />;
 
 /** The button and its popup: a new one, or this one's changes. */
 function Editor({
   announcement,
   dark = false,
+  offeringId,
 }: {
   announcement?: Announcement;
   dark?: boolean;
+  offeringId?: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Each opening starts from what is saved.
@@ -117,7 +121,7 @@ function Editor({
         className={
           announcement
             ? LINK
-            : `${dark ? "rounded-xl bg-lilac-300 px-3 py-1.5 text-sm font-medium text-ink hover:bg-lilac-500 hover:text-white" : PRIMARY} inline-flex items-center gap-1.5`
+            : `${dark ? "rounded-xl bg-lilac-300 px-3 py-1.5 text-sm font-medium text-ink hover:bg-lilac-500 hover:text-white" : offeringId ? SECONDARY : PRIMARY} inline-flex items-center gap-1.5`
         }
       >
         {announcement ? (
@@ -125,7 +129,7 @@ function Editor({
         ) : (
           <>
             <Plus className="size-4" aria-hidden />
-            Nuevo
+            {offeringId ? title : "Nuevo"}
           </>
         )}
       </button>
@@ -139,6 +143,7 @@ function Editor({
           <Form
             key={opened}
             announcement={announcement}
+            offeringId={offeringId}
             close={() => dialog.current?.close()}
           />
         )}
@@ -149,9 +154,11 @@ function Editor({
 
 function Form({
   announcement,
+  offeringId,
   close,
 }: {
   announcement?: Announcement;
+  offeringId?: number;
   close: () => void;
 }) {
   const isAdmin = !!useMe().data?.me.roles.includes("admin");
@@ -177,7 +184,11 @@ function Form({
     () =>
       new Set(
         announcement?.offerings ??
-          (courses.length === 1 ? [courses[0].offeringId] : []),
+          (offeringId
+            ? [offeringId]
+            : courses.length === 1
+              ? [courses[0].offeringId]
+              : []),
       ),
   );
   const change = useAnnouncementsChange();

@@ -9,10 +9,12 @@ import {
   type RouteObject,
 } from "react-router";
 import {
+  managedOfferingsQuery,
   myOfferingsQuery,
   offeringQuery,
   offeringsQuery,
   queryClient,
+  useManages,
   useMe,
   useMyOfferings,
   useOfferings,
@@ -25,7 +27,7 @@ import type {
 import { PRIMARY, SECONDARY } from "../activities/ui.ts";
 import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
-import { levelLabel, levelsOf, rotationName } from "../labels.ts";
+import { dashboardOf, levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
 import { Toggle } from "../toggle.tsx";
 import { ArticlePage, HomePage } from "./home.tsx";
@@ -68,6 +70,9 @@ const PAGES: Record<string, typeof HomePage | undefined> = {
   revisiones: RevisionsPage,
 };
 
+/** Edited on the page itself. */
+const EDITABLE = ["home", "programa", "material"];
+
 const tabsOf = (offering: ResolvedOffering) =>
   TABS.filter(
     (tab) =>
@@ -93,6 +98,33 @@ function subjectsOf(
   return [...subjects.values()];
 }
 
+/** How many revision requests wait for an answer under a path: a subject's or
+ *  one course's. */
+export function Waiting({ under }: { under: string }) {
+  const count = (useQuery(managedOfferingsQuery).data ?? [])
+    .filter(
+      (one) =>
+        one.marks &&
+        one.roles.includes("teacher") &&
+        `${one.path}/`.startsWith(`${under}/`),
+    )
+    .reduce((sum, one) => sum + one.openRevisions, 0);
+  if (count === 0) return null;
+  return (
+    <>
+      {" "}
+      <span className="ml-2 rounded-full bg-lilac-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+        {count}
+        <span className="sr-only"> pendientes</span>
+      </span>
+    </>
+  );
+}
+
+/** Whose Notas and Revisiones are the Dashboard's. */
+const onlyTeaches = ({ can }: ResolvedOffering) =>
+  can.manageOffering && !can.seeOwnMarks;
+
 interface Data {
   offering: ResolvedOffering;
   mine: OfferingSummary[];
@@ -112,6 +144,9 @@ const local: Handle["local"] = (data, params): Local => {
     tabs: tabsOf(offering).map((tab) => ({
       label: tab.label,
       to: `${offering.path}/${tab.slug}`,
+      badge: tab.slug === "revisiones" && onlyTeaches(offering) && (
+        <Waiting under={offering.path} />
+      ),
     })),
   };
 };
@@ -256,6 +291,7 @@ function Tab() {
   const title = TABS.find((one) => one.slug === tab)!.label;
   // Read again on every visit, since a teacher may have just changed it.
   const page = useQuery(offeringQuery(year!, subject!, offering!)).data;
+  const manages = useManages(page);
   const nav = (
     <CourseNav
       // Same tab on the other course; its loader falls back if it is off.
@@ -268,11 +304,7 @@ function Tab() {
   );
   const Page = PAGES[tab!];
   if (!Page || !page) return <Empty title={title}>{nav}</Empty>;
-  // A past year's page stays as it was.
-  const editable =
-    tab === "home" &&
-    page.can.manageOffering &&
-    current.some((one) => one.offeringId === page.offeringId);
+  const editable = EDITABLE.includes(tab!) && manages;
   const Icon = editing ? Check : Pencil;
   return (
     <section>
@@ -285,7 +317,7 @@ function Tab() {
             className={`${editing ? PRIMARY : SECONDARY} inline-flex items-center gap-2`}
           >
             <Icon className="size-4" aria-hidden />
-            {editing ? "Listo" : "Editar página"}
+            {editing ? "Listo" : tab === "home" ? "Editar página" : "Editar"}
           </button>
         )}
       </div>
@@ -340,9 +372,20 @@ export const materiasRoutes: RouteObject[] = [
           const offering = await queryClient.ensureQueryData(
             offeringQuery(params.year!, params.subject!, params.offering!),
           );
-          return tabsOf(offering).some((tab) => tab.slug === params.tab)
-            ? null
-            : redirect(offering.path);
+          const tab = tabsOf(offering).find((one) => one.slug === params.tab);
+          if (!tab) return redirect(offering.path);
+          const taught =
+            tab.section === "marks" &&
+            onlyTeaches(offering) &&
+            // The Dashboard is this year's.
+            (await queryClient.ensureQueryData(offeringsQuery)).some(
+              (one) => one.offeringId === offering.offeringId,
+            );
+          return taught
+            ? redirect(
+                `${dashboardOf(offering)}/${tab.slug}?curso=${params.offering}`,
+              )
+            : null;
         },
       },
     ],

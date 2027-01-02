@@ -7,7 +7,11 @@ import {
   useDeleteMaterial,
   useSaveMaterial,
 } from "../api/queries.ts";
-import type { Material, MyOffering, ResolvedOffering } from "../api/types.ts";
+import type {
+  Material,
+  OfferingSummary,
+  ResolvedOffering,
+} from "../api/types.ts";
 import { ImageField } from "../articles/content.tsx";
 import { fileUrl } from "../markdown.tsx";
 import { Problem } from "../problem.tsx";
@@ -31,9 +35,14 @@ const Type = ({ type }: { type: Material["type"] }) => (
   </span>
 );
 
-/** Dashboard › Material. */
-export function MaterialEditor({ offerings }: { offerings: MyOffering[] }) {
-  const { subjectId, year } = offerings[0];
+/** Dashboard › Material, and the same on a course's page, which has the title. */
+export function MaterialEditor({
+  offering: { subjectId, year },
+  title,
+}: {
+  offering: OfferingSummary;
+  title?: string;
+}) {
   const { data, error } = useQuery(materialQuery(subjectId));
   const save = useSaveMaterial(subjectId, year);
   const remove = useDeleteMaterial(subjectId);
@@ -41,7 +50,7 @@ export function MaterialEditor({ offerings }: { offerings: MyOffering[] }) {
   if (!data) return null;
   return (
     <YearList<Material>
-      title="Material"
+      title={title}
       empty="No hay material."
       add="Agregar material"
       items={data}
@@ -175,7 +184,19 @@ function MaterialForm({
 }
 
 /** Materias › Material: a card per link. */
-export function MaterialPage({ offering }: { offering: ResolvedOffering }) {
+export function MaterialPage({
+  offering,
+  editing = false,
+}: {
+  offering: ResolvedOffering;
+  editing?: boolean;
+}) {
+  if (editing)
+    return (
+      <div className="mt-6">
+        <MaterialEditor offering={offering} />
+      </div>
+    );
   if (offering.material.length === 0)
     return <p className="mt-6 text-sm text-ink-muted">No hay material.</p>;
   return (
