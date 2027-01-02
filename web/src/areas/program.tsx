@@ -97,17 +97,12 @@ export function ProgramPage({
   offering: ResolvedOffering;
   editing?: boolean;
 }) {
-  if (editing)
-    return (
-      <div className="mt-6">
-        <ProgramEditor offering={offering} />
-      </div>
-    );
+  if (editing) return <ProgramEditor offering={offering} />;
   const units = offering.program.filter((one) => !one.hidden);
   if (units.length === 0)
-    return <p className="mt-6 text-sm text-ink-muted">No hay unidades.</p>;
+    return <p className="text-sm text-ink-muted">No hay unidades.</p>;
   return (
-    <ol className="mt-6 space-y-4">
+    <ol className="space-y-4">
       {units.map((unit, at) => (
         <li key={unit.id} className={CARD}>
           <UnitTitle number={at + 1} title={unit.title} />

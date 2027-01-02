@@ -1,6 +1,8 @@
 import { Menu } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router";
+import { useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useMe } from "../api/queries.ts";
+import { CourseNav } from "../course-nav.tsx";
 import { Bell } from "./bell.tsx";
 import { Drawer, openDrawer } from "./drawer.tsx";
 import { isAdmin, isStaff, useShell, type Area, type Local } from "./nav.ts";
@@ -29,9 +31,9 @@ export function useGlobal() {
 }
 
 /**
- * Two levels, one shell: the thin global header always, the local bar only
- * where the area has one. On mobile both fold into one row (☰, the switcher
- * as title, the bell) and the drawer holds the rest.
+ * Two levels, one shell: the thin global header always, and under it the title
+ * and tabs of an area that has them. On mobile the drawer holds the
+ * tabs too, and the global items.
  */
 export function Shell() {
   const { area, local } = useShell();
@@ -74,13 +76,8 @@ export function Shell() {
               </Link>
             ))}
           </nav>
-          {/* Mobile title: the switcher when there is one, else the area. */}
           <div className="min-w-0 flex-1 truncate font-semibold md:hidden">
-            {local?.switcher ? (
-              <Switcher switcher={local.switcher} id="switcher-mobile" />
-            ) : (
-              title
-            )}
+            {title}
           </div>
           <div className="ml-auto flex items-center gap-1">
             <Search />
@@ -96,41 +93,68 @@ export function Shell() {
             )}
           </div>
         </div>
-        {local && <LocalBar local={local} />}
       </header>
       <Drawer local={local} area={area} />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      {local && <Title local={local} />}
+      {local && <Tabs tabs={local.tabs} />}
+      <main
+        className={`mx-auto max-w-6xl px-4 pb-8 sm:px-6 ${local ? "pt-6" : "pt-8"}`}
+      >
         <Outlet />
       </main>
     </div>
   );
 }
 
-/** Desktop only: the switcher, then the tabs. */
-function LocalBar({ local }: { local: Local }) {
+/** What the page is about: it scrolls away, and its tabs stay. */
+function Title({ local }: { local: Local }) {
   return (
-    <div className="mx-auto hidden min-h-11.5 max-w-6xl items-center gap-6 px-4 md:flex sm:px-6">
-      {local.switcher && (
-        <Switcher switcher={local.switcher} id="switcher-desktop" />
-      )}
-      <nav className="relative -mb-px flex gap-6 overflow-x-auto pb-px">
-        {local.tabs.map((tab) => (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            className={({ isActive }) =>
-              `-mb-px border-b-2 px-1 py-3 text-sm font-medium whitespace-nowrap ${
-                isActive
-                  ? "border-lilac-500 text-ink"
-                  : "border-transparent text-ink-muted hover:text-ink"
-              }`
-            }
-          >
-            {tab.label}
-            {tab.badge}
-          </NavLink>
-        ))}
-      </nav>
+    <div className="mx-auto flex max-w-6xl items-start justify-between gap-3 px-4 pt-5 pb-1 sm:px-6 md:pt-6">
+      <div className="flex min-h-10.5 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <Switcher switcher={local.switcher} />
+        {local.courses && <CourseNav courses={local.courses} />}
+      </div>
+      {local.action}
+    </div>
+  );
+}
+
+function Tabs({ tabs }: { tabs: Local["tabs"] }) {
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // Where they do not all fit, the open one is in sight.
+  useEffect(() => {
+    nav.current
+      ?.querySelector("[aria-current=page]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
+  if (tabs.length === 0) return null;
+  return (
+    <div className="sticky top-12 z-10 bg-canvas">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <nav
+          ref={nav}
+          aria-label="Secciones"
+          className="relative flex gap-5.5 overflow-x-auto border-b border-line [scrollbar-width:none] sm:gap-8"
+        >
+          {tabs.map((tab) => (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              className={({ isActive }) =>
+                `border-b-2 py-3 text-sm font-medium whitespace-nowrap focus-visible:-outline-offset-2 ${
+                  isActive
+                    ? "border-lilac-500 text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`
+              }
+            >
+              {tab.label}
+              {tab.badge}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
     </div>
   );
 }

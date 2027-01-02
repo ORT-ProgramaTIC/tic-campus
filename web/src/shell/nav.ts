@@ -6,8 +6,8 @@ import type { Me } from "../api/types.ts";
  * The shell's contract with the areas (`navigation-shell.md`). Each area's
  * layout route says, in its `handle`, which header item it lights and what
  * its local nav holds; the shell reads the deepest match and draws both. The
- * desktop bar and the mobile drawer come from the same `Local`, so they
- * cannot disagree.
+ * tabs and the mobile drawer come from the same `Local`, so they cannot
+ * disagree.
  */
 
 export type Area =
@@ -21,8 +21,12 @@ export interface Link {
 }
 
 export interface Local {
-  /** The title left of the tabs; a menu when it has options. */
-  switcher?: { label: string; options: Link[] };
+  /** The title above the tabs; a menu when it has options. */
+  switcher: { label: string; options: Link[] };
+  /** Beside the title. */
+  courses?: (Link & { current: boolean })[];
+  /** At the title's other end. */
+  action?: ReactNode;
   tabs: Link[];
 }
 

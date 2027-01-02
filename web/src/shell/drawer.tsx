@@ -36,11 +36,9 @@ export function Drawer({ local, area }: { local?: Local; area?: Area }) {
       <div className="flex h-full flex-col gap-2 p-3">
         {local && (
           <>
-            {local.switcher && (
-              <p className="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                {local.switcher.label}
-              </p>
-            )}
+            <p className="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              {local.switcher.label}
+            </p>
             <nav>
               {local.tabs.map((tab) => (
                 <NavLink key={tab.to} to={tab.to} className={item}>

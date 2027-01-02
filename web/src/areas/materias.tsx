@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Pencil } from "lucide-react";
-import { useState } from "react";
 import {
   Link,
   redirect,
@@ -25,7 +24,6 @@ import type {
   Section,
 } from "../api/types.ts";
 import { PRIMARY, SECONDARY } from "../activities/ui.ts";
-import { CourseNav } from "../course-nav.tsx";
 import { Empty } from "../empty.tsx";
 import { dashboardOf, levelLabel, levelsOf, rotationName } from "../labels.ts";
 import type { Handle, Local } from "../shell/nav.ts";
@@ -128,19 +126,39 @@ const onlyTeaches = ({ can }: ResolvedOffering) =>
 interface Data {
   offering: ResolvedOffering;
   mine: OfferingSummary[];
+  current: OfferingSummary[];
 }
 
 const local: Handle["local"] = (data, params): Local => {
-  const { offering, mine } = data as Data;
+  const { offering, mine, current } = data as Data;
+  const { tab = "" } = params;
+  const ofSubject = (all: OfferingSummary[]) =>
+    all.filter((one) =>
+      one.path.startsWith(`/${params.year}/${params.subject}/`),
+    );
+  // Theirs, or in a subject they are not in, every course of it.
+  const theirs = ofSubject(mine);
+  const courses = theirs.some((one) => one.path === offering.path)
+    ? theirs
+    : ofSubject(current);
   return {
     switcher: {
       label: offering.subjectName,
       // Same tab on the other subject; its loader falls back if it is off.
       options: subjectsOf(mine, offering.offeringId).map((one) => ({
         label: one.subjectName,
-        to: `${one.path}/${params.tab ?? ""}`,
+        to: `${one.path}/${tab}`,
       })),
     },
+    // And on the other course.
+    courses: courses.map((one) => ({
+      label: rotationName(one),
+      to: `${one.path}/${tab}`,
+      current: one.path === offering.path,
+    })),
+    action: EDITABLE.includes(tab) && (
+      <EditButton offering={offering} tab={tab} />
+    ),
     tabs: tabsOf(offering).map((tab) => ({
       label: tab.label,
       to: `${offering.path}/${tab.slug}`,
@@ -276,53 +294,55 @@ function Cards({
   );
 }
 
+/** Whether the page is being edited: in the query, as the button is up in the
+ *  title. */
+const EDIT = "editar";
+
+function EditButton({
+  offering,
+  tab,
+}: {
+  offering: ResolvedOffering;
+  tab: string;
+}) {
+  const manages = useManages(offering);
+  const [params, setParams] = useSearchParams();
+  if (!manages) return null;
+  const editing = params.has(EDIT);
+  const Icon = editing ? Check : Pencil;
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        setParams(editing ? {} : { [EDIT]: "1" }, { replace: true })
+      }
+      className={`${editing ? PRIMARY : SECONDARY} inline-flex shrink-0 items-center gap-2 max-sm:px-3`}
+    >
+      <Icon className="size-4" aria-hidden />
+      <span className="max-sm:sr-only">
+        {editing ? "Listo" : tab === "home" ? "Editar página" : "Editar"}
+      </span>
+    </button>
+  );
+}
+
 function Tab() {
   const { year, subject, offering, tab } = useParams();
-  const [editing, setEditing] = useState(false);
-  const path = `/${year}/${subject}/`;
-  const ofSubject = (all: OfferingSummary[] = []) =>
-    all.filter((one) => one.path.startsWith(path));
-  // Theirs, or in a subject they are not in, every course of it.
-  const mine = ofSubject(queryClient.getQueryData(myOfferingsQuery.queryKey));
-  const current = ofSubject(queryClient.getQueryData(offeringsQuery.queryKey));
-  const courses = mine.some((one) => one.path === path + offering)
-    ? mine
-    : current;
   const title = TABS.find((one) => one.slug === tab)!.label;
   // Read again on every visit, since a teacher may have just changed it.
   const page = useQuery(offeringQuery(year!, subject!, offering!)).data;
   const manages = useManages(page);
-  const nav = (
-    <CourseNav
-      // Same tab on the other course; its loader falls back if it is off.
-      courses={courses.map((one) => ({
-        label: rotationName(one),
-        to: `${one.path}/${tab}`,
-        current: one.path === path + offering,
-      }))}
-    />
-  );
+  const editing = useSearchParams()[0].has(EDIT);
   const Page = PAGES[tab!];
-  if (!Page || !page) return <Empty title={title}>{nav}</Empty>;
-  const editable = EDITABLE.includes(tab!) && manages;
-  const Icon = editing ? Check : Pencil;
+  if (!Page || !page) return <Empty title={title} />;
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {editable && (
-          <button
-            type="button"
-            onClick={() => setEditing(!editing)}
-            className={`${editing ? PRIMARY : SECONDARY} inline-flex items-center gap-2`}
-          >
-            <Icon className="size-4" aria-hidden />
-            {editing ? "Listo" : tab === "home" ? "Editar página" : "Editar"}
-          </button>
-        )}
-      </div>
-      <div className="mt-2">{nav}</div>
-      <Page offering={page} editing={editable && editing} />
+      {/* The tab says it. */}
+      <h1 className="sr-only">{title}</h1>
+      <Page
+        offering={page}
+        editing={editing && manages && EDITABLE.includes(tab!)}
+      />
     </section>
   );
 }
@@ -342,14 +362,14 @@ export const materiasRoutes: RouteObject[] = [
     path: ":year/:subject/:offering",
     handle: { area: "materias", local } satisfies Handle,
     loader: async ({ params }): Promise<Data> => {
-      const [offering, mine] = await Promise.all([
+      const [offering, mine, current] = await Promise.all([
         queryClient.ensureQueryData(
           offeringQuery(params.year!, params.subject!, params.offering!),
         ),
         queryClient.ensureQueryData(myOfferingsQuery),
         queryClient.ensureQueryData(offeringsQuery),
       ]);
-      return { offering, mine };
+      return { offering, mine, current };
     },
     children: [
       {
