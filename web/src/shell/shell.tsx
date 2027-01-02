@@ -109,7 +109,7 @@ export function Shell() {
 /** Desktop only: the switcher, then the tabs. */
 function LocalBar({ local }: { local: Local }) {
   return (
-    <div className="hidden min-h-11.5 items-center gap-6 px-4 md:flex sm:px-6">
+    <div className="mx-auto hidden min-h-11.5 max-w-6xl items-center gap-6 px-4 md:flex sm:px-6">
       {local.switcher && (
         <Switcher switcher={local.switcher} id="switcher-desktop" />
       )}

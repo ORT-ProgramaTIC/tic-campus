@@ -25,7 +25,7 @@ export function Switcher({
         type="button"
         popoverTarget={id}
         style={{ anchorName: anchor }}
-        className="flex w-64 max-w-full shrink-0 items-center md:max-xl:w-44 justify-between gap-1.5 rounded-lg border border-lilac-300 bg-lilac-100 px-2.5 py-1 text-sm font-semibold text-lilac-700 transition-colors hover:bg-lilac-300 hover:text-ink"
+        className="flex w-64 max-w-full shrink-0 items-center md:w-44 justify-between gap-1.5 rounded-lg border border-lilac-300 bg-lilac-100 px-2.5 py-1 text-sm font-semibold text-lilac-700 transition-colors hover:bg-lilac-300 hover:text-ink"
       >
         <span className="truncate">{switcher.label}</span>
         <ChevronDown className="size-4 shrink-0" aria-hidden />
