@@ -577,6 +577,7 @@ export interface CourseChange extends Partial<Flags> {
  *
  * Giving a date to a text never published publishes it, since a date alone
  * would show nothing. Changes saved on top of a published one stay a draft.
+ * A course that did not have the article gets it.
  */
 export async function changeCourse(
   db: Db,
@@ -627,17 +628,13 @@ export async function changeCourse(
           );
       }
     }
-    const changed = await tx
-      .update(offeringArticle)
-      .set({ publishedAt })
-      .where(
-        and(
-          eq(offeringArticle.articleId, id),
-          eq(offeringArticle.offeringHomeId, home.homeId),
-        ),
-      )
-      .returning({ id: offeringArticle.id });
-    if (changed.length === 0) throw notFound();
+    await tx
+      .insert(offeringArticle)
+      .values({ offeringHomeId: home.homeId, articleId: id, publishedAt })
+      .onConflictDoUpdate({
+        target: [offeringArticle.offeringHomeId, offeringArticle.articleId],
+        set: { publishedAt },
+      });
   });
 }
 

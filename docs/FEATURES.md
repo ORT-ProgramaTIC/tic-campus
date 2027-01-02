@@ -358,6 +358,10 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   Dashboard. An activity already published can be hidden too: its repos stay, and marks already
   published keep showing and counting. Units keep the program's order, so F15's order and
   hiding per course go unused.
+- **Every article is in every course, hidden where nobody published it (user, 2027-01-01):** in
+  Dashboard › Artículos and in "Editar página" a course without it reads "Oculto", and publishing
+  there adds it. An activity opens its course form instead, with the due date and how it is marked.
+  The activity's own page can hide a published one too, or give it a later date.
 - **"X de Y actividades de clase" counts what was marked done (user, 2026-12-31)**, whatever a
   recuperatorio did to the average.
 - **Of two recuperatorios over the same activity**, the newest counts.

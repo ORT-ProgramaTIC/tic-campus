@@ -3,7 +3,9 @@ import { test } from "node:test";
 import {
   byUnit,
   contentOf,
+  everyCourse,
   homeGroups,
+  withHidden,
   stateIn,
   unitLabel,
 } from "../src/articles/state.ts";
@@ -92,4 +94,33 @@ test("a course's page starts with what has no unit, then the last unit", () => {
       [1, "ae"],
     ],
   );
+});
+
+test("a course without an article has it hidden", () => {
+  const has = { offeringId: 2, publishedAt: "x", runId: 7 };
+  const courses = everyCourse({ courses: [has] }, [3, 2, 1]);
+  assert.deepEqual(
+    courses.map((one) => [one.offeringId, one.publishedAt, one.runId]),
+    [
+      [1, null, null],
+      [2, "x", 7],
+      [3, null, null],
+    ],
+  );
+  const of = (slug, rest) => ({ slug, year: 2027, archivedAt: null, ...rest });
+  const shown = [{ slug: "b", publishedAt: "x" }];
+  const library = [
+    of("a"),
+    of("b"),
+    of("old", { year: 2026 }),
+    of("gone", { archivedAt: "x" }),
+  ];
+  assert.deepEqual(
+    withHidden(shown, library, 2027).map((one) => [one.slug, one.publishedAt]),
+    [
+      ["a", null],
+      ["b", "x"],
+    ],
+  );
+  assert.deepEqual(withHidden(shown, [], 2027), shown, "while it is read");
 });

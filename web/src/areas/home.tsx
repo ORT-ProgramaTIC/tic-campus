@@ -7,6 +7,7 @@ import { groupOf } from "../activities/mine.ts";
 import { CARD, LINK } from "../activities/page.tsx";
 import { STATE_TONE } from "../activities/ui.ts";
 import {
+  articlesQuery,
   examsQuery,
   myActivitiesQuery,
   offeringQuery,
@@ -14,7 +15,7 @@ import {
   useMe,
 } from "../api/queries.ts";
 import type { HomeArticle, ResolvedOffering } from "../api/types.ts";
-import { homeGroups } from "../articles/state.ts";
+import { homeGroups, withHidden } from "../articles/state.ts";
 import { ArticleView } from "../articles/view.tsx";
 import { fileUrl, Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
@@ -34,7 +35,14 @@ export function HomePage({
   editing?: boolean;
 }) {
   const { accepted } = useMine(offering);
-  const { loose, units } = homeGroups(offering.articles, offering.program);
+  const library = useQuery({
+    ...articlesQuery(offering.subjectId),
+    enabled: editing,
+  });
+  const articles = editing
+    ? withHidden(offering.articles, library.data ?? [], offering.year)
+    : offering.articles;
+  const { loose, units } = homeGroups(articles, offering.program);
   const rows = (articles: HomeArticle[]) =>
     editing ? (
       <EditRows articles={articles} offering={offering} />
@@ -56,7 +64,7 @@ export function HomePage({
           {rows(loose)}
         </div>
       )}
-      {offering.articles.length === 0 && (
+      {articles.length === 0 && (
         <p className="text-sm text-ink-muted">No hay artículos.</p>
       )}
       {units.map(({ unit, number, articles }) => {
