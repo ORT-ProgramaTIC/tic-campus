@@ -628,6 +628,8 @@ export interface RepoResource {
 
 /** `GET /api/registry/subjects/:id/templates`. */
 export interface Templates {
+  /** Where they are; null as `new_url`, missing from an older tic-registry. */
+  org_url?: string | null;
   /** giTIC's form for a new one; null when the subject has no org there. */
   new_url: string | null;
   templates: { name: string; private: boolean; url: string }[];

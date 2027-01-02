@@ -250,6 +250,17 @@ export function TemplateField({
             )}
           </select>
         </label>
+        {data?.org_url && (
+          <a
+            href={data.org_url}
+            target="_blank"
+            rel="noreferrer"
+            className={`${SECONDARY} inline-flex items-center gap-2`}
+          >
+            Ver plantillas
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+        )}
         {data?.new_url && (
           <a
             href={data.new_url}
