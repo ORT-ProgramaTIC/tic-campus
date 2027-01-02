@@ -352,6 +352,10 @@ directly. See F15 for why there is no per-offering copy of the units yet.
   The tab says how many
   wait. A student asks in a popup, from Notas or the activity's own page, and has the history in
   a Revisiones tab of its own. `campus.run_revision`; F29's table goes unused.
+- **Marked work also shows outside Notas (user, 2027-01-01), as in the 2026 campus:** once its
+  marks are published, an activity carries its student's mark in Home and, with the teacher's
+  comment, on its own page: green from 6 or done, red below, yellow while a revision is open.
+  Home starts with the year's mark, which opens Notas; on a phone, without its details.
 - **A course's page is edited on the page (user, 2026-12-31), amends F14:** no Dashboard ›
   Página. "Editar página" on Materias › Home shows each article and activity as its state, and
   opens the same menu as Dashboard › Artículos: publish, schedule, hide, nuevo,

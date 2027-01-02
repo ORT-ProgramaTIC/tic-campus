@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Ellipsis, X } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, X } from "lucide-react";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatMark } from "../activities/mark.ts";
@@ -111,6 +111,55 @@ export function OwnMarksPage({ offering }: { offering: ResolvedOffering }) {
   );
 }
 
+const verdict = (final: number | null) =>
+  final === null ? "Sin calificar" : final >= 6 ? "Aprobado" : "En proceso";
+
+/** The year's mark at a glance in the course's Home, which opens Notas. */
+export function MarkGlance({ offering }: { offering: ResolvedOffering }) {
+  const { data } = useQuery({
+    ...ownMarksQuery(offering.offeringId),
+    enabled: offering.can.seeOwnMarks && offering.sections.includes("marks"),
+  });
+  if (!data?.student) return null;
+  const { final, average, passed, done, total } = data.student.year;
+  const facts = [
+    average !== null && ["Promedio", formatMark(average)],
+    passed.total > 0 && ["Con nota", `${passed.done}/${passed.total}`],
+    total > 0 && ["De clase", `${formatMark(done)}/${total}`],
+  ].filter((one) => one !== false);
+  return (
+    <Link
+      to={`${offering.path}/notas`}
+      className="flex items-center gap-4 rounded-3xl bg-onyx px-6 py-5 text-white hover:bg-onyx/90"
+    >
+      <span
+        className={`grid size-16 shrink-0 place-items-center rounded-full border-4 text-2xl font-bold tabular-nums ${
+          final === null
+            ? "border-white/30"
+            : final >= 6
+              ? "border-emerald-400"
+              : "border-red-400"
+        }`}
+      >
+        {final ?? <Ellipsis className="size-6" aria-hidden />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-lilac-300">Nota parcial</span>
+        <span className="block text-lg font-semibold">{verdict(final)}</span>
+      </span>
+      <span className="flex gap-8 max-sm:hidden">
+        {facts.map(([label, value]) => (
+          <span key={label} className="flex flex-col-reverse">
+            <span className="text-sm text-lilac-300">{label}</span>
+            <span className="text-xl font-semibold tabular-nums">{value}</span>
+          </span>
+        ))}
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-lilac-300" aria-hidden />
+    </Link>
+  );
+}
+
 export function Summary({ student }: { student: StudentMarks }) {
   const { year } = student;
   const { final, average, passed, compulsory } = year;
@@ -156,13 +205,7 @@ export function Summary({ student }: { student: StudentMarks }) {
           ) : (
             <span className="text-6xl font-bold tabular-nums">{final}</span>
           )}
-          <h2 className="mt-1 text-lg font-semibold">
-            {final === null
-              ? "Sin calificar"
-              : final >= 6
-                ? "Aprobado"
-                : "En proceso"}
-          </h2>
+          <h2 className="mt-1 text-lg font-semibold">{verdict(final)}</h2>
         </section>
         <ul className={`${CARD} space-y-3 text-sm`}>
           {checks.map(([label, ok]) => (

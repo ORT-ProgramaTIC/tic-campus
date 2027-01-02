@@ -22,6 +22,7 @@ import { ArticleView } from "../articles/view.tsx";
 import { fileUrl, Text } from "../markdown.tsx";
 import { CourseAnnouncements } from "./announcements.tsx";
 import { EditRows, EditTabs } from "./home-edit.tsx";
+import { MarkGlance } from "./marks-summary.tsx";
 import { AskRevision } from "./revisions.tsx";
 import { Problem } from "../problem.tsx";
 
@@ -65,6 +66,7 @@ export function HomePage({
   return (
     <div className="mt-6 space-y-4">
       {editing && <EditTabs offering={offering} />}
+      {!editing && <MarkGlance offering={offering} />}
       {!editing && <CourseAnnouncements offeringId={offering.offeringId} />}
       {loose.length > 0 && (
         <div className="overflow-hidden rounded-3xl border border-line bg-card">
